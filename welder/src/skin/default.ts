@@ -51,7 +51,7 @@ export const SKIN = {
   /** Warm, soft and fairly bright: a lived-in workshop, not a cave. */
   light: {
     // Low fill: corners go properly dark; light comes from the sources and pools around them.
-    ambient: { sky: '#7a8296', ground: '#2a2018', intensity: 0.38 },
+    ambient: { sky: '#6a7896', ground: '#221a14', intensity: 0.14 },
     window: { color: '#9cb8e8', intensity: 14, night: 5 },
     lamp: { color: '#ffd29a', intensity: 2.2 },
     stove: { color: '#ff7a30', intensity: 7 },
@@ -73,17 +73,26 @@ export const SKIN = {
   dust: false,
   post: {
     exposure: 1.45,
-    vignette: 0.55,
+    vignette: 0.7,
     /** Ambient occlusion strength 0..1 and its reach in metres. */
     ao: 0.75,
     aoRadius: 0.12,
     saturation: 0.9,
-    lift: [0.02, 0.018, 0.022] as [number, number, number],
+    lift: [0.004, 0.005, 0.01] as [number, number, number],
     gain: [1.03, 1.0, 0.95] as [number, number, number],
     glare: 0.3,
     afterColor: [0.55, 0.35, 0.8] as [number, number, number],
     bloomThreshold: 0.95,
     bloom: 1.1,
+    /** Depth of field: how far off the focus (as a share of its distance) stays sharp, how fast it then
+     *  softens, and the widest blur in render pixels. */
+    dofZone: 0.3,
+    dofK: 1.4,
+    dofMax: 3.2,
+    /** Colour fringes at the frame's corners, render pixels. */
+    ca: 1.4,
+    /** Film grain. */
+    grain: 0.045,
   },
 };
 

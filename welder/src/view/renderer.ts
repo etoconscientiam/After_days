@@ -39,7 +39,22 @@ uniform float uLevels;
 uniform float uDither;
 uniform float uVignette;
 uniform float uGlareMax;
+uniform sampler2D tDepth;
+uniform sampler2D tFocus;
+uniform float uNear;
+uniform float uFar;
+uniform float uDofZone;
+uniform float uDofK;
+uniform float uDofMax;
+uniform float uCA;
+uniform float uGrain;
+uniform float uTime;
 varying vec2 vUv;
+
+float linD(vec2 uv) {
+  float z = texture2D(tDepth, uv).r * 2.0 - 1.0;
+  return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
+}
 
 float bayer4(vec2 p) {
   vec2 q = mod(p, 4.0);
@@ -69,7 +84,40 @@ vec3 aces(vec3 x) {
 void main() {
   vec2 pix = floor(vUv * uRes);
   vec2 src = clamp(pix + uShake, vec2(0.0), uRes - 1.0);
-  vec3 c = texture2D(tScene, (src + 0.5) / uRes).rgb;
+  vec2 uvc = (src + 0.5) / uRes;
+  vec3 c = texture2D(tScene, uvc).rgb;
+  // Depth of field: what lies far off the focus (found on its own, where the eye looks) goes soft. A tap
+  // counts only if its own blur reaches this pixel, so a sharp thing in front doesn't smear over the back.
+  float dC = min(linD(uvc), 30.0);
+  float fD = texture2D(tFocus, vec2(0.5)).r;
+  // Up close (the work under the hood) the sharp zone widens, so the seam and its part read whole.
+  float zone = uDofZone + 0.35 * (1.0 - smoothstep(0.25, 0.9, fD));
+  float coc = clamp((abs(dC - fD) / max(fD, 0.05) - zone) * uDofK, 0.0, 1.0) * uDofMax;
+  if (coc > 0.35) {
+    vec3 acc = c;
+    float wsum = 1.0;
+    for (int i = 0; i < 12; i++) {
+      float fi = float(i);
+      float a = fi * 2.39996;
+      float rr = coc * sqrt((fi + 0.5) / 12.0);
+      vec2 tuv = uvc + vec2(cos(a), sin(a)) * rr / uRes;
+      float dT = min(linD(tuv), 30.0);
+      float cT = clamp((abs(dT - fD) / max(fD, 0.05) - zone) * uDofK, 0.0, 1.0) * uDofMax;
+      float wgt = dT >= dC - 0.05 ? 1.0 : smoothstep(rr - 0.5, rr + 0.5, cT);
+      acc += texture2D(tScene, tuv).rgb * wgt;
+      wsum += wgt;
+    }
+    c = acc / wsum;
+  }
+  // The lens: colour fringes toward the edges of the frame.
+  {
+    vec2 qq = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
+    vec2 off = (vUv - 0.5) * 2.0 * uCA * dot(qq, qq) / uRes;
+    vec3 base = texture2D(tScene, uvc).rgb;
+    c.r += texture2D(tScene, uvc + off).r - base.r;
+    c.b += texture2D(tScene, uvc - off).b - base.b;
+    c = max(c, 0.0);
+  }
   // Ambient occlusion, softened with a small cross blur: corners, creases and contact go dark.
   vec2 tx = 1.0 / uRes;
   vec2 ac = (src + 0.5) / uRes;
@@ -159,6 +207,10 @@ void main() {
 
   float vig = 1.0 - uVignette * dot(q, q) * 1.2;
   c *= vig;
+  // Film grain, thicker in the dark.
+  float gl = dot(c, vec3(0.3, 0.6, 0.1));
+  float gn = fract(sin(dot(pix + fract(uTime * 7.31) * vec2(97.0, 61.0), vec2(12.9898, 78.233))) * 43758.5453);
+  c += (gn - 0.5) * uGrain * (1.0 - 0.7 * gl);
   c *= 1.0 - uFade;
 
   float d = (bayer4(pix) - 0.5) * uDither;
@@ -218,6 +270,27 @@ void main() {
   gl_FragColor = vec4(vec3(1.0 - occ / 8.0), 1.0);
 }`;
 
+/** Where the eye looks: the depth there, eased toward over a moment (the eye takes time to refocus). */
+const FOCUS_FRAG = `
+uniform sampler2D tDepth;
+uniform sampler2D tPrev;
+uniform vec2 uAt;
+uniform float uNear;
+uniform float uFar;
+uniform float uK;
+varying vec2 vUv;
+float lin(vec2 uv) {
+  float z = texture2D(tDepth, uv).r * 2.0 - 1.0;
+  return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
+}
+void main() {
+  float d = 0.0;
+  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) d += min(lin(uAt + vec2(float(i), float(j)) * 0.03), 30.0);
+  d /= 9.0;
+  float p = texture2D(tPrev, vec2(0.5)).r;
+  gl_FragColor = vec4(p <= 0.0 ? d : mix(p, d, uK), 0.0, 0.0, 1.0);
+}`;
+
 const BLUR_FRAG = `
 uniform sampler2D tSrc;
 uniform vec2 uDir;
@@ -248,6 +321,12 @@ export class LowRes {
   private passMesh: THREE.Mesh;
   private aoRT: THREE.WebGLRenderTarget;
   private ao: THREE.ShaderMaterial;
+  private focusRT: THREE.WebGLRenderTarget[];
+  private focus: THREE.ShaderMaterial;
+  private focusI = 0;
+  private lastT = 0;
+  /** Where on the screen the eye looks (0..1), for the focus. */
+  readonly focusAt = new THREE.Vector2(0.5, 0.5);
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
@@ -258,8 +337,9 @@ export class LowRes {
     this.renderer.info.autoReset = false;
     this.rt = new THREE.WebGLRenderTarget(this.w, this.h, {
       type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
+      // Linear, so the blur's taps between pixels come out smooth; pixel centres still read exact.
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
       depthBuffer: true,
       generateMipmaps: false,
     });
@@ -277,6 +357,22 @@ export class LowRes {
         uFar: { value: 90 },
         uProj: { value: 200 },
         uRadius: { value: SKIN.post.aoRadius },
+      },
+    });
+    const one = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false };
+    this.focusRT = [new THREE.WebGLRenderTarget(1, 1, one), new THREE.WebGLRenderTarget(1, 1, one)];
+    this.focus = new THREE.ShaderMaterial({
+      vertexShader: POST_VERT,
+      fragmentShader: FOCUS_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tDepth: { value: this.rt.depthTexture },
+        tPrev: { value: this.focusRT[1].texture },
+        uAt: { value: this.focusAt },
+        uNear: { value: 0.015 },
+        uFar: { value: 90 },
+        uK: { value: 0.1 },
       },
     });
     const half = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false };
@@ -330,6 +426,16 @@ export class LowRes {
         uLevels: { value: Math.pow(2, SKIN.ps1.colorBits) - 1 },
         uDither: { value: SKIN.ps1.dither },
         uVignette: { value: SKIN.post.vignette },
+        tDepth: { value: this.rt.depthTexture },
+        tFocus: { value: this.focusRT[0].texture },
+        uNear: { value: 0.015 },
+        uFar: { value: 90 },
+        uDofZone: { value: SKIN.post.dofZone },
+        uDofK: { value: SKIN.post.dofK },
+        uDofMax: { value: SKIN.post.dofMax },
+        uCA: { value: SKIN.post.ca },
+        uGrain: { value: SKIN.post.grain },
+        uTime: { value: 0 },
       },
     });
     const tri = new THREE.BufferGeometry();
@@ -360,6 +466,23 @@ export class LowRes {
     this.passMesh.material = this.ao;
     r.setRenderTarget(this.aoRT);
     r.render(this.passScene, this.postCam);
+    // Focus: the depth where the eye looks, eased.
+    const now = performance.now() / 1000;
+    const dt = Math.min(0.1, Math.max(0, now - this.lastT));
+    this.lastT = now;
+    const a = this.focusRT[this.focusI], b = this.focusRT[1 - this.focusI];
+    this.focus.uniforms.tPrev.value = b.texture;
+    this.focus.uniforms.uNear.value = pc.near;
+    this.focus.uniforms.uFar.value = pc.far;
+    this.focus.uniforms.uK.value = 1 - Math.exp(-dt * 6);
+    this.passMesh.material = this.focus;
+    r.setRenderTarget(a);
+    r.render(this.passScene, this.postCam);
+    this.post.uniforms.tFocus.value = a.texture;
+    this.focusI = 1 - this.focusI;
+    this.post.uniforms.uNear.value = pc.near;
+    this.post.uniforms.uFar.value = pc.far;
+    this.post.uniforms.uTime.value = now;
     // Bloom.
     const bw = this.blurA.width, bh = this.blurA.height;
     this.passMesh.material = this.bright;

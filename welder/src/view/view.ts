@@ -1337,6 +1337,8 @@ export class View {
     const wi = L.window.intensity * (1 - dark) + L.window.night * dark;
     this.ws.lights.window.intensity = wi;
     this.ws.lights.door.intensity = wi * 0.7;
+    this.ws.lights.lampBeam.uniforms.uK.value = 0.22 * Math.min(1.6, I * I);
+    this.ws.lights.winBeam.uniforms.uK.value = 0.3 * (wi / L.window.intensity);
     const skyK = 1 - 0.78 * dark;
     this.ws.sky.color.setScalar(skyK);
     for (const m of this.ws.far) m.color.copy(m.userData.base as THREE.Color).multiplyScalar(0.4 + 0.6 * skyK);
