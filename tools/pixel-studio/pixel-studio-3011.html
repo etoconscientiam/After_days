@@ -518,6 +518,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
               <option value="atkinson">Аткинсон</option>
             </select>
             <div class="row" data-r="dither.strength,Сила,0,1,0.01,pct100,C"></div>
+            <p class="hint" id="ditherHint"></p>
           </div>
         </section>
         <section class="sec">
@@ -525,7 +526,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
           <div class="body">
             <div class="line">
               <label for="cleanSel">Одиночные пиксели</label>
-              <select id="cleanSel" data-bind="clean" data-stage="C">
+              <select id="cleanSel" data-bind="clean" data-stage="C" title="Убирает случайные точки самой картинки до дизеринга; узор дизеринга остаётся">
                 <option value="off">не трогать</option>
                 <option value="soft">убрать одиночные</option>
                 <option value="strong">убрать почти одиночные</option>
@@ -868,7 +869,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
 /* ================================================================
    Пиксельная студия 3011
    Конвейер: A источник (кадр/план) → B предобработка, фишай, уменьшение, резкость
-             → C свет, лучи, свечение, дымка, тон → палитра, дизеринг, чистка, обводка
+             → C свет, лучи, свечение, дымка, тон → палитра, чистка, дизеринг, обводка
              → E аберрация и глитч (целыми пикселями сетки)
              → D увеличение nearest-neighbor, подача пикселя, интерфейс Shore
    ================================================================ */
@@ -2240,7 +2241,7 @@ function applyTone(buf, W, H) {
   }
 }
 
-// C: свет → тон → палитра → дизеринг → чистка → обводка
+// C: свет → тон → палитра → чистка → дизеринг → обводка
 // «Цвета оригинала»: каждый пиксель сетки получает свой цвет, палитры нет; обводка — по яркости
 function trueColor(buf, W, H) {
   const N = W * H, rgb = new Uint8ClampedArray(N * 4);
@@ -2274,6 +2275,112 @@ function preQuant() {
   applyLight(buf, W, H); applyGmap(buf, W, H); applyTone(buf, W, H);
   return buf;
 }
+function cleanIdx(src, W, H, n, strong) {
+  const thr = strong ? 1 : 0, passes = strong ? 2 : 1, cnt = new Uint8Array(n);
+  let cur = src;
+  for (let p = 0; p < passes; p++) {
+    const nx = new Uint8Array(cur);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = cur[y * W + x]; let same = 0, tot = 0;
+      cnt.fill(0);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        if (!i && !j) continue;
+        const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const v2 = cur[yy * W + xx]; tot++; if (v2 === c) same++; cnt[v2]++;
+      }
+      if (same <= thr && tot >= 3) { let bi = c, bc = 0; for (let k = 0; k < n; k++) if (cnt[k] > bc) { bc = cnt[k]; bi = k; } nx[y * W + x] = bi; }
+    }
+    cur = nx;
+  }
+  return cur;
+}
+/* ---------- дизеринг ----------
+   Упорядоченный (Байер) знает палитру (по Й. Илиуоме): для цвета пикселя ищется лучшая смесь двух близких цветов палитры
+   и доля второго (шагами 1/4, 1/16, 1/64) со штрафом за слишком далёкую пару, чтобы серое не собиралось из красного и голубого.
+   Матрица Байера решает, какой из двух цветов ставить. Цвет, который есть в палитре, остаётся ровным.
+   Сила сужает порог к середине: на малой силе узор только там, где доли почти равны (переходы), на 1 — вся смесь.
+   Диффузия ошибки (Флойд–Стейнберг, Аткинсон) идёт змейкой, чтобы не было косых «червяков». */
+const DITHER_ORDERED = { bayer2: 2, bayer4: 4, bayer8: 8 };
+const DITHER_HINTS = {
+  none: 'Каждый пиксель — ближайший цвет палитры. Переходы ступеньками.',
+  bayer2: 'Ровная сетка из двух соседних цветов палитры: шахматка и её четверти. Спокойна в анимации и на видео. Малая сила — узор только на переходах, 1 — во всех полутонах.',
+  bayer4: 'Ровная сетка из двух соседних цветов палитры, 16 ступеней смеси. Спокойна в анимации и на видео. Малая сила — узор только на переходах, 1 — во всех полутонах.',
+  bayer8: 'Ровная сетка из двух соседних цветов палитры, 64 ступени смеси — самые плавные градиенты. Спокойна в анимации и на видео.',
+  fs: 'Ошибка цвета расходится по соседям: мягкие, «фотографические» переходы и точная яркость. В анимации и на видео точки рябят.',
+  atkinson: 'Как у старых Mac: часть ошибки теряется, поэтому светлое и тёмное чище, а контраст выше. В анимации точки рябят.'
+};
+const DITHER_DIFFUSE = {
+  fs: { k: [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]], d: 16 },
+  atkinson: { k: [[1, 0, 1], [2, 0, 1], [-1, 1, 1], [0, 1, 1], [1, 1, 1], [0, 2, 1]], d: 8 }
+};
+function ditherMatrix(type) {
+  const sz = DITHER_ORDERED[type], M = bayer(sz), t = new Float32Array(sz * sz);
+  for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) t[y * sz + x] = (M[y][x] + 0.5) / (sz * sz);
+  return { sz, t };
+}
+// разница цветов (0..1): яркость важнее оттенка
+const ccmp = (r1, g1, b1, r2, g2, b2) => {
+  const dl = (r1 - r2) * 0.299 + (g1 - g2) * 0.587 + (b1 - b2) * 0.114, dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
+  return (dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114) * 0.75 + dl * dl;
+};
+// лучшая смесь двух цветов палитры для цвета (r, g, b): [a, b, доля b в шагах 0..L]
+function mixPlanner(pal, L) {
+  const n = pal.length, P = pal.map(c => c.map(v => v / 255));
+  const K = Math.min(n, 8), near = new Int32Array(K), nd = new Float64Array(K);
+  return (r, g, b) => {
+    const T0 = r / 255, T1 = g / 255, T2 = b / 255;
+    nd.fill(Infinity);
+    for (let i = 0; i < n; i++) {
+      const d = ccmp(T0, T1, T2, P[i][0], P[i][1], P[i][2]);
+      if (d < nd[K - 1]) { let k = K - 1; while (k > 0 && nd[k - 1] > d) { nd[k] = nd[k - 1]; near[k] = near[k - 1]; k--; } nd[k] = d; near[k] = i; }
+    }
+    // пара выбирается с поправкой на её разброс, а смесь против одного цвета — по чистой точности
+    let best = Infinity, be = Infinity, ba = near[0], bb = near[0], bt = 0;
+    for (let x = 0; x < K; x++) for (let y = x + 1; y < K; y++) {
+      const A = P[near[x]], B = P[near[y]], dr = B[0] - A[0], dg = B[1] - A[1], db = B[2] - A[2];
+      const den = dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114; if (den <= 1e-9) continue;
+      const num = (T0 - A[0]) * dr * 0.299 + (T1 - A[1]) * dg * 0.587 + (T2 - A[2]) * db * 0.114;
+      const st = Math.round(clamp(num / den, 0, 1) * L); if (st === 0 || st === L) continue;
+      const f = st / L, e = ccmp(T0, T1, T2, A[0] + dr * f, A[1] + dg * f, A[2] + db * f);
+      const pen = ccmp(A[0], A[1], A[2], B[0], B[1], B[2]) * 0.1 * (Math.abs(f - 0.5) + 0.5);
+      // смесь, которая правит оттенок, а не яркость, видна как цветной мусор — она должна заметно улучшать цвет
+      const dl = dr * 0.299 + dg * 0.587 + db * 0.114, ch = ((dr - dl) ** 2 * 0.299 + (dg - dl) ** 2 * 0.587 + (db - dl) ** 2 * 0.114) * f * (1 - f) * 0.25;
+      if (e + pen < best) { best = e + pen; be = e + ch; ba = near[x]; bb = near[y]; bt = st; }
+    }
+    return be < nd[0] ? [ba, bb, bt] : [near[0], near[0], 0];
+  };
+}
+function ditherOrdered(buf, W, H, pal, type, str) {
+  const { sz, t } = ditherMatrix(type), L = sz * sz, plan = mixPlanner(pal, L);
+  const cache = new Map(), idx = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const q = (y * W + x) * 3;
+    const r = Math.round(clamp(buf[q], 0, 255)), g = Math.round(clamp(buf[q + 1], 0, 255)), b = Math.round(clamp(buf[q + 2], 0, 255));
+    const key = (r << 16) | (g << 8) | b;
+    let c = cache.get(key); if (!c) { c = plan(r, g, b); cache.set(key, c); }
+    if (!c[2]) { idx[y * W + x] = c[0]; continue; }
+    const th = 0.5 + (t[(y % sz) * sz + (x % sz)] - 0.5) * str;
+    idx[y * W + x] = th < c[2] / L ? c[1] : c[0];
+  }
+  return idx;
+}
+function ditherDiffuse(buf, W, H, pal, match, type, str) {
+  const K = DITHER_DIFFUSE[type], idx = new Uint8Array(W * H), e = buf;
+  for (let y = 0; y < H; y++) {
+    const rev = y & 1, dx = rev ? -1 : 1;
+    for (let xi = 0; xi < W; xi++) {
+      const x = rev ? W - 1 - xi : xi, q = (y * W + x) * 3;
+      const r = clamp(e[q], 0, 255), g = clamp(e[q + 1], 0, 255), b = clamp(e[q + 2], 0, 255);
+      const k = match(r, g, b); idx[y * W + x] = k;
+      const er = (r - pal[k][0]) * str / K.d, eg = (g - pal[k][1]) * str / K.d, eb = (b - pal[k][2]) * str / K.d;
+      for (const [ox, oy, w] of K.k) {
+        const xx = x + ox * dx, yy = y + oy; if (xx < 0 || xx >= W || yy >= H) continue;
+        const o = (yy * W + xx) * 3; e[o] += er * w; e[o + 1] += eg * w; e[o + 2] += eb * w;
+      }
+    }
+  }
+  return idx;
+}
 function quantize(fixedPal) {
   G.trueColor = false;
   const { W, H } = G, N = W * H;
@@ -2281,58 +2388,17 @@ function quantize(fixedPal) {
   if (S.palette.method === 'original') { trueColor(buf, W, H); return; }
   const pal = fixedPal || buildPalette(buf, W, H);
   const match = makeMatcher(pal, S.pix.space), n = pal.length;
-  const idx = new Uint8Array(N);
   const type = S.dither.type, str = S.dither.strength;
-  if (type.startsWith('bayer') && str > 0) {
-    const sz = +type.slice(5), M = bayer(sz), spread = str * 255 / Math.cbrt(n) * 1.1, inv = 1 / (sz * sz);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const o = ((M[y % sz][x % sz] + 0.5) * inv - 0.5) * spread, q = (y * W + x) * 3;
-      idx[y * W + x] = match(buf[q] + o, buf[q + 1] + o, buf[q + 2] + o);
-    }
-  } else if ((type === 'fs' || type === 'atkinson') && str > 0) {
-    const e = buf;
-    const push = (x, y, er, eg, eb, k) => { if (x < 0 || x >= W || y >= H) return; const q = (y * W + x) * 3; e[q] += er * k; e[q + 1] += eg * k; e[q + 2] += eb * k; };
-    for (let y = 0; y < H; y++) {
-      const rev = type === 'fs' && (y & 1);
-      for (let xi = 0; xi < W; xi++) {
-        const x = rev ? W - 1 - xi : xi, q = (y * W + x) * 3;
-        const r = clamp(e[q], 0, 255), g = clamp(e[q + 1], 0, 255), b = clamp(e[q + 2], 0, 255);
-        const k = match(r, g, b); idx[y * W + x] = k;
-        const er = (r - pal[k][0]) * str, eg = (g - pal[k][1]) * str, eb = (b - pal[k][2]) * str;
-        if (type === 'fs') {
-          const dx = rev ? -1 : 1;
-          push(x + dx, y, er, eg, eb, 7 / 16); push(x - dx, y + 1, er, eg, eb, 3 / 16);
-          push(x, y + 1, er, eg, eb, 5 / 16); push(x + dx, y + 1, er, eg, eb, 1 / 16);
-        } else {
-          push(x + 1, y, er, eg, eb, 0.125); push(x + 2, y, er, eg, eb, 0.125);
-          push(x - 1, y + 1, er, eg, eb, 0.125); push(x, y + 1, er, eg, eb, 0.125); push(x + 1, y + 1, er, eg, eb, 0.125);
-          push(x, y + 2, er, eg, eb, 0.125);
-        }
-      }
-    }
-  } else {
-    for (let i = 0; i < N; i++) idx[i] = match(buf[i * 3], buf[i * 3 + 1], buf[i * 3 + 2]);
-  }
-  // 6. чистка одиночных пикселей
-  let cur = idx;
+  // 6. чистка — до дизеринга: убирает случайные точки самой картинки, а узор дизеринга не трогает
+  let cur = new Uint8Array(N);
+  for (let i = 0; i < N; i++) cur[i] = match(buf[i * 3], buf[i * 3 + 1], buf[i * 3 + 2]);
   if (S.clean !== 'off') {
-    const thr = S.clean === 'strong' ? 1 : 0, passes = S.clean === 'strong' ? 2 : 1;
-    const cnt = new Uint8Array(n);
-    for (let p = 0; p < passes; p++) {
-      const nx = new Uint8Array(cur);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const c = cur[y * W + x]; let same = 0, tot = 0;
-        cnt.fill(0);
-        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-          if (!i && !j) continue;
-          const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
-          const v2 = cur[yy * W + xx]; tot++; if (v2 === c) same++; cnt[v2]++;
-        }
-        if (same <= thr && tot >= 3) { let bi = c, bc = 0; for (let k = 0; k < n; k++) if (cnt[k] > bc) { bc = cnt[k]; bi = k; } nx[y * W + x] = bi; }
-      }
-      cur = nx;
-    }
+    const cl = cleanIdx(cur, W, H, n, S.clean === 'strong');
+    for (let i = 0; i < N; i++) if (cl[i] !== cur[i]) { const c = pal[cl[i]]; buf[i * 3] = c[0]; buf[i * 3 + 1] = c[1]; buf[i * 3 + 2] = c[2]; }
+    cur = cl;
   }
+  if (str > 0 && DITHER_ORDERED[type]) cur = ditherOrdered(buf, W, H, pal, type, str);
+  else if (str > 0 && DITHER_DIFFUSE[type]) cur = ditherDiffuse(buf, W, H, pal, match, type, str);
   // 7. тёмная обводка контуров
   const lum = pal.map(c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
   let darkest = 0; lum.forEach((l, i) => { if (l < lum[darkest]) darkest = i; });
@@ -2838,6 +2904,7 @@ function syncUI() {
   $('#r-outline-threshold').disabled = !S.outline.on;
   const orig = S.palette.method === 'original';
   $('#r-dither-strength').disabled = S.dither.type === 'none' || orig;
+  $('#ditherHint').textContent = orig ? 'В режиме «Цвета оригинала» палитры нет — дизеринг не нужен.' : (DITHER_HINTS[S.dither.type] || '');
   $('#ditherSel').disabled = orig; $('#cleanSel').disabled = orig; $('#r-palette-colors').disabled = orig; $('#spaceSel').disabled = orig;
   if (!orig) $('#origFix').hidden = true;
   $('#r-fx-sortThr').disabled = !(S.fx.sort > 0);
