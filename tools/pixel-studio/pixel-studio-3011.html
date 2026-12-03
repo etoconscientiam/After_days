@@ -201,6 +201,9 @@ input:disabled,select:disabled{opacity:.5;cursor:default}
 #secPal.dropping{outline:2px dashed var(--accent);outline-offset:-2px;border-radius:10px}
 .aipal{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
 .aipal>label{font-size:12.5px;color:var(--muted)}
+.clipbox{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line-2);border-radius:8px;padding:10px}
+.clipbox .line{justify-content:space-between}
+.clipvid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
 .ai.ok{color:var(--accent)}
 .ai.err{color:var(--err)}
 details.sub{border:1px solid var(--line);border-radius:8px}
@@ -316,7 +319,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
           <div class="lamp" id="lamp" hidden tabindex="0" role="button" aria-label="Лампа: перетащите или двигайте стрелками"></div>
           <div class="lamp emitter" id="emitter" hidden tabindex="0" role="button" aria-label="Источник частиц: перетащите или двигайте стрелками"></div>
         </div>
-        <div class="drop" id="dropHint" hidden>Отпустите картинку или файл палитры</div>
+        <div class="drop" id="dropHint" hidden>Отпустите картинку, видео или файл палитры</div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
       </div>
       <div class="tl" id="tl" aria-label="Таймлайн">
@@ -364,9 +367,15 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             </div>
             <div data-mode="image" class="stack">
               <div class="dz" id="dz">
-                <span id="srcName">Пример сцены. Перетащите сюда свою картинку.</span>
+                <span id="srcName">Пример сцены. Перетащите сюда свою картинку, видео или GIF.</span>
                 <label class="btn small" for="fileIn">Выбрать файл</label>
-                <input type="file" id="fileIn" accept="image/*" hidden>
+                <input type="file" id="fileIn" accept="image/*,video/*,.gif,.mp4,.mov,.m4v,.webm" hidden>
+              </div>
+              <div class="clipbox" id="clipBox" hidden>
+                <div class="line"><span class="info" id="clipInfo"></span><button class="btn small" id="clipStill" title="Убрать ролик и оставить текущий кадр как картинку">Оставить один кадр</button></div>
+                <div class="row"><label for="clipStart">Начало</label><input type="range" id="clipStart" min="0" max="1" step="0.05"><output id="clipStartOut">0,0 с</output><span></span></div>
+                <div class="row"><label for="clipEnd">Конец</label><input type="range" id="clipEnd" min="0" max="1" step="0.05"><output id="clipEndOut">0,0 с</output><span></span></div>
+                <p class="hint" id="clipHint"></p>
               </div>
               <canvas id="cropCv" aria-label="Кадрирование: перетащите рамку"></canvas>
               <div class="row" data-r="crop.zoom,Масштаб кадра,1,4,0.01,x2,A"></div>
@@ -1393,6 +1402,263 @@ let plan = JSON.parse(JSON.stringify(DEMO_PLAN));
 
 /* ---------- источник для режима 1 ---------- */
 let src = null;
+
+/* ---------- ролик: видео или анимированный GIF как источник ----------
+   Конвейер остаётся прежним и читает один холст src. Перед каждым кадром анимации
+   в этот холст подкладывается нужный кадр ролика: перемоткой видео или из раскодированного GIF. */
+var CLIP = null;
+const CLIP_MAX_FRAMES = 600, CLIP_SIDE = 1280, CLIP_CACHE = 320 * 1048576, GIF_BUDGET = 480 * 1048576;
+const clipOn = () => !!CLIP && S.mode === 'image';
+const clipLen = () => CLIP ? Math.max(0.05, CLIP.end - CLIP.start) : 0;
+const clipFrames = () => clamp(Math.round(clipLen() * S.anim.fps), 2, CLIP_MAX_FRAMES);
+const clipTime = i => Math.min(CLIP.start + i / S.anim.fps, Math.max(0, CLIP.dur - 0.01));
+const clipKey = i => Math.round(clipTime(i) * 1000);
+const isVideoFile = f => !!f && (/^video\//.test(f.type) || /\.(mp4|m4v|mov|webm|mkv|ogv)$/i.test(f.name || ''));
+const isGifFile = f => !!f && (f.type === 'image/gif' || /\.gif$/i.test(f.name || ''));
+const secTxt = t => (Math.round(t * 100) / 100).toFixed(2).replace(/0$/, '').replace('.', ',') + ' с';
+
+// GIF: свой раскодировщик (LZW, прозрачность, способы смены кадра) — одинаково во всех браузерах
+function gifLzw(data, minSize, npix) {
+  const out = new Uint8Array(npix), clear = 1 << minSize, eoi = clear + 1;
+  const prefix = new Uint16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
+  for (let i = 0; i < clear; i++) suffix[i] = i;
+  let size = minSize + 1, mask = (1 << size) - 1, next = eoi + 1, old = -1, first = 0, cur = 0, bits = 0, pos = 0, op = 0;
+  while (op < npix) {
+    while (bits < size) { if (pos >= data.length) return out; cur |= data[pos++] << bits; bits += 8; }
+    let code = cur & mask; cur >>>= size; bits -= size;
+    if (code === clear) { size = minSize + 1; mask = (1 << size) - 1; next = eoi + 1; old = -1; continue; }
+    if (code === eoi) break;
+    if (old === -1) { if (code >= clear) break; out[op++] = code; old = first = code; continue; }
+    const inCode = code; let sp = 0;
+    if (code >= next) { stack[sp++] = first; code = old; }
+    while (code > eoi) { stack[sp++] = suffix[code]; code = prefix[code]; }
+    first = code; stack[sp++] = first;
+    while (sp && op < npix) out[op++] = stack[--sp];
+    if (next < 4096) { prefix[next] = old; suffix[next] = first; next++; if (next > mask && size < 12) { size++; mask = (1 << size) - 1; } }
+    old = inCode;
+  }
+  return out;
+}
+function decodeGif(b) {
+  if (b.length < 13 || String.fromCharCode(b[0], b[1], b[2]) !== 'GIF') throw new Error('это не GIF');
+  let p = 6;
+  const u16 = () => { const v = b[p] | (b[p + 1] << 8); p += 2; return v; };
+  const W = u16(), H = u16(), pk = b[p]; p += 3;
+  if (!W || !H) throw new Error('у GIF нулевой размер');
+  let gct = null; if (pk & 0x80) { const n = 2 << (pk & 7); gct = b.subarray(p, p + n * 3); p += n * 3; }
+  const body = p, skipSub = () => { while (p < b.length && b[p]) p += b[p] + 1; p++; };
+  // первый проход — сколько кадров, чтобы выбрать масштаб хранения
+  let count = 0;
+  while (p < b.length) {
+    const t = b[p++];
+    if (t === 0x3B) break;
+    if (t === 0x21) { p++; skipSub(); }
+    else if (t === 0x2C) { p += 8; const ip = b[p++]; if (ip & 0x80) p += 3 * (2 << (ip & 7)); p++; skipSub(); count++; }
+    else break;
+  }
+  if (!count) throw new Error('в GIF нет кадров');
+  const sc = Math.min(1, CLIP_SIDE / Math.max(W, H), Math.sqrt(GIF_BUDGET / (W * H * 4 * count)));
+  const fw = Math.max(1, Math.round(W * sc)), fh = Math.max(1, Math.round(H * sc));
+  const screen = new ImageData(W, H), sd = screen.data;
+  const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+  const tctx = tmp.getContext('2d');
+  const frames = []; let gce = { delay: 10, disp: 0, tr: -1 }, t = 0;
+  p = body;
+  while (p < b.length) {
+    const type = b[p++];
+    if (type === 0x3B) break;
+    if (type === 0x21) {
+      const lab = b[p++];
+      if (lab === 0xF9 && b[p] >= 4) { const f = b[p + 1]; gce = { disp: (f >> 2) & 7, tr: f & 1 ? b[p + 4] : -1, delay: b[p + 2] | (b[p + 3] << 8) }; }
+      skipSub(); continue;
+    }
+    if (type !== 0x2C) break;
+    const x = u16(), y = u16(), w = u16(), h = u16(), ip = b[p++];
+    let ct = gct; if (ip & 0x80) { const n = 2 << (ip & 7); ct = b.subarray(p, p + n * 3); p += n * 3; }
+    const minSize = b[p++];
+    let len = 0; for (let q = p; q < b.length && b[q]; q += b[q] + 1) len += b[q];
+    const data = new Uint8Array(len); let o = 0;
+    while (p < b.length && b[p]) { const n = b[p]; data.set(b.subarray(p + 1, p + 1 + n), o); o += n; p += n + 1; }
+    p++;
+    let idx = gifLzw(data, Math.max(2, Math.min(11, minSize)), w * h);
+    if (ip & 0x40) { // чересстрочный: строки в порядке 0,8.. 4,8.. 2,4.. 1,2..
+      const de = new Uint8Array(w * h); let r = 0;
+      for (const [st, stp] of [[0, 8], [4, 8], [2, 4], [1, 2]]) for (let yy = st; yy < h; yy += stp) de.set(idx.subarray(r * w, r * w + w), yy * w), r++;
+      idx = de;
+    }
+    const prev = gce.disp === 3 ? sd.slice() : null;
+    if (ct) for (let yy = 0; yy < h; yy++) {
+      const Y = y + yy; if (Y >= H) break;
+      for (let xx = 0; xx < w; xx++) {
+        const X = x + xx; if (X >= W) break;
+        const c = idx[yy * w + xx]; if (c === gce.tr || c * 3 + 2 >= ct.length) continue;
+        const q = (Y * W + X) * 4; sd[q] = ct[c * 3]; sd[q + 1] = ct[c * 3 + 1]; sd[q + 2] = ct[c * 3 + 2]; sd[q + 3] = 255;
+      }
+    }
+    tctx.putImageData(screen, 0, 0);
+    const fc = document.createElement('canvas'); fc.width = fw; fc.height = fh;
+    const fx = fc.getContext('2d'); fx.imageSmoothingEnabled = true; fx.imageSmoothingQuality = 'high'; fx.drawImage(tmp, 0, 0, fw, fh);
+    const d = (gce.delay < 2 ? 10 : gce.delay) / 100;
+    frames.push({ cv: fc, t, d }); t += d;
+    if (gce.disp === 2) { for (let yy = y; yy < Math.min(H, y + h); yy++) sd.fill(0, (yy * W + x) * 4, (yy * W + Math.min(W, x + w)) * 4); }
+    else if (gce.disp === 3 && prev) sd.set(prev);
+    gce = { delay: 10, disp: 0, tr: -1 };
+  }
+  return { w: W, h: H, frames, dur: t };
+}
+function gifFrameAt(C, t) {
+  const f = C.frames; let lo = 0, hi = f.length - 1; t += 1e-4;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (f[m].t <= t) lo = m; else hi = m - 1; }
+  return f[lo];
+}
+function seekVideo(v, t) {
+  return new Promise((ok, fail) => {
+    if (v.readyState >= 2 && !v.seeking && Math.abs(v.currentTime - t) < 5e-4) { ok(); return; }
+    const off = () => { clearTimeout(to); v.removeEventListener('seeked', done); v.removeEventListener('error', bad); };
+    const done = () => { off(); ok(); }, bad = () => { off(); fail(new Error('видео перестало читаться')); };
+    const to = setTimeout(() => { off(); fail(new Error('видео не перематывается')); }, 10000);
+    v.addEventListener('seeked', done); v.addEventListener('error', bad);
+    v.currentTime = t;
+  });
+}
+// нарисовать кадр i ролика в холст-источник; по одному за раз
+function clipDraw(C, i) { const run = C.lock.then(() => clipDrawNow(C, i)); C.lock = run.catch(() => {}); return run; }
+async function clipDrawNow(C, i) {
+  if (CLIP !== C) return;
+  const key = clipKey(i);
+  if (C.curKey === key) return;
+  const x = C.ctx, w = C.cv.width, h = C.cv.height, hit = C.cache.get(key);
+  x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+  if (hit) x.drawImage(hit, 0, 0);
+  else if (C.kind === 'gif') x.drawImage(gifFrameAt(C, clipTime(i)).cv, 0, 0, w, h);
+  else {
+    await seekVideo(C.video, Math.min(clipTime(i) + 0.001, C.dur));
+    if (CLIP !== C) return;
+    x.drawImage(C.video, 0, 0, w, h);
+    if (C.bytes + w * h * 4 <= CLIP_CACHE) { const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').drawImage(C.cv, 0, 0); C.cache.set(key, k); C.bytes += w * h * 4; }
+  }
+  C.curKey = key;
+}
+const clipPrep = i => clipOn() ? clipDraw(CLIP, i) : Promise.resolve();
+// вне проигрывания и сборки источник следует за бегунком таймлайна
+async function clipFollow() {
+  const C = CLIP;
+  if (!clipOn() || C.following) return;
+  C.following = true;
+  try {
+    while (CLIP === C && clipOn() && !anim.on && !gifJob && !vidJob && C.curKey !== clipKey(TL.frame)) {
+      await clipDraw(C, TL.frame);
+      if (activeTab === 'src') drawCrop();
+      invalidate('A');
+    }
+  } catch (e) { toast('Кадр ролика не прочитался: ' + e.message, true); }
+  finally { C.following = false; }
+}
+function closeClip() {
+  const C = CLIP; if (!C) return;
+  CLIP = null;
+  if (C.video) { try { C.video.pause(); C.video.removeAttribute('src'); C.video.load(); } catch (e) { /* уже закрыт */ } C.video.remove(); }
+  if (C.url) URL.revokeObjectURL(C.url);
+  C.cache.clear();
+  clipUI();
+}
+async function startClip(c, name) {
+  const sc = Math.min(1, CLIP_SIDE / Math.max(c.w, c.h));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(c.w * sc)); cv.height = Math.max(1, Math.round(c.h * sc));
+  const C = Object.assign(c, { name, cv, ctx: cv.getContext('2d', { willReadFrequently: true }), start: 0, end: c.dur, curKey: -1, cache: new Map(), bytes: 0, lock: Promise.resolve(), following: false });
+  stopPreview();
+  closeClip();
+  CLIP = C;
+  S.anim.fps = c.fps; S.anim.loops = 1;
+  if (clipLen() * S.anim.fps > CLIP_MAX_FRAMES) { C.end = C.start + CLIP_MAX_FRAMES / S.anim.fps; toast(`Ролик длинный: взяты первые ${secTxt(clipLen())} (${CLIP_MAX_FRAMES} кадров при ${S.anim.fps} к/с). Отрезок можно сдвинуть ползунками «Начало» и «Конец».`); }
+  TL.frame = 0;
+  await clipDraw(C, 0);
+  src = cv;
+  S.crop = { cx: 0.5, cy: 0.5, zoom: 1 };
+  $('#srcName').textContent = `${name} · ${c.w}×${c.h} · ${secTxt(c.dur)}`;
+  applyTimeline(0); syncUI(); setMode('image'); drawCrop(); renderTimeline(); renderKeyUI(); clipUI(); invalidate('A');
+}
+async function loadClipFile(file) {
+  const kind = isGifFile(file) ? 'gif' : 'video';
+  try {
+    let c;
+    if (kind === 'gif') {
+      const g = decodeGif(new Uint8Array(await file.arrayBuffer()));
+      if (g.frames.length < 2) return false;
+      const ds = g.frames.map(f => f.d).sort((a, b) => a - b), med = ds[ds.length >> 1];
+      c = { kind, w: g.w, h: g.h, dur: g.dur, frames: g.frames, fps: clamp(Math.round(1 / med), 2, 30), nat: g.frames.length };
+    } else {
+      // .mov с H.264 браузер играет, если назвать его mp4
+      const blob = /quicktime/.test(file.type) || /\.mov$/i.test(file.name) ? new Blob([file], { type: 'video/mp4' }) : file;
+      const url = URL.createObjectURL(blob), v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.className = 'clipvid'; v.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(v);
+      try {
+        await new Promise((ok, fail) => {
+          const to = setTimeout(() => fail(new Error('видео не открылось за 20 секунд')), 20000);
+          v.onloadeddata = () => { clearTimeout(to); ok(); };
+          v.onerror = () => { clearTimeout(to); fail(new Error('браузер не умеет читать этот ролик')); };
+          v.src = url;
+        });
+        if (!v.videoWidth || !v.videoHeight) throw new Error('в файле нет видеодорожки');
+        let dur = v.duration;
+        if (!isFinite(dur)) { await seekVideo(v, 1e7).catch(() => {}); dur = v.duration; }
+        if (!isFinite(dur) || dur <= 0) throw new Error('не удалось узнать длину ролика');
+        c = { kind, video: v, url, w: v.videoWidth, h: v.videoHeight, dur, fps: 12 };
+      } catch (e) { v.remove(); URL.revokeObjectURL(url); throw e; }
+    }
+    await new Promise(res => whenIdle(() => res(), 'Ролик получен'));
+    await startClip(c, file.name);
+    toast(kind === 'gif' ? `GIF: ${c.nat} кадров, ${secTxt(c.dur)}. Нажмите P или ▶, чтобы посмотреть результат.` : `Видео ${c.w}×${c.h}, ${secTxt(c.dur)}. Нажмите P или ▶, чтобы посмотреть результат.`);
+    return true;
+  } catch (e) {
+    if (kind === 'gif') return false;   // GIF, который не разобрал свой раскодировщик, браузер откроет как картинку
+    toast(`Видео не открылось: ${e.message}. Видео с iPhone (HEVC) Chrome на Windows часто не читает — сохраните его в MP4 (H.264).`, true);
+    return true;
+  }
+}
+// палитра по нескольким кадрам ролика: одна на весь файл, без мерцания
+async function clipPalette() {
+  if (!S.anim.lockPal || S.keys['palette.colors'] || S.palette.method === 'original') return null;
+  const n = nFrames(), K = Math.min(6, n), bufs = [];
+  for (let k = 0; k < K; k++) {
+    const i = Math.round(k * (n - 1) / Math.max(1, K - 1));
+    await clipPrep(i);
+    applyTimeline(i); buildWork(); buildBase(); bufs.push(preQuant());
+  }
+  const W = G.W, H = G.H, all = new Float32Array(W * H * 3 * K);
+  bufs.forEach((b, k) => all.set(b, k * W * H * 3));
+  palNote = '';
+  return buildPalette(all, W, H * K).map(c => c.slice());
+}
+function clipUI() {
+  const on = clipOn();
+  $('#clipBox').hidden = !on;
+  $('#tlFrames').disabled = !!on;
+  if (!on) return;
+  const C = CLIP, n = nFrames(), st = $('#clipStart'), en = $('#clipEnd');
+  st.max = en.max = String(Math.round(C.dur * 100) / 100);
+  if (document.activeElement !== st) st.value = String(C.start);
+  if (document.activeElement !== en) en.value = String(C.end);
+  $('#clipStartOut').textContent = secTxt(C.start); $('#clipEndOut').textContent = secTxt(C.end);
+  $('#tlFrames').value = n;
+  $('#clipInfo').textContent = (C.kind === 'gif' ? `GIF · ${C.w}×${C.h} · ${C.nat} кадров · ` : `Видео · ${C.w}×${C.h} · `) + secTxt(C.dur);
+  const flick = S.palette.method !== 'original' && (S.dither.type === 'fs' || S.dither.type === 'atkinson') && S.dither.strength > 0;
+  $('#clipHint').textContent = `Отрезок ${secTxt(clipLen())}: ${n} кадров при ${S.anim.fps} к/с (не больше ${CLIP_MAX_FRAMES}). Каждый кадр проходит весь путь — пиксели, палитру, свет, эффекты, Shore; ключи ползунков растягиваются на весь отрезок. ` +
+    (S.anim.lockPal && S.palette.method !== 'original' ? 'Палитра при проигрывании и сборке одна на весь ролик — собирается по нескольким кадрам, цвета не мигают. ' : '') +
+    (flick ? 'Сейчас дизеринг Флойда–Стейнберга или Аткинсона — на видео он рябит от кадра к кадру; спокойнее Байер. ' : '') + 'Звук в файл не попадает.';
+}
+function clipRange(which, v) {
+  const C = CLIP; if (!C) return;
+  v = clamp(+v, 0, C.dur);
+  const minLen = 2 / S.anim.fps, maxLen = CLIP_MAX_FRAMES / S.anim.fps;
+  if (which === 'start') { C.start = Math.min(v, C.dur - minLen); C.end = clamp(C.end, C.start + minLen, Math.min(C.dur, C.start + maxLen)); }
+  else { C.end = Math.max(v, minLen); C.start = clamp(C.start, Math.max(0, C.end - maxLen), C.end - minLen); }
+  C.start = Math.max(0, C.start);
+  TL.frame = Math.min(TL.frame, nFrames() - 1);
+  applyTimeline(TL.frame); renderTimeline(); clipUI(); syncUI(); clipFollow();
+}
+
 function drawScaled(img, sx, sy, sw, sh, dctx, dw, dh) {
   let cur = img, cx = sx, cy = sy, cw = sw, ch = sh;
   while (cw / 2 > dw * 1.05 && ch / 2 > dh * 1.05) {
@@ -1424,13 +1690,16 @@ function setSource(img, name) {
   const s = Math.min(1, 2048 / Math.max(sw, sh));
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
   drawScaled(img, 0, 0, sw, sh, c.getContext('2d'), c.width, c.height);
+  closeClip();
   src = c;
   S.crop = { cx: 0.5, cy: 0.5, zoom: 1 };
   if (name) $('#srcName').textContent = name + ` · ${sw}×${sh}`;
   syncUI(); setMode('image'); drawCrop(); invalidate('A');
 }
-function loadFile(file) {
-  if (!file || !/^image\//.test(file.type)) { toast('Нужен файл изображения: PNG, JPG, WebP или GIF.', true); return; }
+async function loadFile(file) {
+  if (isVideoFile(file)) { await loadClipFile(file); return; }
+  if (isGifFile(file) && await loadClipFile(file)) return;   // анимированный GIF — ролик; из одного кадра — картинка
+  if (!file || !/^image\//.test(file.type)) { toast('Нужен файл изображения или видео: PNG, JPG, WebP, GIF, MP4, MOV, WebM.', true); return; }
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => whenIdle(() => { setSource(img, file.name); URL.revokeObjectURL(url); toast('Картинка загружена.'); }, 'Картинка получена');
@@ -1999,13 +2268,16 @@ function trueColor(buf, W, H) {
     (colored ? ' Сейчас цвета ещё меняют тонировка, градиентная карта, предобработка, свет или виньетка — кнопка ниже выключит их разом.' : ' Тонировка и цветокоррекция выключены — цвета как в оригинале.');
   $('#origFix').hidden = !colored;
 }
+// свет, градиентная карта и тон поверх уменьшенного кадра — то, из чего строится палитра
+function preQuant() {
+  const { W, H } = G, buf = new Float32Array(G.base);
+  applyLight(buf, W, H); applyGmap(buf, W, H); applyTone(buf, W, H);
+  return buf;
+}
 function quantize(fixedPal) {
   G.trueColor = false;
   const { W, H } = G, N = W * H;
-  const buf = new Float32Array(G.base);
-  applyLight(buf, W, H);
-  applyGmap(buf, W, H);
-  applyTone(buf, W, H);
+  const buf = preQuant();
   if (S.palette.method === 'original') { trueColor(buf, W, H); return; }
   const pal = fixedPal || buildPalette(buf, W, H);
   const match = makeMatcher(pal, S.pix.space), n = pal.length;
@@ -2562,6 +2834,7 @@ function syncUI() {
   $('#palSel option[value="custom"]').textContent = S.palette.customName ? `Ручная: «${S.palette.customName}»` : 'Ручная (список HEX)';
   document.querySelectorAll('#palLib button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pal === S.palette.method)));
   renderGmap();
+  clipUI();
   $('#r-outline-threshold').disabled = !S.outline.on;
   const orig = S.palette.method === 'original';
   $('#r-dither-strength').disabled = S.dither.type === 'none' || orig;
@@ -2655,6 +2928,7 @@ function onBind(ev) {
   if (KEYS_READY) {
     anim.pal = undefined;
     if (S.keys[path]) autoKey(path, v);
+    if (path === 'anim.fps' && clipOn()) clipRange('end', CLIP.end);
     if (path === 'anim.frames' || path === 'anim.fps') { TL.frame = Math.min(TL.frame, nFrames() - 1); applyTimeline(TL.frame); renderTimeline(); renderKeyUI(); invalidate(tracksStage()); }
   }
   if (path === 'grid.snap' && v) { const was = S.grid.width; S.grid.width = snapW(was); if (was !== S.grid.width) toast(`Ширина ${was} → ${S.grid.width}: так 1080 делится ровно.`); }
@@ -2741,6 +3015,7 @@ function setMode(m) {
   $('#tabText').setAttribute('aria-selected', String(m === 'text'));
   document.querySelectorAll('[data-mode]').forEach(el => { el.hidden = el.dataset.mode !== m; });
   if (m === 'image') requestAnimationFrame(drawCrop);
+  if (CLIP) { TL.frame = Math.min(TL.frame, nFrames() - 1); clipUI(); renderTimeline(); if (m === 'image') clipFollow(); }
   if (typeof setTab === 'function' && activeTab !== 'src') setTab('src');
   invalidate('A');
 }
@@ -2757,10 +3032,22 @@ window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDe
 window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('#dropHint').hidden = true; });
 window.addEventListener('drop', e => {
   if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('#dropHint').hidden = true;
-  const fs = Array.from(e.dataTransfer.files), pal = fs.find(x => PAL_EXT.test(x.name));
-  if (pal && !fs.some(x => /^image\//.test(x.type))) { importPaletteFile(pal); return; }
-  loadFile(fs.find(x => /^image\//.test(x.type)));
+  const fs = Array.from(e.dataTransfer.files), media = x => /^image\//.test(x.type) || isVideoFile(x), pal = fs.find(x => PAL_EXT.test(x.name));
+  if (pal && !fs.some(media)) { importPaletteFile(pal); return; }
+  loadFile(fs.find(media));
 });
+
+/* ---------- блок ролика ---------- */
+$('#clipStart').addEventListener('input', e => clipRange('start', e.target.value));
+$('#clipEnd').addEventListener('input', e => clipRange('end', e.target.value));
+$('#clipStill').onclick = () => {
+  if (!CLIP) return;
+  const c = document.createElement('canvas'); c.width = CLIP.cv.width; c.height = CLIP.cv.height; c.getContext('2d').drawImage(CLIP.cv, 0, 0);
+  const name = CLIP.name + ' · кадр ' + secTxt(clipTime(TL.frame)), crop = { ...S.crop };
+  setSource(c, name); S.crop = crop; TL.frame = Math.min(TL.frame, nFrames() - 1);
+  renderTimeline(); renderKeyUI(); syncUI(); drawCrop(); invalidate('A');
+  toast('Ролик убран, кадр остался картинкой.');
+};
 
 /* ---------- шторка до/после ---------- */
 const cmp = { on: false, p: 0.5 };
@@ -3290,7 +3577,7 @@ const needCPerFrame = () => S.fx.grain > 0 || (S.light.on && S.light.rays > 0 &&
 /* ---------- ключи ползунков ---------- */
 const NOANIM = new Set(['grid.width', 'anim.frames', 'anim.fps', 'anim.loops']);
 const TL = { frame: 0, sel: null };
-const nFrames = () => clamp(Math.round(S.anim.frames) || 16, 2, 96);
+const nFrames = () => clipOn() ? clipFrames() : clamp(Math.round(S.anim.frames) || 16, 2, 96);
 const frameT = i => i / (nFrames() - 1);
 const snapT = t => Math.round(clamp(t, 0, 1) * (nFrames() - 1)) / (nFrames() - 1);
 const hashStr = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h | 0; };
@@ -3437,12 +3724,13 @@ document.addEventListener('change', e => {
 const TAB_NAMES = { src: 'Источник', pix: 'Пиксели', light: 'Свет', fx: 'Эффекты', shore: 'Shore', file: 'Файл' };
 function renderTimeline() {
   const ps = tracks(), n = nFrames(), fps = S.anim.fps;
-  $('#tlEmpty').hidden = ps.length > 0;
-  $('#tlGrid').hidden = ps.length === 0;
+  const showGrid = ps.length > 0 || clipOn();
+  $('#tlEmpty').hidden = showGrid;
+  $('#tlGrid').hidden = !showGrid;
   let ru = '';
-  const every = n > 48 ? 4 : n > 24 ? 2 : 1;
+  const every = n > 48 ? Math.ceil(n / 48) : n > 24 ? 2 : 1, secEvery = Math.max(1, Math.ceil(n / fps / 12));
   for (let i = 0; i < n; i += every) ru += `<i class="tick${i % fps === 0 ? ' sec' : ''}" style="left:${frameT(i) * 100}%"></i>`;
-  for (let s = 0; s * fps < n; s++) ru += `<b style="left:${frameT(s * fps) * 100}%">${s} с</b>`;
+  for (let s = 0; s * fps < n; s += secEvery) ru += `<b style="left:${frameT(s * fps) * 100}%">${s} с</b>`;
   let rows = `<span></span><div class="lane ruler" id="tlRuler" title="Тяните, чтобы перемотать">${ru}<i class="ph"></i></div><span></span>`;
   for (const p of ps) {
     const tr = S.keys[p], R = RANGES[p];
@@ -3454,7 +3742,7 @@ function renderTimeline() {
   }
   $('#tlGrid').innerHTML = rows;
   $('#tlCount').textContent = ps.length ? `${ps.length} ${ps.length === 1 ? 'ползунок' : ps.length < 5 ? 'ползунка' : 'ползунков'}` : 'дорожек нет — нажмите ◆ у любого ползунка';
-  $('#tlEmpty').hidden = true; $('#tlToggle').hidden = !ps.length;
+  $('#tlEmpty').hidden = true; $('#tlToggle').hidden = !showGrid;
   updatePlayhead();
 }
 function updatePlayhead() {
@@ -3466,6 +3754,7 @@ function setPlayhead(i, quiet) {
   if (anim.on) stopPreview();
   TL.frame = clamp(Math.round(i), 0, nFrames() - 1);
   updatePlayhead();
+  if (clipOn()) clipFollow();
   if (!tracks().length) return;
   applyTimeline(TL.frame); syncUI(); renderKeyUI();
   invalidate(tracksStage());
@@ -3538,14 +3827,16 @@ function computeFrom(level, pal) {
   if (ORDER[level] <= 2) quantize(pal || undefined);
   applyEffects();
 }
-function frameLevel() { let st = tracksStage(); if (needCPerFrame() && ORDER[st] > 2) st = 'C'; if (ORDER[st] > 3) st = 'E'; return st; }
+function frameLevel() { if (clipOn()) return 'A'; let st = tracksStage(); if (needCPerFrame() && ORDER[st] > 2) st = 'C'; if (ORDER[st] > 3) st = 'E'; return st; }
 function lockedPal() {
   const st = tracksStage();
   if (!S.anim.lockPal || ORDER[st] > 2 || S.keys['palette.colors'] || S.palette.method === 'original') return null;
   applyTimeline(0); computeFrom('A', null);
   return G.pal.map(c => c.slice());
 }
+async function lockedPalA() { return clipOn() ? clipPalette() : lockedPal(); }
 function restoreAfterFrames() {
+  if (clipOn()) clipFollow();
   applyTimeline(TL.frame); syncUI();
   const st = tracksStage(); invalidate(ORDER[st] <= 2 ? st : 'C');
 }
@@ -3568,20 +3859,22 @@ function updPlay() {
     b.textContent = anim.on ? '■ Стоп' : (b.id === 'playBtn' ? '▶ Анимация' : b.id === 'tlPlay' ? '▶' : '▶ Просмотр');
   }
 }
-function animTick() {
+async function animTick() {
   if (!anim.on) return;
-  const t0 = performance.now(), n = nFrames();
+  const t0 = performance.now(), n = nFrames(), gen = anim.gen;
   try {
-    if (anim.pal === undefined) anim.pal = lockedPal();
+    if (anim.pal === undefined) { anim.pal = null; const p = await lockedPalA(); if (gen !== anim.gen) return; anim.pal = p; }
     const i = anim.i % n;
+    if (clipOn()) await clipPrep(i);
+    if (!anim.on || gen !== anim.gen) return;
     computeAnimFrame(i, n, anim.pal, renderDisplay);
     TL.frame = i; updatePlayhead(); syncAnimatedOutputs();
   } catch (e) { console.error(e); stopPreview(); toast('Анимация остановлена: ' + e.message, true); return; }
   anim.i = (anim.i + 1) % n;
   anim.timer = setTimeout(animTick, Math.max(0, 1000 / S.anim.fps - (performance.now() - t0)));
 }
-function startPreview() { if (!G.rgb || anim.on) return; anim.on = true; anim.i = TL.frame; anim.pal = undefined; updPlay(); animTick(); }
-function stopPreview() { if (!anim.on) return; anim.on = false; clearTimeout(anim.timer); updPlay(); restoreAfterFrames(); }
+function startPreview() { if (!G.rgb || anim.on) return; anim.gen = (anim.gen || 0) + 1; anim.on = true; anim.i = TL.frame; anim.pal = undefined; updPlay(); animTick(); }
+function stopPreview() { if (!anim.on) return; anim.gen = (anim.gen || 0) + 1; anim.on = false; clearTimeout(anim.timer); updPlay(); restoreAfterFrames(); }
 const togglePreview = () => anim.on ? stopPreview() : startPreview();
 $('#playBtn').onclick = togglePreview; $('#playBtn2').onclick = togglePreview; $('#tlPlay').onclick = togglePreview;
 $('#animSeg').addEventListener('click', e => { const b = e.target.closest('button[data-anim]'); if (!b) return; S.anim.mode = b.dataset.anim; syncUI(); histSchedule(); });
@@ -3630,9 +3923,10 @@ async function exportGif() {
     worker.postMessage({ type: 'start', w: sz.w, h: sz.h, delay });
     const cv = document.createElement('canvas'); cv.width = sz.w; cv.height = sz.h;
     const c = cv.getContext('2d', { willReadFrequently: true });
-    const pal = lockedPal();
+    const pal = await lockedPalA();
     for (let i = 0; i < n; i++) {
       if (gifJob.cancel) throw { cancel: true };
+      if (clipOn()) await clipPrep(i);
       computeAnimFrame(i, n, pal, () => drawOut(c, sz, sz.w, sz.h));
       const id = c.getImageData(0, 0, sz.w, sz.h);
       const r = await send({ type: 'frame', i, buf: id.data.buffer }, [id.data.buffer]);
@@ -3711,13 +4005,15 @@ async function exportVideo() {
     enc.configure(pick.cfg);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const c = cv.getContext('2d');
-    const pal = lockedPal(), cache = [], dur = Math.round(1e6 / fps);
+    const pal = await lockedPalA(), cache = [], dur = Math.round(1e6 / fps);
+    const useCache = loops > 1 && n * G.W * G.H * 4 < 256 * 1048576;
     for (let f = 0; f < total; f++) {
       if (vidJob.cancel) throw { cancel: true };
       if (encErr) throw encErr;
       const i = f % n;
       if (!cache[i]) {
-        computeAnimFrame(i, n, pal, () => { cache[i] = { img: new ImageData(new Uint8ClampedArray(G.out), G.W, G.H), bg: hexOf(G.pal[G.darkest]) }; drawOut(c, sz, w, h, cache[i].bg); });
+        if (clipOn()) await clipPrep(i);
+        computeAnimFrame(i, n, pal, () => { const bg = hexOf(G.pal[G.darkest]); if (useCache) cache[i] = { img: new ImageData(new Uint8ClampedArray(G.out), G.W, G.H), bg }; drawOut(c, sz, w, h, bg); });
       } else {
         applyTimeline(i);
         ANIM_CTX = { i, n, fps };
@@ -4355,7 +4651,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('dblclick', e => {
   const lb = e.target.closest('.row label'); if (!lb) return;
-  const rg = lb.parentElement.querySelector('input[type=range]'); if (!rg || rg.disabled) return;
+  const rg = lb.parentElement.querySelector('input[type=range]'); if (!rg || rg.disabled || !rg.dataset.bind) return;
   const v = getPath(DEFAULTS, rg.dataset.bind); if (v == null) return;
   rg.value = String(v); rg.dispatchEvent(new Event('input', { bubbles: true }));
   toast(`«${lb.textContent}» сброшено.`);
@@ -4423,7 +4719,7 @@ window.addEventListener('keyup', e => {
 window.addEventListener('blur', () => { if (holdPrev) { cmp.on = holdPrev.on; cmp.p = holdPrev.p; holdPrev = null; applyCmp(); renderDisplay(); } });
 window.addEventListener('paste', e => {
   const items = Array.from((e.clipboardData && e.clipboardData.files) || []);
-  const f = items.find(x => /^image\//.test(x.type));
+  const f = items.find(x => /^image\//.test(x.type) || isVideoFile(x));
   if (f) { e.preventDefault(); loadFile(f); }
 });
 

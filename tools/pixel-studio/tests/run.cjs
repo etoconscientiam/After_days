@@ -123,6 +123,7 @@ function probe(file) {
   return { codec: s.codec_name, w: s.width, h: s.height, frames: +s.nb_read_frames, dur: +j.format.duration };
 }
 
+const HAVE = { ffmpeg: false, gifs: false };
 /* ---------- заготовки картинок ---------- */
 async function makeFixtures(browser) {
   const p = await (await browser.newContext()).newPage();
@@ -151,6 +152,18 @@ async function makeFixtures(browser) {
   fs.writeFileSync(path.join(FIX, 'rgb.json'), JSON.stringify([[0, 0, 0], [255, 0, 0], { r: 0, g: 0, b: 255 }]));
   fs.writeFileSync(path.join(FIX, 'rgba.hex'), 'ff004480\n00ff00ff\n#0000ffff\n');
   fs.writeFileSync(path.join(FIX, 'semi.hex'), '#112233;#445566\n');
+  fs.writeFileSync(path.join(FIX, 'broken.mp4'), 'не видео');
+  // ролики: 3 с — красная, зелёная, синяя секунда, по кадру едет белый квадрат
+  try {
+    const ff = a => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { cwd: FIX });
+    ff(['-f', 'lavfi', '-i', 'color=c=red:s=320x240:d=1:r=30', '-f', 'lavfi', '-i', 'color=c=lime:s=320x240:d=1:r=30', '-f', 'lavfi', '-i', 'color=c=blue:s=320x240:d=1:r=30', '-f', 'lavfi', '-i', 'color=c=white:s=40x40:d=3:r=30',
+      '-filter_complex', "[0][1][2]concat=n=3:v=1[bg];[bg][3]overlay=x='t*90':y=100,format=yuv420p[v]", '-map', '[v]', '-c:v', 'libx264', '-g', '30', 'clip.mp4']);
+    ff(['-i', 'clip.mp4', '-c:v', 'libvpx-vp9', '-b:v', '300k', 'clip.webm']);
+    ff(['-i', 'clip.mp4', '-c:v', 'copy', 'clip.mov']);
+    ff(['-f', 'lavfi', '-i', 'testsrc=s=64x48:d=25:r=10', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', 'long.mp4']);
+    HAVE.ffmpeg = true;
+  } catch (e) { /* нет ffmpeg — проверки видео пропустим */ }
+  try { execFileSync('python3', ['-I', path.join(__dirname, 'make-gifs.py'), FIX], { stdio: 'ignore' }); HAVE.gifs = true; } catch (e) { /* нет Pillow */ }
   fs.writeFileSync(path.join(FIX, 'many.hex'), Array.from({ length: 100 }, (_, i) => ((i * 2654435761) >>> 8 & 0xffffff).toString(16).padStart(6, '0')).join('\n'));
   await p.close();
 }
@@ -218,6 +231,133 @@ async function makeFixtures(browser) {
         eq(r, asp === '1:1' ? [108, 108, 1] : [108, 192, +(108 / 192).toFixed(3)]);
       });
     }
+  }
+
+  if (want('ролик') || want('видео') || want('источник')) {
+    section('2а. Ролик: видео и GIF как источник');
+    const loadClip = async (f, re) => { await p.setInputFiles('#fileIn', FIXP(f)); await p.waitForFunction(([f, r]) => $('#srcName').textContent.startsWith(f) || new RegExp(r).test($('#toast').textContent), [f, (re || /^$/).source], { timeout: 30000 }); await settle(p, 150); };
+    const needGif = () => { if (!HAVE.gifs) throw new Skip('нет python3 с Pillow'); };
+    const needVid = () => { if (!HAVE.ffmpeg) throw new Skip('нет ffmpeg'); };
+    const cmpRef = (name, n) => p.evaluate(async ([refs, n]) => {
+      let worst = 0;
+      for (let k = 0; k < n; k++) {
+        const img = new Image(); img.src = 'data:image/png;base64,' + refs[k]; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const a = x.getImageData(0, 0, c.width, c.height).data, b = CLIP.frames[k].cv.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 128 && b[i + 3] < 128) continue; for (let j = 0; j < 4; j++) worst = Math.max(worst, Math.abs(a[i + j] - b[i + j])); }
+      }
+      return worst;
+    }, [Array.from({ length: n }, (_, k) => fs.readFileSync(FIXP(`${name}_ref${k}.png`)).toString('base64')), n]);
+    await check('анимированный GIF (частичные кадры): 6 кадров, 0,6 с, 10 к/с, кадры совпадают с эталоном Pillow', async () => {
+      needGif(); await loadClip('anim.gif');
+      eq(await p.evaluate(() => [CLIP.kind, CLIP.frames.length, +CLIP.dur.toFixed(2), S.anim.fps, nFrames()]), ['gif', 6, 0.6, 10, 6]);
+      eq(await cmpRef('anim', 6), 0, 'расхождение');
+    });
+    await check('GIF с прозрачностью, очисткой кадра, чересстрочный и с разными задержками — кадры точные, время кадров верное', async () => {
+      needGif(); await loadClip('trans.gif');
+      eq(await p.evaluate(() => [CLIP.frames.length, +CLIP.dur.toFixed(2), [0.02, 0.06, 0.2, 0.45].map(t => CLIP.frames.indexOf(gifFrameAt(CLIP, t)))]), [4, 0.5, [0, 1, 2, 3]]);
+      eq(await cmpRef('trans', 4), 0, 'расхождение');
+    });
+    await check('GIF из одного кадра открывается обычной картинкой', async () => { needGif(); await loadClip('still.gif'); eq(await p.evaluate(() => [!!CLIP, $('#clipBox').hidden]), [false, true]); });
+    for (const f of ['clip.mp4', 'clip.webm', 'clip.mov']) {
+      await check(`видео ${f}: 3 с, 36 кадров при 12 к/с, кадр по времени точный (красный → зелёный → синий)`, async () => {
+        needVid(); await loadClip(f);
+        const r = await p.evaluate(async () => { const out = []; for (const i of [0, 11, 12, 23, 24, 35]) { await clipDraw(CLIP, i); const d = CLIP.ctx.getImageData(10, 10, 1, 1).data; out.push(d[0] > 200 ? 'r' : d[1] > 200 ? 'g' : d[2] > 200 ? 'b' : '?'); } return [CLIP.kind, +CLIP.dur.toFixed(1), nFrames(), out.join('')]; });
+        eq(r, ['video', 3, 36, 'rrggbb']);
+      });
+    }
+    await check('блок ролика: сведения, «кадров» на таймлайне = длине ролика и не правится, линейка видна без дорожек', async () => {
+      needVid(); await tab(p, 'src');
+      eq(await p.evaluate(() => [$('#clipBox').hidden, /Видео · 320×240/.test($('#clipInfo').textContent), $('#tlFrames').disabled, +$('#tlFrames').value, $('#tlGrid').hidden, !!$('#tlRuler'), S.anim.loops]), [false, true, true, 36, false, true, 1]);
+    });
+    await check('к/с меняют число кадров: 6 → 18, 24 → 72', async () => {
+      needVid();
+      await p.fill('#tlFps', '6'); await p.dispatchEvent('#tlFps', 'change'); await settle(p); eq(await p.evaluate(() => nFrames()), 18);
+      await p.fill('#tlFps', '24'); await p.dispatchEvent('#tlFps', 'change'); await settle(p); eq(await p.evaluate(() => nFrames()), 72);
+      await p.fill('#tlFps', '12'); await p.dispatchEvent('#tlFps', 'change'); await settle(p);
+    });
+    await check('«Начало» и «Конец» режут отрезок: с 1 с — 24 кадра и первый зелёный; до 2 с — 12 кадров', async () => {
+      needVid(); await slide(p, 'clipStart', 1);
+      const r = await p.evaluate(async () => { await clipDraw(CLIP, 0); const d = CLIP.ctx.getImageData(10, 10, 1, 1).data; return [nFrames(), d[1] > 200, $('#clipStartOut').textContent]; });
+      eq(r, [24, true, '1,0 с']);
+      await slide(p, 'clipEnd', 2); eq(await p.evaluate(() => [nFrames(), +CLIP.start.toFixed(2), +CLIP.end.toFixed(2)]), [12, 1, 2]);
+      await slide(p, 'clipEnd', 0.5); ok(await p.evaluate(() => CLIP.end - CLIP.start >= 2 / S.anim.fps - 1e-9 && CLIP.start >= 0), 'отрезок короче двух кадров');
+      await slide(p, 'clipStart', 0); await slide(p, 'clipEnd', 3); eq(await p.evaluate(() => nFrames()), 36);
+    });
+    await check('бегунок таймлайна показывает нужный кадр ролика (кадр 30 — синий, клавиша «,» — шаг назад)', async () => {
+      needVid(); await p.evaluate(() => setPlayhead(30)); await p.waitForFunction(() => CLIP.curKey === clipKey(30)); await settle(p);
+      ok(await p.evaluate(() => { const d = src.getContext('2d').getImageData(10, 10, 1, 1).data; return d[2] > 200 && src === CLIP.cv; }), 'не синий');
+      await p.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: ',', bubbles: true }))); await p.waitForFunction(() => CLIP.curKey === clipKey(29)); eq(await p.evaluate(() => TL.frame), 29);
+    });
+    await check('палитра на весь ролик собирается по нескольким кадрам: в ней есть и красный, и зелёный, и синий', async () => {
+      needVid(); await setP(p, { palette: { method: 'median', colors: 8 }, tint: 0, vignette: 0, pre: { brightness: 0, contrast: 0, saturation: 100, gamma: 1 }, gmap: { on: false } }, 'A');
+      const pal = await p.evaluate(async () => { const r = await clipPalette(); restoreAfterFrames(); return r; }); await settle(p);
+      const has = f => pal.some(c => f(c[0], c[1], c[2]));
+      ok(has((r, g, b) => r > 150 && g < 100 && b < 100) && has((r, g, b) => g > 150 && r < 100) && has((r, g, b) => b > 150 && r < 100), JSON.stringify(pal));
+    });
+    await check('проигрывание идёт по кадрам ролика с одной палитрой, «Стоп» возвращает кадр бегунка', async () => {
+      needVid(); await p.evaluate(() => setPlayhead(0));
+      const r = await p.evaluate(async () => { startPreview(); const seen = new Set(), pals = new Set(); for (let k = 0; k < 30; k++) { await new Promise(r => setTimeout(r, 60)); seen.add(TL.frame); if (anim.pal) pals.add(JSON.stringify(anim.pal)); } stopPreview(); return [seen.size, pals.size]; });
+      ok(r[0] >= 5, 'кадров ' + r[0]); eq(r[1], 1, 'палитра менялась'); await settle(p, 200);
+    });
+    await check('GIF из ролика: 36 кадров, кадры разные (красный и синий), в одной палитре', async () => {
+      needVid(); const was = await p.evaluate(() => [S.pix.look, S.shore.notesOn]); await setS(p, s => { s.anim.size = 'small'; s.shore.on = false; s.shore.notesOn = false; s.pix.look = 'none'; }, 'N');
+      await p.click('#tbGif'); await waitSaved(p); const [f] = await saved(p); const g = gifInfo(f.buf); eq(g.frames, 36);
+      const r = await p.evaluate(b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const d = decodeGif(u); const px = k => Array.from(d.frames[k].cv.getContext('2d').getImageData(d.w >> 1, 4, 1, 1).data.slice(0, 3)); const cols = new Set(); for (const fr of d.frames) { const a = fr.cv.getContext('2d').getImageData(0, 0, d.w, d.h).data; for (let i = 0; i < a.length; i += 4) cols.add(a[i] << 16 | a[i + 1] << 8 | a[i + 2]); } return [px(2), px(32), cols.size]; }, f.buf.toString('base64'));
+      ok(r[0].join() !== r[1].join(), 'кадры одинаковые'); ok(r[2] <= 8, `цветов во всём GIF ${r[2]}`); await p.evaluate(w => { S.shore.on = true; [S.pix.look, S.shore.notesOn] = w; syncUI(); invalidate('N'); }, was); await settle(p);
+      return `цветов во всём GIF: ${r[2]}`;
+    });
+    await check('свой GIF, загруженный обратно, раскодирован точно: первый кадр совпадает с браузерным', async () => {
+      needVid(); await setS(p, s => { s.anim.size = 'small'; }, 'N'); await p.click('#tbGif'); await waitSaved(p); const [f] = await saved(p);
+      const r = await p.evaluate(async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const d = decodeGif(u); const img = new Image(); img.src = URL.createObjectURL(new Blob([u], { type: 'image/gif' })); await img.decode(); const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; const x = c.getContext('2d'); x.drawImage(img, 0, 0); const a = x.getImageData(0, 0, d.w, d.h).data, b = d.frames[0].cv.getContext('2d').getImageData(0, 0, d.w, d.h).data; let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return [d.frames.length, m]; }, f.buf.toString('base64'));
+      eq(r, [36, 0]); await settle(p);
+    });
+    await check('MP4 из ролика: 36 кадров, 3,0 с (ffprobe)', async () => {
+      needVid(); if (!HAVE_LIBS) throw new Skip('нет пакетов'); await setS(p, s => { s.anim.vsize = 'small'; s.anim.vformat = 'auto'; }, 'N');
+      await p.click('#tbMp4'); await waitSaved(p); const [f] = await saved(p); const file = path.join(OUT, 'clip-test.' + f.name.split('.').pop()); fs.writeFileSync(file, f.buf);
+      const pr = probe(file); if (!pr) return 'ffprobe нет'; eq([pr.frames, +pr.dur.toFixed(1)], [36, 3]); await settle(p);
+    });
+    await check('ключи ползунков растягиваются на весь ролик, фишай и эффекты работают покадрово без ошибок', async () => {
+      needVid();
+      const r = await p.evaluate(async () => { S.keys['tint'] = { mode: 'keys', ease: 'linear', smooth: false, keys: [{ t: 0, v: 0 }, { t: 1, v: 0.8 }] }; S.fisheye = 0.6; S.fx.ca = 2; renderKeyUI(); renderTimeline(); const v = [0, 35].map(i => evalTrack('tint', i, nFrames())); const pal = await lockedPalA(); const hs = new Set(); for (const i of [0, 18, 35]) { await clipPrep(i); computeAnimFrame(i, nFrames(), pal, () => {}); const d = G.out; let h = 0; for (let k = 0; k < d.length; k += 7) h = (h * 31 + d[k]) | 0; hs.add(h); } delete S.keys['tint']; S.fisheye = 0; S.fx.ca = 0; renderKeyUI(); renderTimeline(); restoreAfterFrames(); return [v, hs.size]; });
+      eq(r, [[0, 0.8], 3]); await settle(p);
+    });
+    await check('режим «Из текста» с роликом — обычный таймлайн; назад — снова ролик', async () => {
+      needVid(); await p.click('#tabText'); await settle(p); eq(await p.evaluate(() => [nFrames(), $('#tlFrames').disabled]), [16, false]);
+      await p.click('#tabImage'); await settle(p); eq(await p.evaluate(() => [nFrames(), $('#tlFrames').disabled, $('#clipBox').hidden]), [36, true, false]);
+    });
+    await check('длинный ролик (25 с при 30 к/с): берутся первые 600 кадров = 20 с, об этом сказано', async () => {
+      needVid(); await p.evaluate(() => { S.anim.fps = 30; }); await p.setInputFiles('#fileIn', FIXP('long.mp4')); await p.waitForFunction(() => $('#srcName').textContent.startsWith('long')); await settle(p, 150);
+      await p.fill('#tlFps', '30'); await p.dispatchEvent('#tlFps', 'change'); await settle(p);
+      eq(await p.evaluate(() => [nFrames(), +clipLen().toFixed(1)]), [600, 20]);
+      await p.fill('#tlFps', '12'); await p.dispatchEvent('#tlFps', 'change'); await settle(p);
+    });
+    await check('битое видео — понятное сообщение, прежний источник остаётся', async () => {
+      needVid(); const was = await p.textContent('#srcName'); await p.setInputFiles('#fileIn', FIXP('broken.mp4'));
+      await p.waitForFunction(() => /Видео не открылось/.test($('#toast').textContent), null, { timeout: 30000 }); eq(await p.textContent('#srcName'), was); ok(await p.evaluate(() => !!CLIP));
+    });
+    await check('видео, брошенное в окно во время сборки GIF, открывается после сборки', async () => {
+      needVid(); const b64 = fs.readFileSync(FIXP('clip.webm')).toString('base64');
+      const r = await p.evaluate(async b64 => {
+        S.anim.size = 'small'; syncUI(); $('#gifBtn').click(); await new Promise(r => setTimeout(r, 30));
+        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const dt = new DataTransfer(); dt.items.add(new File([u], 'drop.webm', { type: 'video/webm' })); window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        await new Promise(r => setTimeout(r, 200)); const during = !$('#srcName').textContent.startsWith('drop');
+        await new Promise(res => { const w = () => gifJob ? setTimeout(w, 50) : res(); w(); }); await new Promise(r => setTimeout(r, 1500));
+        return [during, $('#srcName').textContent.startsWith('drop'), CLIP && CLIP.kind];
+      }, b64);
+      eq(r, [true, true, 'video']); await saved(p); await settle(p);
+    });
+    await check('«Оставить один кадр»: ролик убран, кадр остался картинкой, таймлайн снова обычный', async () => {
+      needVid(); await p.evaluate(() => setPlayhead(30)); await p.waitForFunction(() => CLIP.curKey === clipKey(30)); await tab(p, 'src'); await p.click('#clipStill'); await settle(p);
+      const r = await p.evaluate(() => { const d = src.getContext('2d').getImageData(10, 10, 1, 1).data; return [!!CLIP, nFrames(), $('#tlFrames').disabled, $('#clipBox').hidden, d[2] > 200, / · кадр 2,5 с/.test($('#srcName').textContent)]; });
+      eq(r, [false, 16, false, true, true, true]);
+    });
+    await check('двойной щелчок по «Начало»/«Конец» не ломает страницу; без ошибок в консоли', async () => {
+      needVid(); await loadClip('clip.mp4'); await tab(p, 'src'); await p.dblclick('label[for="clipStart"]'); await noErrors(p);
+    });
+    await p.setInputFiles('#fileIn', FIXP('scene.jpg')); await p.waitForFunction(() => $('#srcName').textContent.startsWith('scene')); await settle(p, 200);
+    await setS(p, s => { s.palette.method = 'gnet'; s.palette.colors = 22; s.tint = 0.25; s.vignette = 0.4; s.pre = { brightness: 0, contrast: 8, saturation: 92, gamma: 1 }; s.anim.size = 'half'; s.anim.vsize = 'full'; s.anim.fps = 10; s.anim.loops = 3; }, 'A');
   }
 
   if (want('предобработка')) {
