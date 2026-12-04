@@ -514,6 +514,10 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
               <option value="bayer2">Байер 2×2</option>
               <option value="bayer4">Байер 4×4</option>
               <option value="bayer8">Байер 8×8</option>
+              <option value="blue">Синий шум</option>
+              <option value="checker">Шахматка</option>
+              <option value="halftone">Полутон (растр)</option>
+              <option value="lines">Строки</option>
               <option value="fs">Флойд–Стейнберг</option>
               <option value="atkinson">Аткинсон</option>
             </select>
@@ -1647,7 +1651,7 @@ function clipUI() {
   const flick = S.palette.method !== 'original' && (S.dither.type === 'fs' || S.dither.type === 'atkinson') && S.dither.strength > 0;
   $('#clipHint').textContent = `Отрезок ${secTxt(clipLen())}: ${n} кадров при ${S.anim.fps} к/с (не больше ${CLIP_MAX_FRAMES}). Каждый кадр проходит весь путь — пиксели, палитру, свет, эффекты, Shore; ключи ползунков растягиваются на весь отрезок. ` +
     (S.anim.lockPal && S.palette.method !== 'original' ? 'Палитра при проигрывании и сборке одна на весь ролик — собирается по нескольким кадрам, цвета не мигают. ' : '') +
-    (flick ? 'Сейчас дизеринг Флойда–Стейнберга или Аткинсона — на видео он рябит от кадра к кадру; спокойнее Байер. ' : '') + 'Звук в файл не попадает.';
+    (flick ? 'Сейчас дизеринг Флойда–Стейнберга или Аткинсона — на видео он рябит от кадра к кадру; спокойнее синий шум или Байер. ' : '') + 'Звук в файл не попадает.';
 }
 function clipRange(which, v) {
   const C = CLIP; if (!C) return;
@@ -2300,12 +2304,16 @@ function cleanIdx(src, W, H, n, strong) {
    Матрица Байера решает, какой из двух цветов ставить. Цвет, который есть в палитре, остаётся ровным.
    Сила сужает порог к середине: на малой силе узор только там, где доли почти равны (переходы), на 1 — вся смесь.
    Диффузия ошибки (Флойд–Стейнберг, Аткинсон) идёт змейкой, чтобы не было косых «червяков». */
-const DITHER_ORDERED = { bayer2: 2, bayer4: 4, bayer8: 8 };
+const DITHER_ORDERED = { bayer2: 2, bayer4: 4, bayer8: 8, blue: 64, checker: 2, halftone: 8, lines: 4 };
 const DITHER_HINTS = {
   none: 'Каждый пиксель — ближайший цвет палитры. Переходы ступеньками.',
   bayer2: 'Ровная сетка из двух соседних цветов палитры: шахматка и её четверти. Спокойна в анимации и на видео. Малая сила — узор только на переходах, 1 — во всех полутонах.',
   bayer4: 'Ровная сетка из двух соседних цветов палитры, 16 ступеней смеси. Спокойна в анимации и на видео. Малая сила — узор только на переходах, 1 — во всех полутонах.',
   bayer8: 'Ровная сетка из двух соседних цветов палитры, 64 ступени смеси — самые плавные градиенты. Спокойна в анимации и на видео.',
+  blue: 'Точки разбросаны ровно, но без сетки — мягко, как Флойд–Стейнберг, но не рябит в анимации и на видео. Лучший выбор для роликов.',
+  checker: 'Как рисуют художники: шахматка только на переходах между двумя цветами, остальное — ровной заливкой. Сила задаёт ширину переходов.',
+  halftone: 'Растровые точки под 45°, как в комиксах и газетах: тёмное — крупные точки, светлое — мелкие. Ярче на крупной сетке.',
+  lines: 'Горизонтальные полосы вместо точек — как на старом мониторе или кассете. Хорошо с глитчем и интерфейсом Shore.',
   fs: 'Ошибка цвета расходится по соседям: мягкие, «фотографические» переходы и точная яркость. В анимации и на видео точки рябят.',
   atkinson: 'Как у старых Mac: часть ошибки теряется, поэтому светлое и тёмное чище, а контраст выше. В анимации точки рябят.'
 };
@@ -2313,10 +2321,35 @@ const DITHER_DIFFUSE = {
   fs: { k: [[1, 0, 7], [-1, 1, 3], [0, 1, 5], [1, 1, 1]], d: 16 },
   atkinson: { k: [[1, 0, 1], [2, 0, 1], [-1, 1, 1], [0, 1, 1], [1, 1, 1], [0, 2, 1]], d: 8 }
 };
+// синий шум: метод «пустот и скоплений» (Р. Улични), тороидальная плитка n×n, строится один раз при первом выборе
+let BLUE_NOISE = null;
+function blueNoise(n) {
+  const N = n * n, R = 5, E = new Float64Array(N), on = new Uint8Array(N), rank = new Int32Array(N), ker = [];
+  for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) ker.push(dx, dy, Math.exp(-(dx * dx + dy * dy) / 4.5));
+  const add = (i, sg) => { const x = i % n, y = (i / n) | 0; for (let k = 0; k < ker.length; k += 3) E[((y + ker[k + 1] + n) % n) * n + (x + ker[k] + n) % n] += ker[k + 2] * sg; };
+  const tight = () => { let b = -1, bv = -Infinity; for (let i = 0; i < N; i++) if (on[i] && E[i] > bv) { bv = E[i]; b = i; } return b; };
+  const hole = () => { let b = -1, bv = Infinity; for (let i = 0; i < N; i++) if (!on[i] && E[i] < bv) { bv = E[i]; b = i; } return b; };
+  const r = rng(3011);
+  for (let k = 0, m = Math.floor(N / 10); k < m; k++) { let i; do i = Math.floor(r() * N); while (on[i]); on[i] = 1; add(i, 1); }
+  for (;;) { const t = tight(); on[t] = 0; add(t, -1); const v = hole(); if (v === t) { on[t] = 1; add(t, 1); break; } on[v] = 1; add(v, 1); }
+  const proto = on.slice(), Ep = E.slice(); let ones = 0; for (let i = 0; i < N; i++) ones += on[i];
+  for (let k = ones - 1; k >= 0; k--) { const t = tight(); on[t] = 0; add(t, -1); rank[t] = k; }
+  on.set(proto); E.set(Ep);
+  for (let k = ones; k < N; k++) { const v = hole(); on[v] = 1; add(v, 1); rank[v] = k; }
+  return Float32Array.from(rank, k => (k + 0.5) / N);
+}
+// растр под 45°: две точки на клетку 8×8, растут из центра
+const HALFTONE8 = [24, 10, 12, 26, 35, 47, 49, 37, 8, 0, 2, 14, 45, 59, 61, 51, 22, 6, 4, 16, 43, 57, 63, 53, 30, 20, 18, 28, 33, 41, 55, 39,
+  34, 46, 48, 36, 25, 11, 13, 27, 44, 58, 60, 50, 9, 1, 3, 15, 42, 56, 62, 52, 23, 7, 5, 17, 32, 40, 54, 38, 31, 21, 19, 29];
+// порог по клетке (sz×sz, 0..1) и число ступеней смеси L
 function ditherMatrix(type) {
+  if (type === 'blue') { if (!BLUE_NOISE) BLUE_NOISE = blueNoise(64); return { sz: 64, t: BLUE_NOISE, L: 64 }; }
+  if (type === 'halftone') return { sz: 8, t: Float32Array.from(HALFTONE8, v => (v + 0.5) / 64), L: 64 };
+  if (type === 'lines') return { sz: 4, t: Float32Array.from([0, 0, 0, 0, 2, 2, 2, 2, 1, 1, 1, 1, 3, 3, 3, 3], v => (v + 0.5) / 4), L: 4 };
+  if (type === 'checker') return { sz: 2, t: Float32Array.from([0.25, 0.75, 0.75, 0.25]), L: 16, checker: true };
   const sz = DITHER_ORDERED[type], M = bayer(sz), t = new Float32Array(sz * sz);
   for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) t[y * sz + x] = (M[y][x] + 0.5) / (sz * sz);
-  return { sz, t };
+  return { sz, t, L: sz * sz };
 }
 // разница цветов (0..1): яркость важнее оттенка
 const ccmp = (r1, g1, b1, r2, g2, b2) => {
@@ -2351,7 +2384,7 @@ function mixPlanner(pal, L) {
   };
 }
 function ditherOrdered(buf, W, H, pal, type, str) {
-  const { sz, t } = ditherMatrix(type), L = sz * sz, plan = mixPlanner(pal, L);
+  const { sz, t, L, checker } = ditherMatrix(type), plan = mixPlanner(pal, L);
   const cache = new Map(), idx = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const q = (y * W + x) * 3;
@@ -2359,6 +2392,11 @@ function ditherOrdered(buf, W, H, pal, type, str) {
     const key = (r << 16) | (g << 8) | b;
     let c = cache.get(key); if (!c) { c = plan(r, g, b); cache.set(key, c); }
     if (!c[2]) { idx[y * W + x] = c[0]; continue; }
+    if (checker) { // шахматка только у почти равных долей; сила расширяет эту полосу до 1/4…3/4
+      const f = c[2] / L;
+      idx[y * W + x] = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((x + y) & 1 ? c[1] : c[0]) : (f < 0.5 ? c[0] : c[1]);
+      continue;
+    }
     const th = 0.5 + (t[(y % sz) * sz + (x % sz)] - 0.5) * str;
     idx[y * W + x] = th < c[2] / L ? c[1] : c[0];
   }
@@ -4473,7 +4511,7 @@ $('#aiPalText').addEventListener('keydown', e => { if (e.key === 'Enter') { e.pr
 const VAR = { list: [], busy: false, bold: true, seed: 1 };
 const PAL_NAMES = Object.assign({ gnet: '«гнёт»', fog: '«туман»', night: '«ночь»', kmeans: 'k-means', median: 'медиана', custom: 'ручная', original: 'оригинал' }, Object.fromEntries(PAL_LIB.map(p => [p.id, p.name])));
 const VAR_LIB = ['pico8', 'sweetie16', 'endesga32', 'db16', 'slso8', 'nyx8', 'oil6', 'ammo8', 'twilight5', 'rustgold8', 'kirokaze'];
-const DITHER_NAMES = { none: 'без дизеринга', bayer2: 'Байер 2', bayer4: 'Байер 4', bayer8: 'Байер 8', fs: 'Флойд–Стейнберг', atkinson: 'Аткинсон' };
+const DITHER_NAMES = { none: 'без дизеринга', bayer2: 'Байер 2', bayer4: 'Байер 4', bayer8: 'Байер 8', blue: 'синий шум', checker: 'шахматка', halftone: 'полутон', lines: 'строки', fs: 'Флойд–Стейнберг', atkinson: 'Аткинсон' };
 const styleSnapshot = () => JSON.parse(JSON.stringify(Object.fromEntries(STYLE_KEYS.map(k => [k, S[k]]))));
 function makeVariant(base, r, bold) {
   const v = JSON.parse(JSON.stringify(base)), pick = a => a[Math.floor(r() * a.length)];
@@ -4485,7 +4523,7 @@ function makeVariant(base, r, bold) {
     if (v.gmap.on && r() < 0.5) v.gmap.on = false;
     else { const g = pick(GMAP_PRESETS); v.gmap = { on: true, preset: g.id, stops: g.stops.slice(), amount: +(0.55 + r() * 0.45).toFixed(2) }; }
   }
-  if (v.palette.method !== 'original' && ch(0.7)) { v.dither.type = pick(['none', 'bayer2', 'bayer4', 'bayer4', 'bayer8', 'fs', 'atkinson']); v.dither.strength = +(0.15 + r() * 0.6).toFixed(2); }
+  if (v.palette.method !== 'original' && ch(0.7)) { v.dither.type = pick(['none', 'bayer2', 'bayer4', 'bayer4', 'bayer8', 'blue', 'blue', 'checker', 'halftone', 'lines', 'fs', 'atkinson']); v.dither.strength = +(0.15 + r() * 0.6).toFixed(2); }
   else v.dither.strength = nudge(v.dither.strength, 0.2, 0, 1);
   if (ch(0.35)) v.pix.method = pick(['avg', 'dominant', 'detail', 'center']);
   if (ch(0.4)) { v.pix.look = pick(['none', 'none', 'grid', 'scan', 'led']); v.pix.lookStrength = +(0.3 + r() * 0.5).toFixed(2); }

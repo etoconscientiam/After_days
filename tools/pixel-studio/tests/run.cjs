@@ -755,8 +755,8 @@ async function makeFixtures(browser) {
   if (want('дизеринг')) {
     section('6. Дизеринг, чистка, обводка');
     await tab(p, 'pix');
-    const types = ['none', 'bayer2', 'bayer4', 'bayer8', 'fs', 'atkinson'];
-    await check('шесть типов дизеринга дают разные картинки', async () => { const hs = new Set(); for (const t of types) { await setS(p, s => { s.dither.type = 'X'.replace('X', ''); }, 'C'); await p.selectOption('#ditherSel', t); await settle(p); hs.add((await hash(p)).g); } eq(hs.size, 6); });
+    const types = ['none', 'bayer2', 'bayer4', 'bayer8', 'blue', 'checker', 'halftone', 'lines', 'fs', 'atkinson'];
+    await check('десять видов дизеринга дают разные картинки', async () => { const hs = new Set(); for (const t of types) { await setS(p, s => { s.dither.type = 'X'.replace('X', ''); }, 'C'); await p.selectOption('#ditherSel', t); await settle(p); hs.add((await hash(p)).g); } eq(hs.size, 10); });
     await check('сила 0 у Байера = без дизеринга', async () => { await setS(p, s => { s.dither = { type: 'none', strength: 0.5 }; }, 'C'); const a = await hash(p); await setS(p, s => { s.dither = { type: 'bayer4', strength: 0 }; }, 'C'); eq((await hash(p)).g, a.g); });
     await check('ползунок силы заблокирован при «Нет»', async () => { await p.selectOption('#ditherSel', 'none'); await settle(p); ok(await p.$eval('#r-dither-strength', e => e.disabled)); await p.selectOption('#ditherSel', 'bayer4'); await settle(p); });
     const lonely = () => p.evaluate(() => { const W = G.W, H = G.H, idx = G.idx; let n = 0; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const c = idx[y * W + x]; let same = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && idx[(y + j) * W + x + i] === c) same++; if (!same) n++; } return n; });
@@ -795,7 +795,7 @@ async function makeFixtures(browser) {
       ok(share(b2, '255,255,255') > share(a, '255,255,255'), 'ступени 1/64 не различаются'); ok(Math.abs(share(a, '255,255,255') - 5 / 64) < 0.02, String(share(a, '255,255,255')));
     });
     await check('цвет, который есть в палитре, остаётся ровным при любом дизеринге', async () => {
-      for (const t of ['bayer2', 'bayer4', 'bayer8', 'fs', 'atkinson']) { const r = await flatFill('#808080', '#000000 #808080 #ffffff', { type: t, strength: 1 }); eq(Object.keys(r.cnt), ['128,128,128'], t); }
+      for (const t of ['bayer2', 'bayer4', 'bayer8', 'blue', 'checker', 'halftone', 'lines', 'fs', 'atkinson']) { const r = await flatFill('#808080', '#000000 #808080 #ffffff', { type: t, strength: 1 }); eq(Object.keys(r.cnt), ['128,128,128'], t); }
     });
     await check('Байер смешивает только два соседних цвета: серое из PICO-8 — серыми, без красных и голубых точек', async () => {
       const P8 = '#000000 #1D2B53 #7E2553 #008751 #AB5236 #5F574F #C2C3C7 #FFF1E8 #FF004D #FFA300 #FFEC27 #00E436 #29ADFF #83769C #FF77A8 #FFCCAA';
@@ -812,14 +812,52 @@ async function makeFixtures(browser) {
     await check('Флойд–Стейнберг держит яркость: 1/4 серого — 1/4 белых точек', async () => {
       const r = await flatFill('rgb(64,64,64)', BW, { type: 'fs', strength: 1 }); const sh = share(r, '255,255,255'); ok(Math.abs(sh - 64 / 255) < 0.015, String(sh)); return sh.toFixed(3);
     });
+    // соседство белых пикселей: доля белых, у которых есть белый сосед по стороне
+    const whiteNb = r => { let on = 0, nb = 0; const W = r.W, rows = r.idx.length / W, w = r.white; for (let y = 1; y < rows - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (r.idx[i] !== w) continue; on++; if (r.idx[i - 1] === w || r.idx[i + 1] === w || r.idx[i - W] === w || r.idx[i + W] === w) nb++; } return nb / on; };
+    const flatFill2 = async (v, d) => { const r = await flatFill(`rgb(${v},${v},${v})`, BW, d); r.white = await p.evaluate(() => G.pal.findIndex(c => c[0] > 200)); return r; };
+    await check('синий шум: точная доля (1/8, 1/4) и точки не слипаются, в отличие от полутона', async () => {
+      const a = await flatFill2(32, { type: 'blue', strength: 1 }), b2 = await flatFill2(64, { type: 'blue', strength: 1 });
+      ok(Math.abs(share(a, '255,255,255') - 0.125) < 0.02 && Math.abs(share(b2, '255,255,255') - 0.25) < 0.02, `${share(a, '255,255,255')} / ${share(b2, '255,255,255')}`);
+      const nb = whiteNb(a); ok(nb < 0.05, 'слипшихся ' + nb); return `слипшихся точек при 1/8: ${(nb * 100).toFixed(1)}%`;
+    });
+    await check('полутон: точная доля и точки растут гроздьями (растр), а не россыпью', async () => {
+      const r = await flatFill2(64, { type: 'halftone', strength: 1 }); ok(Math.abs(share(r, '255,255,255') - 0.25) < 0.02, String(share(r, '255,255,255')));
+      const nb = whiteNb(r); ok(nb > 0.9, 'в гроздьях ' + nb); return `в гроздьях: ${(nb * 100).toFixed(0)}%`;
+    });
+    await check('шахматка: 50% — шахматка, 1/4 на силе 1 — шахматка, на силе 0,3 — ровная заливка; других узоров нет', async () => {
+      const isChecker = r => r.idx.slice(r.W, 2 * r.W - 1).every((v, i) => v !== r.idx[r.W + i + 1] && v !== r.idx[i]);
+      ok(isChecker(await flatFill('rgb(128,128,128)', BW, { type: 'checker', strength: 0.3 })), '50% не шахматка');
+      const c1 = await flatFill('rgb(96,96,96)', BW, { type: 'checker', strength: 1 }); ok(isChecker(c1), '3/8 на силе 1 не шахматка');
+      const c3 = await flatFill('rgb(96,96,96)', BW, { type: 'checker', strength: 0.3 }); eq(Object.keys(c3.cnt), ['0,0,0']);
+      eq(Object.keys((await flatFill('rgb(24,24,24)', BW, { type: 'checker', strength: 1 })).cnt), ['0,0,0'], 'редкие точки');
+    });
+    await check('строки: на 50% чередуются целые строки, доля точная', async () => {
+      const r = await flatFill('rgb(128,128,128)', BW, { type: 'lines', strength: 1 }); const W = r.W;
+      const rows = [0, 1, 2, 3].map(y => new Set(r.idx.slice(y * W, (y + 1) * W)));
+      ok(rows.every(s => s.size === 1), 'строка не одноцветная'); ok([...rows[0]][0] !== [...rows[1]][0] || [...rows[1]][0] !== [...rows[2]][0], 'нет полос'); ok(Math.abs(share(r, '255,255,255') - 0.5) < 0.02, String(share(r, '255,255,255')));
+    });
+    await check('синий шум, шахматка, полутон, строки спокойны в анимации: +1% яркости меняет мало пикселей, Флойд–Стейнберг — много', async () => {
+      const flick = t => p.evaluate(async t => {
+        const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 1080, 1920);
+        g.addColorStop(0, '#0b1030'); g.addColorStop(0.5, '#7a4a6a'); g.addColorStop(1, '#ffc070'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920); setSource(c, 'grad');
+        S.palette.method = 'custom'; S.palette.custom = '#000000 #1D2B53 #7E2553 #008751 #AB5236 #5F574F #C2C3C7 #FFF1E8 #FF004D #FFA300 #FFEC27 #00E436 #29ADFF #83769C #FF77A8 #FFCCAA';
+        S.dither = { type: t, strength: 1 }; S.pre.brightness = 0; invalidate('A'); await new Promise(r => setTimeout(r, 300)); const a = G.idx.slice();
+        S.pre.brightness = 1; invalidate('A'); await new Promise(r => setTimeout(r, 300)); const b = G.idx; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++;
+        S.pre.brightness = 0; return n / a.length; }, t);
+      const out = {}; for (const t of ['none', 'bayer4', 'blue', 'checker', 'halftone', 'lines', 'fs']) out[t] = await flick(t);
+      for (const t of ['blue', 'checker', 'halftone', 'lines']) ok(out[t] < 0.1 && out[t] < out.fs / 3, `${t}: ${out[t]} (FS ${out.fs})`);
+      await p.setInputFiles('#fileIn', FIXP('scene.jpg')); await p.waitForFunction(() => $('#srcName').textContent.startsWith('scene')); await settle(p, 200);
+      await setS(p, s => { s.dither = { type: 'bayer4', strength: 0.3 }; s.palette.method = 'gnet'; s.palette.colors = 22; }, 'A');
+      return Object.entries(out).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ');
+    });
     await check('чистка не стирает редкие точки Байера (1/16)', async () => {
       const a = await flatFill('rgb(16,16,16)', BW, { type: 'bayer4', strength: 1 }, 'off'), b2 = await flatFill('rgb(16,16,16)', BW, { type: 'bayer4', strength: 1 }, 'strong');
       ok(share(b2, '255,255,255') > 0.05, String(share(b2, '255,255,255'))); eq(share(b2, '255,255,255'), share(a, '255,255,255'));
     });
     await check('подсказка под дизерингом меняется с видом', async () => {
       await tab(p, 'pix');
-      const t = []; for (const v of ['none', 'bayer4', 'fs']) { await p.selectOption('#ditherSel', v); await settle(p); t.push(await p.textContent('#ditherHint')); }
-      ok(new Set(t).size === 3 && t.every(Boolean), JSON.stringify(t));
+      const t = []; for (const v of types) { await p.selectOption('#ditherSel', v); await settle(p); t.push(await p.textContent('#ditherHint')); }
+      ok(new Set(t).size === types.length && t.every(Boolean), JSON.stringify(t));
     });
     await check('обводка: тёмных пикселей становится больше, порог 140 почти выключает', async () => {
       await p.setInputFiles('#fileIn', FIXP('scene.jpg')); await p.waitForFunction(() => $('#srcName').textContent.startsWith('scene')); await settle(p, 200);
