@@ -484,9 +484,21 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
               <option value="fog">«Туман»</option>
               <option value="night">«Ночь»</option>
               <option value="custom">Ручная (список HEX)</option>
+              <option value="levels">Цвета оригинала ступенями (с дизерингом)</option>
               <option value="original">Цвета оригинала (без палитры)</option>
             </select>
             <div class="row" data-r="palette.colors,Цветов,8,64,1,int,C"></div>
+            <div class="line" id="levelsRow" hidden>
+              <label for="palLevels">Ступеней на канал</label>
+              <select id="palLevels" data-bind="palette.levels" data-stage="C">
+                <option value="2">2 — 8 цветов</option>
+                <option value="3">3 — 27 цветов</option>
+                <option value="4">4 — 64 цвета</option>
+                <option value="5">5 — 125 цветов</option>
+                <option value="6">6 — 216 цветов</option>
+                <option value="332">3-3-2 — 256 цветов, как у 8-битных компьютеров</option>
+              </select>
+            </div>
             <textarea id="customHex" class="mono" rows="3" data-bind="palette.custom" data-stage="C" spellcheck="false" aria-label="Своя палитра HEX" hidden></textarea>
             <details class="pallib" id="palLibBox"><summary>Библиотека палитр</summary><div class="pallist" id="palLib" role="group" aria-label="Библиотека палитр"></div></details>
             <div class="line"><button class="btn small" id="palImportBtn">Импорт палитры…</button><input type="file" id="palFile" accept=".gpl,.pal,.hex,.txt,.json,.png,.gif,.bmp,image/png,image/gif" hidden><span class="info">.gpl .pal .hex .txt .json или PNG с Lospec — можно перетащить файл на этот раздел</span></div>
@@ -890,7 +902,7 @@ const DEFAULTS = {
   fishMode: 'wide',
   grid: { width: 108, snap: true },
   pix: { method: 'avg', sharpen: 0.3, space: 'oklab', look: 'none', lookStrength: 0.5 },
-  palette: { method: 'gnet', colors: 22, custom: '#0f1416 #1b2428 #263238 #3b4a4f #4a5a55 #5d6b60 #75806f #8e967f #a7ab8e #c2c3a0 #b8bb6a #9ea54c #d4c06a #b39a3a #a07c45 #7a5a33 #4e3a26 #e2dcb0', customName: '' },
+  palette: { method: 'gnet', colors: 22, levels: '4', custom: '#0f1416 #1b2428 #263238 #3b4a4f #4a5a55 #5d6b60 #75806f #8e967f #a7ab8e #c2c3a0 #b8bb6a #9ea54c #d4c06a #b39a3a #a07c45 #7a5a33 #4e3a26 #e2dcb0', customName: '' },
   gmap: { on: false, preset: 'nv', stops: ['#020604', '#0b2a14', '#2f7a3a', '#8fdc7a', '#e4ffd0'], amount: 1 },
   dither: { type: 'bayer4', strength: 0.3 },
   clean: 'soft',
@@ -975,12 +987,12 @@ const PAL_LIB = [
   { id: 'rustgold8', name: 'Rust Gold 8', c: '#202020 #393939 #331c17 #563226 #725956 #ac6b26 #bb7f57 #f6cd26' }
 ];
 for (const p of PAL_LIB) PALETTES[p.id] = p.c.split(' ');
-const PAL_TITLE = Object.assign({ gnet: '«3011 — гнёт»', fog: '«Туман»', night: '«Ночь»' }, Object.fromEntries(PAL_LIB.map(p => [p.id, '«' + p.name + '»'])));
+const PAL_TITLE = Object.assign({ gnet: '«3011 — гнёт»', fog: '«Туман»', night: '«Ночь»', levels: '«Цвета оригинала ступенями»' }, Object.fromEntries(PAL_LIB.map(p => [p.id, '«' + p.name + '»'])));
 const palTitle = m => m === 'custom' ? (S.palette.customName ? '«' + S.palette.customName + '»' : '') : (PAL_TITLE[m] || '');
 {
   const o = (v, t) => `<option value="${v}">${t}</option>`;
   $('#palSel').innerHTML =
-    `<optgroup label="Из картинки">${o('median', 'Своя из картинки: медианное сечение')}${o('kmeans', 'Своя из картинки: k-means')}${o('original', 'Цвета оригинала (без палитры)')}</optgroup>` +
+    `<optgroup label="Из картинки">${o('median', 'Своя из картинки: медианное сечение')}${o('kmeans', 'Своя из картинки: k-means')}${o('levels', 'Цвета оригинала ступенями (с дизерингом)')}${o('original', 'Цвета оригинала (без палитры)')}</optgroup>` +
     `<optgroup label="3011">${o('gnet', '«3011 — гнёт»')}${o('fog', '«Туман»')}${o('night', '«Ночь»')}</optgroup>` +
     `<optgroup label="Библиотека">${PAL_LIB.map(p => o(p.id, `${p.name} · ${PALETTES[p.id].length}`)).join('')}</optgroup>` +
     `<optgroup label="Своя">${o('custom', 'Ручная (список HEX)')}</optgroup>`;
@@ -2048,10 +2060,20 @@ function kmeans(sm, cnt, init, iters) {
 }
 function parseHexList(s) { return (String(s || '').match(/#?[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) || []).map(h => parseColor(h[0] === '#' ? h : '#' + h)).filter(Boolean).map(c => c.slice(0, 3)); }
 let palNote = '';
+// «Цвета оригинала ступенями»: каждый канал R, G, B режется на ровные ступени — оттенки не сдвигаются,
+// а дизеринг смешивает соседние ступени, и издалека цвета как в оригинале
+function levelSteps() { const v = String(S.palette.levels); return v === '332' ? [8, 8, 4] : [2, 3, 4, 5, 6].includes(+v) ? [+v, +v, +v] : [4, 4, 4]; }
+function levelsPalette() {
+  const [lr, lg, lb] = levelSteps(), p = [];
+  for (let r = 0; r < lr; r++) for (let g = 0; g < lg; g++) for (let b = 0; b < lb; b++)
+    p.push([Math.round(r * 255 / (lr - 1)), Math.round(g * 255 / (lg - 1)), Math.round(b * 255 / (lb - 1))]);
+  return p;
+}
 function buildPalette(buf, W, H) {
   const n = S.palette.colors, m = S.palette.method;
-  const { sm, cnt } = samplesOf(buf, W, H);
   palNote = '';
+  if (m === 'levels') { const p = levelsPalette(), [lr, lg, lb] = levelSteps(); palNote = `Цвета оригинала: ${lr === lb ? lr + ' ступен' + (lr < 5 ? 'и' : 'ей') + ' на канал' : '8 ступеней красного и зелёного, 4 синего'} — ${p.length} цветов. Оттенки не сдвигаются; дизеринг смешивает соседние ступени, и издалека цвета как в оригинале.`; return p; }
+  const { sm, cnt } = samplesOf(buf, W, H);
   if (m === 'median' || m === 'kmeans') {
     let p = medianCut(sm, cnt, n);
     if (m === 'kmeans') p = kmeans(sm, cnt, p, 7);
@@ -2269,7 +2291,7 @@ function trueColor(buf, W, H) {
   $('#swatches').innerHTML = rep.slice().sort((a, b) => (0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2]) - (0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2])).map(c => `<i style="background:${hexOf(c)}" title="${hexOf(c)}"></i>`).join('');
   const colored = gmapActive() || S.tint > 0 || S.tone.shadowsAmt > 0 || S.tone.highlightsAmt > 0 || S.fog.amount > 0 || S.light.on || S.glow.bloom > 0 ||
     S.pre.brightness !== 0 || S.pre.contrast !== 0 || S.pre.saturation !== 100 || S.pre.gamma !== 1 || S.vignette > 0;
-  $('#palHint').textContent = 'Палитры нет: каждый пиксель берёт свой цвет из картинки. Дизеринг и чистка в этом режиме не нужны.' +
+  $('#palHint').textContent = 'Палитры нет: каждый пиксель берёт свой цвет из картинки. Дизеринг и чистка в этом режиме не нужны; с дизерингом — «Цвета оригинала ступенями».' +
     (colored ? ' Сейчас цвета ещё меняют тонировка, градиентная карта, предобработка, свет или виньетка — кнопка ниже выключит их разом.' : ' Тонировка и цветокоррекция выключены — цвета как в оригинале.');
   $('#origFix').hidden = !colored;
 }
@@ -2383,7 +2405,26 @@ function mixPlanner(pal, L) {
     return be < nd[0] ? [ba, bb, bt] : [near[0], near[0], 0];
   };
 }
+// упорядоченный дизеринг по ступеням каждого канала отдельно: смесь до восьми соседних цветов куба, среднее равно оригиналу;
+// один порог на все три канала — узор общий, без цветной ряби
+function ditherLevels(buf, W, H, type, str) {
+  const { sz, t, checker } = ditherMatrix(type), st = levelSteps(), mul = [st[1] * st[2], st[2], 1], idx = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const q = (y * W + x) * 3, th = t[(y % sz) * sz + (x % sz)];
+    let k = 0;
+    for (let c = 0; c < 3; c++) {
+      const v = clamp(buf[q + c], 0, 255) / 255 * (st[c] - 1), lo = Math.min(st[c] - 2, Math.floor(v)), f = v - lo;
+      let up;
+      if (checker) up = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((x + y) & 1) === 1 : f >= 0.5;
+      else up = 0.5 + (th - 0.5) * str < f;
+      k += (lo + (up ? 1 : 0)) * mul[c];
+    }
+    idx[y * W + x] = k;
+  }
+  return idx;
+}
 function ditherOrdered(buf, W, H, pal, type, str) {
+  if (S.palette.method === 'levels') return ditherLevels(buf, W, H, type, str);
   const { sz, t, L, checker } = ditherMatrix(type), plan = mixPlanner(pal, L);
   const cache = new Map(), idx = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -2455,7 +2496,8 @@ function quantize(fixedPal) {
   for (let i = 0; i < N; i++) { const c = pal[cur[i]]; rgb[i * 4] = c[0]; rgb[i * 4 + 1] = c[1]; rgb[i * 4 + 2] = c[2]; rgb[i * 4 + 3] = 255; }
   G.rgb = rgb;
   const used = new Set(cur);
-  $('#swatches').innerHTML = pal.map((c, i) => `<i style="background:${hexOf(c)}${used.has(i) ? '' : ';opacity:.35'}" title="${hexOf(c)}"></i>`).join('');
+  // больше 64 цветов не влезут в полоску — тогда показываем только использованные
+  $('#swatches').innerHTML = pal.map((c, i) => [c, i]).filter(([, i]) => pal.length <= 64 || used.has(i)).map(([c, i]) => `<i style="background:${hexOf(c)}${used.has(i) ? '' : ';opacity:.35'}" title="${hexOf(c)}"></i>`).join('');
   $('#palHint').textContent = palNote;
 }
 
@@ -2935,6 +2977,7 @@ function syncUI() {
   document.querySelectorAll('#caSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ca === S.fx.caMode)));
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === S.style)));
   $('#customHex').hidden = S.palette.method !== 'custom';
+  $('#levelsRow').hidden = S.palette.method !== 'levels'; $('#r-palette-colors').closest('.row').hidden = S.palette.method === 'levels';
   $('#palSel option[value="custom"]').textContent = S.palette.customName ? `Ручная: «${S.palette.customName}»` : 'Ручная (список HEX)';
   document.querySelectorAll('#palLib button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pal === S.palette.method)));
   renderGmap();
@@ -2942,7 +2985,7 @@ function syncUI() {
   $('#r-outline-threshold').disabled = !S.outline.on;
   const orig = S.palette.method === 'original';
   $('#r-dither-strength').disabled = S.dither.type === 'none' || orig;
-  $('#ditherHint').textContent = orig ? 'В режиме «Цвета оригинала» палитры нет — дизеринг не нужен.' : (DITHER_HINTS[S.dither.type] || '');
+  $('#ditherHint').textContent = orig ? 'В режиме «Цвета оригинала» палитры нет — дизеринг не нужен. Нужен дизеринг — выберите палитру «Цвета оригинала ступенями».' : (DITHER_HINTS[S.dither.type] || '');
   $('#ditherSel').disabled = orig; $('#cleanSel').disabled = orig; $('#r-palette-colors').disabled = orig; $('#spaceSel').disabled = orig;
   if (!orig) $('#origFix').hidden = true;
   $('#r-fx-sortThr').disabled = !(S.fx.sort > 0);
@@ -4518,7 +4561,7 @@ function makeVariant(base, r, bold) {
   const ch = p => r() < (bold ? p : p * 0.35);
   const nudge = (x, a, lo, hi) => +clamp(x + (r() - 0.5) * a, lo, hi).toFixed(2);
   const hsl = (h, s, l) => { const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2; const [a, b, d] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]; return hexOf([(a + m) * 255, (b + m) * 255, (d + m) * 255]); };
-  if (v.palette.method !== 'original' && ch(0.8)) { v.palette.method = pick(['gnet', 'gnet', 'fog', 'night', 'kmeans', 'kmeans', 'median', 'lib', 'lib']); if (v.palette.method === 'lib') v.palette.method = pick(VAR_LIB); v.palette.colors = pick([8, 12, 16, 22, 32]); }
+  if (v.palette.method !== 'original' && ch(0.8)) { v.palette.method = pick(['gnet', 'gnet', 'fog', 'night', 'kmeans', 'kmeans', 'median', 'lib', 'lib', 'levels']); if (v.palette.method === 'lib') v.palette.method = pick(VAR_LIB); if (v.palette.method === 'levels') v.palette.levels = pick(['2', '3', '3', '4', '332']); v.palette.colors = pick([8, 12, 16, 22, 32]); }
   if (ch(0.25)) {
     if (v.gmap.on && r() < 0.5) v.gmap.on = false;
     else { const g = pick(GMAP_PRESETS); v.gmap = { on: true, preset: g.id, stops: g.stops.slice(), amount: +(0.55 + r() * 0.45).toFixed(2) }; }

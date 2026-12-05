@@ -850,6 +850,42 @@ async function makeFixtures(browser) {
       await setS(p, s => { s.dither = { type: 'bayer4', strength: 0.3 }; s.palette.method = 'gnet'; s.palette.colors = 22; }, 'A');
       return Object.entries(out).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ');
     });
+    // «Цвета оригинала ступенями»
+    const lvFill = (css, levels, dither) => p.evaluate(async ([css, levels, dither]) => {
+      const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'); x.fillStyle = css; x.fillRect(0, 0, 1080, 1920);
+      setSource(c, 'fill'); Object.assign(S, { tint: 0, vignette: 0, fisheye: 0, clean: 'off' }); S.pre = { brightness: 0, contrast: 0, saturation: 100, gamma: 1 }; S.pix.sharpen = 0; S.pix.method = 'avg';
+      S.light.on = false; S.glow.bloom = 0; S.fog.amount = 0; S.tone.shadowsAmt = 0; S.tone.highlightsAmt = 0; S.gmap.on = false;
+      S.palette.method = 'levels'; S.palette.levels = levels; S.dither = dither; syncUI(); invalidate('A'); await new Promise(r => setTimeout(r, 350));
+      const N = G.W * G.H, m = [0, 0, 0], cols = new Set(); for (let i = 0; i < N; i++) { const c = G.pal[G.idx[i]]; for (let k = 0; k < 3; k++) m[k] += c[k]; cols.add(c.join(',')); }
+      return { mean: m.map(v => v / N), cols: [...cols], pal: G.pal.length };
+    }, [css, levels, dither]);
+    await check('«Цвета оригинала ступенями»: 2…6 ступеней и 3-3-2 дают 8, 27, 64, 125, 216 и 256 цветов; «Цветов» скрыт, «Ступеней» виден, дизеринг доступен', async () => {
+      const n = []; for (const lv of ['2', '3', '4', '5', '6', '332']) n.push((await lvFill('#808080', lv, { type: 'none', strength: 0 })).pal);
+      eq(n, [8, 27, 64, 125, 216, 256]);
+      eq(await p.evaluate(() => [$('#levelsRow').hidden, $('#r-palette-colors').closest('.row').hidden, $('#ditherSel').disabled, /Цвета оригинала/.test($('#palHint').textContent)]), [false, true, false, true]);
+    });
+    await check('ступени + дизеринг: средний цвет ровной заливки совпадает с оригиналом (Байер, синий шум, Флойд–Стейнберг), без дизеринга — нет', async () => {
+      const src = [100, 180, 40], err = r => Math.max(...r.mean.map((v, k) => Math.abs(v - src[k])));
+      const out = {};
+      for (const t of ['none', 'bayer4', 'bayer8', 'blue', 'fs']) out[t] = err(await lvFill(`rgb(${src})`, '3', { type: t, strength: t === 'none' ? 0 : 1 }));
+      for (const t of ['bayer4', 'bayer8', 'blue', 'fs']) ok(out[t] < 6, `${t}: ${out[t]}`);
+      ok(out.none > 20, 'без дизеринга ' + out.none);
+      return Object.entries(out).map(([k, v]) => `${k} ±${v.toFixed(1)}`).join(' · ');
+    });
+    await check('ступени: серое остаётся серым (один порог на все каналы), цвет из сетки — ровной заливкой', async () => {
+      const g = await lvFill('rgb(64,64,64)', '2', { type: 'bayer4', strength: 1 }); eq(g.cols.sort(), ['0,0,0', '255,255,255']);
+      const f = await lvFill('rgb(128,255,0)', '3', { type: 'bayer4', strength: 1 }); eq(f.cols, ['128,255,0']);
+      const c = await lvFill('rgb(64,64,64)', '3', { type: 'checker', strength: 1 }); eq(c.cols.sort(), ['0,0,0', '128,128,128']);
+    });
+    await check('ступени: 3-3-2 на фото — полоска образцов показывает только использованные цвета; пресет помнит ступени, старый пресет берёт 4', async () => {
+      await p.setInputFiles('#fileIn', FIXP('scene.jpg')); await p.waitForFunction(() => $('#srcName').textContent.startsWith('scene')); await settle(p, 200);
+      await setS(p, s => { s.palette.method = 'levels'; s.palette.levels = '332'; s.dither = { type: 'blue', strength: 0.8 }; }, 'C');
+      const r = await p.evaluate(() => [document.querySelectorAll('#swatches i').length, new Set(G.idx).size, G.pal.length]); eq(r[0], r[1]); ok(r[2] === 256);
+      const txt = await p.evaluate(() => presetText()); ok(JSON.parse(txt).settings.palette.levels === '332');
+      await p.evaluate(t => { const o = JSON.parse(t); delete o.settings.palette.levels; $('#presetText').value = JSON.stringify(o); $('#presetLoad').click(); }, txt); await settle(p);
+      eq(await p.evaluate(() => [S.palette.method, S.palette.levels, G.pal.length]), ['levels', '4', 64]);
+      await setS(p, s => { s.palette.method = 'gnet'; s.palette.colors = 22; s.dither = { type: 'bayer4', strength: 0.3 }; }, 'C');
+    });
     await check('чистка не стирает редкие точки Байера (1/16)', async () => {
       const a = await flatFill('rgb(16,16,16)', BW, { type: 'bayer4', strength: 1 }, 'off'), b2 = await flatFill('rgb(16,16,16)', BW, { type: 'bayer4', strength: 1 }, 'strong');
       ok(share(b2, '255,255,255') > 0.05, String(share(b2, '255,255,255'))); eq(share(b2, '255,255,255'), share(a, '255,255,255'));
