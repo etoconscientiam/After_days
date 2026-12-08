@@ -8,7 +8,7 @@ export function baseStats(): Stats {
   return {
     maskTransmission: 0.03,
     /** How much of the unlit room shows through the glass (0 = black). */
-    maskSee: 0.2,
+    maskSee: 0.42,
     /** Knowledge: which causes of a weak seam you can tell (and read on the gauges). */
     knowTempo: 0,
     knowArc: 0,

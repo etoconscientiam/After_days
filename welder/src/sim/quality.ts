@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance';
 import type { GradeId } from '../data/types';
-import { SeamRun, F_PORE } from './seam';
+import { SeamRun, F_PORE, F_LONG, F_SHORT } from './seam';
 
 function smooth(a: number, b: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -115,6 +115,30 @@ export function seamLosses(sr: SeamRun, thick = 1): { tempo: number; fusion: num
   const k = cnt ? 1 / cnt : 0;
   const spatter = Math.min(0.08, sr.spN * 0.0015);
   return { tempo: fill * k + rhythmLoss(sr), fusion: (fuse + hole) * k, hand: off * k, arc: pores * k + spatter, fit: fit * k };
+}
+
+/**
+ * Which way a seam went wrong, read off the bead (grading is not touched): the tempo too fast (thin, unfilled
+ * cells) or too slow (heaped, burnt through); the arc too long (ripples laid long) or too short (laid short).
+ */
+export function seamSides(sr: SeamRun, thick = 1): { tempo: 'fast' | 'slow'; arc: 'long' | 'short' } {
+  const mI = idealMetal(thick);
+  let under = 0, over = 0;
+  for (let c = sr.edge; c < sr.n - sr.edge; c++) {
+    if (sr.hole[c]) {
+      over += 1;
+      continue;
+    }
+    const m = sr.metal[c];
+    if (m < 0.8 * mI) under += 1 - smooth(0.25 * mI, 0.8 * mI, m);
+    else if (m > 1.45 * mI) over += (m / mI - 1.45) * 0.45;
+  }
+  let long = 0, short = 0;
+  for (let i = 0; i < sr.count; i++) {
+    if (sr.rF[i] & F_LONG) long++;
+    if (sr.rF[i] & F_SHORT) short++;
+  }
+  return { tempo: over > under ? 'slow' : 'fast', arc: short > long ? 'short' : 'long' };
 }
 
 export function partQuality(seams: SeamRun[], thick = 1): number {

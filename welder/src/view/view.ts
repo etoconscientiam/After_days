@@ -1536,12 +1536,12 @@ export class View {
     this.placeOverlay();
     this.updateTour();
     this.updateCoins(dt);
-    // Gauges by the holder, for what you have learned to read.
+    // Gauges by the holder: arc length and tempo, always there.
     if (lit && this.rig.mode !== 'walk') {
       const A = BALANCE.arc;
-      const arcK = g.stats.knowArc ? 0.33 + ((a.L - A.goodLo) / (A.goodHi - A.goodLo)) * 0.34 : null;
+      const arcK = 0.33 + ((a.L - A.goodLo) / (A.goodHi - A.goodLo)) * 0.34;
       const vI = g.idealSpeed(b);
-      const spK = g.stats.knowTempo ? 0.33 + ((a.v / Math.max(0.1, vI) - 0.75) / 0.55) * 0.34 : null;
+      const spK = 0.33 + ((a.v / Math.max(0.1, vI) - 0.75) / 0.55) * 0.34;
       // The gauges sit by the holder: at the cursor, or (the master's hand in the showcase) by the rod.
       const gp = this.showcase ? this.toScreen(this.lastPartTip) : null;
       this.ui.setGauges(arcK, spK, gp ? gp[0] + 40 * this.scale : this.mouse.x, gp ? gp[1] : this.mouse.y);

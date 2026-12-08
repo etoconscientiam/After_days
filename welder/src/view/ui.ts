@@ -10,26 +10,9 @@ import { EstateMap } from './estateMap';
 import { settings, setSettings } from '../settings';
 import { getLang } from '../i18n';
 
-/**
- * The dust that hides a word you can't read yet (like a spoiler in a chat): sparse pixel specks of varied
- * brightness on a tile, set as a CSS image; CSS jumps it about so the specks shimmer.
- */
-function makeSpoilerDust(): void {
-  const c = document.createElement('canvas');
-  c.width = 24;
-  c.height = 12;
-  const x = c.getContext('2d')!;
-  for (let i = 0; i < 110; i++) {
-    const a = 0.15 + Math.random() * 0.6;
-    x.fillStyle = `rgba(200, 184, 152, ${a.toFixed(2)})`;
-    x.fillRect(Math.floor(Math.random() * 24), Math.floor(Math.random() * 12), 1, 1);
-  }
-  document.documentElement.style.setProperty('--spoil', `url(${c.toDataURL()})`);
-}
-
 /** The close button in a window's corner: a pixel cross on a small plate, which stays put while the window scrolls. */
 const CLOSE_X = `<div class="x" title="Esc"><svg viewBox="0 0 7 7" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${i}" y="${i}" width="1" height="1"/><rect x="${6 - i}" y="${i}" width="1" height="1"/>`).join('')}</svg></div>`;
-import { payForSeams, seamLosses, Receipt } from '../sim/quality';
+import { payForSeams, seamLosses, seamSides, Receipt } from '../sim/quality';
 import { SKIP_AT } from '../sim/weld';
 import { BALANCE } from '../data/balance';
 
@@ -154,7 +137,6 @@ export class UI {
       else if (k === 'lang' && v !== getLang()) this.onLang();
       this.renderSettings();
     });
-    makeSpoilerDust();
     this.stagesEl.addEventListener('pointerdown', (e) => {
       const n = (e.target as HTMLElement).closest<HTMLElement>('.next');
       if (!n) return;
@@ -586,23 +568,22 @@ export class UI {
     this.tourEl.style.top = y + 'px';
   }
 
-  /** Why a seam lost what it lost, as far as the welder can tell: causes he has learned by name, the rest as '?'. */
+  /** Why a seam lost what it lost, each cause with the way to put it right, one per line. */
   private causes(seam: number): string {
-    const g = this.game, b = g.player;
-    const L = seamLosses(b.seams[seam], b.part?.thick ?? 1);
-    const know: Record<string, number> = { tempo: g.stats.knowTempo, arc: g.stats.knowArc, fusion: g.stats.knowFusion, hand: g.stats.knowHand, fit: g.stats.knowFit };
-    const out: string[] = [];
+    const b = this.game.player;
+    const sr = b.seams[seam];
+    const th = b.part?.thick ?? 1;
+    const L = seamLosses(sr, th);
+    const side = seamSides(sr, th);
+    const key: Record<string, string> = { tempo: 'cause.tempo.' + side.tempo, arc: 'cause.arc.' + side.arc, fusion: 'cause.fusion', hand: 'cause.hand', fit: 'cause.fit' };
     // Losses can add up past the whole seam (it is then simply worthless): show them as shares of what was lost.
     const sum = L.tempo + L.arc + L.fusion + L.hand + L.fit;
     const k1 = sum > 1 ? 1 / sum : 1;
-    for (const k of ['tempo', 'arc', 'fusion', 'hand', 'fit'] as const) {
-      const v = L[k] * k1;
-      if (v < 0.03) continue;
-      // A cause not yet learned is there but unreadable, under a shimmer of dust (until the craft teaches it).
-      const name = know[k] ? t('cause.' + k) : `<i class="spoil">${t('cause.' + k)}</i>`;
-      out.push(`<span class="cause${know[k] ? '' : ' unk'}">${name} −${Math.round(v * 100)}%</span>`);
-    }
-    return out.join('<b>·</b>');
+    const rows = (['tempo', 'arc', 'fusion', 'hand', 'fit'] as const)
+      .map((k) => ({ k, v: L[k] * k1 }))
+      .filter((x) => x.v >= 0.03)
+      .sort((x, y) => y.v - x.v);
+    return rows.map((x) => `<span class="cause">${t(key[x.k])} <em>−${Math.round(x.v * 100)}%</em></span>`).join('');
   }
 
   /** A word or a sum that rises from a point on the work and fades (a chip's worth, a closed seam). */

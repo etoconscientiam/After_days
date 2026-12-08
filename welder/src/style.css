@@ -168,7 +168,8 @@ html, body {
 #stamp small { display: block; font-size: 1em; color: var(--ink); text-transform: none; }
 #stamp small:empty { display: none; }
 #stamp { transition: top 0.35s ease, font-size 0.35s ease; }
-#stamp.big { top: 46%; font-size: calc(var(--fh) * 2.2); line-height: 1.2; }
+#stamp:has(.rc) { top: 80%; }
+#stamp.big, #stamp.big:has(.rc) { top: 46%; font-size: calc(var(--fh) * 2.2); line-height: 1.2; }
 #stamp.big .rc, #stamp.big .give { display: none; }
 #stamp .rc { display: block; font-family: 'Strata Pixel', 'Courier New', monospace; font-size: var(--fs, 1em); color: var(--ink); text-transform: none; white-space: nowrap; }
 #stamp .rc b { color: #e8c878; font-weight: 400; }
@@ -367,9 +368,10 @@ html, body {
 #craft-btn.glow { animation: craftGlow 1.2s ease-in-out infinite; }
 @keyframes craftGlow { 0%, 100% { box-shadow: 0 0 0 rgba(255, 190, 90, 0); } 50% { box-shadow: 0 0 calc(var(--px) * 5) rgba(255, 190, 90, 0.9); } }
 #stages { top: calc(var(--px) * 34); }
-#stages li.causes { padding-left: 1.1em; color: #c89868; }
-#stages li.causes b { font-weight: 400; color: #6a5a44; padding: 0 0.4em; }
-#stages .cause.unk { color: #8a7a64; }
+#stages li.causes { display: block; padding-left: 1.1em; color: #e0a868; white-space: normal; max-width: 16em; }
+#stages li.causes .cause { display: block; text-indent: -0.6em; padding-left: 0.6em; }
+#stages li.causes .cause::before { content: '– '; color: #8a7a64; }
+#stages li.causes em { margin: 0; padding: 0; font-style: normal; color: #8a7a64; }
 #stages .legend { white-space: nowrap; color: #7a6a54; }
 #stages li.more { color: #7a6a54; }
 #craft {
@@ -667,23 +669,6 @@ body.ui-modal #game { cursor: var(--cur); }
 #stages .q .off { color: #4a4034; }
 #stages .sum .q { margin-left: auto; }
 #stages .sum .q + em { margin-left: 0.8em; padding-left: 0; }
-
-/* A word not yet learned: hidden under shimmering dust, like a spoiler. */
-#stages .spoil {
-  font-style: normal;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  text-shadow: none;
-  background: var(--spoil) 0 0 / calc(var(--px) * 24) calc(var(--px) * 12) repeat;
-  image-rendering: pixelated;
-  animation: spoil 0.7s steps(1) infinite;
-}
-@keyframes spoil {
-  0% { background-position: 0 0; }
-  25% { background-position: calc(var(--px) * 7) calc(var(--px) * 3); }
-  50% { background-position: calc(var(--px) * 13) calc(var(--px) * -5); }
-  75% { background-position: calc(var(--px) * 4) calc(var(--px) * 8); }
-}
 
 /* Difficulty stars: filled, and the rest dimmed. */
 .stars .on { color: #c8902a; }
