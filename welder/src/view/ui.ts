@@ -29,7 +29,7 @@ function makeSpoilerDust(): void {
 
 /** The close button in a window's corner: a pixel cross on a small plate, which stays put while the window scrolls. */
 const CLOSE_X = `<div class="x" title="Esc"><svg viewBox="0 0 7 7" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${i}" y="${i}" width="1" height="1"/><rect x="${6 - i}" y="${i}" width="1" height="1"/>`).join('')}</svg></div>`;
-import { payForSeams, seamLosses } from '../sim/quality';
+import { payForSeams, seamLosses, Receipt } from '../sim/quality';
 import { SKIP_AT } from '../sim/weld';
 import { BALANCE } from '../data/balance';
 
@@ -407,7 +407,8 @@ export class UI {
     // The whole job so far: how well (stars over the seams closed) and what it will bring, in whole coins.
     const closed = b.seams.filter((x) => x.filled || done);
     const qAll = closed.length ? closed.reduce((a, x) => a + x.quality, 0) / closed.length : 0;
-    const coinsNow = Math.round(done ? payForSeams(b.seams, reward) : total);
+    const rcp = b.stage === 'inspect' || b.stage === 'ready' ? this.game.receiptFor(b) : null;
+    const coinsNow = rcp ? rcp.pay : Math.round(done ? payForSeams(b.seams, reward) : total);
     const sum = closed.length ? `<div class="sum"><span>${t(done ? 'job.total' : 'job.sofar')}</span><span class="q">${this.rating(qAll)}</span><em>◆ ${coinsNow}</em></div>` : '';
     // «Next»: leave the rest of the seam in hand (or of the chipping) once two thirds of it are done.
     let next = '';
@@ -721,7 +722,8 @@ export class UI {
   /** What a finished job will fetch, for its note. */
   readyLine(): string {
     const b = this.game.player;
-    return b.order ? `◆ ${this.coins(payForSeams(b.seams, b.order.reward))} / ${b.order.reward}` : '';
+    const r = this.game.receiptFor(b);
+    return r ? `◆ ${r.pay}` : '';
   }
 
   refreshTip(): void {
@@ -749,14 +751,34 @@ export class UI {
     }
   }
 
-  stamp(grade: GradeId, line: string, pay?: number, reward?: number): void {
-    const head = pay !== undefined && reward !== undefined ? `${this.coins(pay)} / ${reward} ◆` : t('grade.' + grade);
-    this.stampEl.innerHTML = `${head}<small>${[t('grade.' + grade), line].filter(Boolean).join(' · ')}</small>`;
-    this.stampEl.className = (grade === 'bad' || grade === 'rough' ? 'bad' : grade === 'clean' ? 'gold' : '') + ' slam';
+  /** The receipt as one line: base × seam × rod × name (× terms) = pay. */
+  receiptLine(r: Receipt): string {
+    const parts = [
+      `${t('rc.base')} ${r.base}`,
+      `${t('rc.seam')} ${r.seam.toFixed(2)}`,
+      `${t('rc.tier')} ×${r.tier.toFixed(1)}`,
+      `${t('rc.rep')} ×${r.rep.toFixed(2)}`,
+    ];
+    if (r.req !== 1) parts.push(`${t('rc.req')} ×${r.req}`);
+    return `${parts.join(' × ')} = <b>${r.pay}</b>${r.floor ? ` (${t('rc.min')})` : ''}`;
+  }
+
+  /**
+   * The grade slams down big in the middle; after a moment it settles higher up with the receipt under it,
+   * and stays there until the job is handed over.
+   */
+  stamp(grade: GradeId, line: string, r?: Receipt): void {
+    const rc = r ? `<span class="rc">${this.receiptLine(r)}</span><span class="give">${t('stamp.give')}</span>` : '';
+    this.stampEl.innerHTML = `${t('grade.' + grade)}<small>${line}</small>${rc}`;
+    this.stampEl.className = (grade === 'bad' || grade === 'rough' ? 'bad' : grade === 'clean' ? 'gold' : '') + ' slam big';
     this.stampEl.style.display = 'block';
     void this.stampEl.offsetWidth;
-    this.stampT = 2.4;
+    this.stampT = r ? 1e9 : 2.4;
+    clearTimeout(this.stampBig);
+    this.stampBig = window.setTimeout(() => this.stampEl.classList.remove('big'), 1500);
   }
+
+  private stampBig = 0;
 
   toast(text: string): void {
     const d = el('div', undefined, 'toast');

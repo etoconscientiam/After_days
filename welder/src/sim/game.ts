@@ -8,7 +8,7 @@ import { Bench, TorchIn, WeldCtx, emptyTorch, stepBench, newElectrode, reveal, f
 import { Power } from './power';
 import { Order, makeOrder, rollBoardOrder } from './orders';
 import { Recorder, Replayer, Habit } from './apprentice';
-import { payForSeams, gradeRank, idealSpeed } from './quality';
+import { receipt, Receipt, gradeRank, idealSpeed } from './quality';
 import type { SeamRun } from './seam';
 import { computeGuide, Guide } from './guide';
 import { Estate, placeAt } from './estate';
@@ -178,7 +178,7 @@ export class Game {
     this.appState = 'watching';
     this.power.flow = 1;
     this.power.wheel = 1;
-    const o: Order = { uid: 99000, part, customer, reward: 20, req: {}, simple: false, urgent: false };
+    const o: Order = { uid: 99000, part, customer, reward: 20, base: 20, rep: 1, req: {}, simple: false, urgent: false };
     this.player.load(o, this.data.parts[part]);
     this.bus.emit('orderTaken', { bench: 'player', uid: o.uid, part });
   }
@@ -253,12 +253,13 @@ export class Game {
   private remember(o: Order, b: Bench): void {
     this.visits[o.customer] = (this.visits[o.customer] ?? 0) + 1;
     this.lastGrade[o.customer] = b.grade;
-    if (o.urgent || !this.owned.guild || b.id !== 'player') return;
     const R = BALANCE.returns;
+    if (o.urgent || !this.owned.guild || b.id !== 'player' || this.ordersDone <= R.afterOrders) return;
     const r = this.rng.get('returns');
     const back = b.grade === 'bad' || (b.grade === 'rough' && r.chance(R.roughChance));
     if (!back) return;
-    const ret: Order = { ...o, uid: this.uid++, ret: true, reward: Math.max(R.minPay, Math.round(o.reward * R.payMul)), req: { ...o.req } };
+    const base = Math.max(R.minPay, Math.round(o.base * R.payMul));
+    const ret: Order = { ...o, uid: this.uid++, ret: true, base, reward: Math.round(base * o.rep), req: { ...o.req } };
     delete ret.minPay;
     this.returns.push({ at: this.t + r.range(R.after[0], R.after[1]), o: ret });
   }
@@ -647,16 +648,22 @@ export class Game {
     this.bus.emit('save', {});
   }
 
-  private settle(o: Order, b: Bench): { pay: number; met: boolean } {
+  /** What a finished job on this bench pays, factor by factor (the receipt shown at the hand-over). */
+  receiptFor(b: Bench): Receipt | null {
+    const o = b.order;
+    if (!o) return null;
     let met = true;
     if (o.req.minGrade && gradeRank(b.grade) < gradeRank(o.req.minGrade)) met = false;
     if (o.req.noHoles && b.holes > 0) met = false;
-    let pay = payForSeams(b.seams, o.reward);
-    if (!met) pay *= BALANCE.quality.failedReqMul;
     // Until the welder has joined the guild, a finished job always pays at least its fee: however rough
     // the first seam, the first step forward is always open.
     const guild = this.owned.guild ? 0 : (this.data.upgrades.find((u) => u.id === 'guild')?.cost ?? 0);
-    return { pay: Math.max(1, o.minPay ?? 0, guild, Math.round(pay)), met };
+    return receipt(o, b.quality, met, 1, guild);
+  }
+
+  private settle(o: Order, b: Bench): { pay: number; met: boolean } {
+    const r = this.receiptFor(b)!;
+    return { pay: r.pay, met: r.req === 1 };
   }
 
   private handOver(): void {

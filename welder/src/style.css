@@ -166,6 +166,13 @@ html, body {
   text-align: center;
 }
 #stamp small { display: block; font-size: 1em; color: var(--ink); text-transform: none; }
+#stamp small:empty { display: none; }
+#stamp { transition: top 0.35s ease, font-size 0.35s ease; }
+#stamp.big { top: 46%; font-size: calc(var(--fh) * 2.2); line-height: 1.2; }
+#stamp.big .rc, #stamp.big .give { display: none; }
+#stamp .rc { display: block; font-family: 'Strata Pixel', 'Courier New', monospace; font-size: var(--fs, 1em); color: var(--ink); text-transform: none; white-space: nowrap; }
+#stamp .rc b { color: #e8c878; font-weight: 400; }
+#stamp .give { display: block; font-family: 'Strata Pixel', 'Courier New', monospace; font-size: var(--fs, 0.8em); color: var(--dim, #a09080); text-transform: none; }
 #stamp.bad { border-color: var(--bad); color: var(--bad); }
 #toasts {
   position: absolute;

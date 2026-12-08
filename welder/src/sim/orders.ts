@@ -5,7 +5,11 @@ export interface Order {
   uid: number;
   part: string;
   customer: string;
+  /** What the job pays at best on plain rods: round(base × rep). */
   reward: number;
+  /** The customer's price for the job, and the workshop's name when it was pinned up (the receipt's factors). */
+  base: number;
+  rep: number;
   req: Requirement;
   simple: boolean;
   urgent: boolean;
@@ -15,11 +19,15 @@ export interface Order {
 }
 
 export function makeOrder(data: GameData, t: OrderTemplate, uid: number, rng: Rng, urgent = false, mul = 1): Order {
+  const base = rng.int(t.reward[0], t.reward[1]);
+  const rep = Math.round(mul * 100) / 100;
   return {
     uid,
     part: t.part,
     customer: t.customer,
-    reward: Math.round(rng.int(t.reward[0], t.reward[1]) * mul),
+    base,
+    rep,
+    reward: Math.round(base * rep),
     req: { ...(t.req ?? {}) },
     simple: data.parts[t.part].simple,
     urgent,

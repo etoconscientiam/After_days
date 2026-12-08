@@ -153,6 +153,33 @@ export function payFor(reward: number, q: number): number {
   return reward * (Q.payMin + (1 - Q.payMin) * Math.pow(q, Q.payExp));
 }
 
+/**
+ * The receipt at the hand-over: every factor as shown (two decimals), and the pay is their product rounded,
+ * so the line always adds up to what was paid. A floor (the least a job pays) shows as such.
+ */
+export interface Receipt {
+  base: number;
+  seam: number;
+  tier: number;
+  rep: number;
+  /** 1, or the cut for a requirement not met. */
+  req: number;
+  pay: number;
+  /** The product came out below the least a job pays. */
+  floor: boolean;
+}
+
+const r2 = (x: number) => Math.round(x * 100) / 100;
+
+export function receipt(o: { base: number; rep: number; minPay?: number }, q: number, met: boolean, tier = 1, floor = 0): Receipt {
+  const Q = BALANCE.quality;
+  const seam = r2(Q.payMin + (1 - Q.payMin) * Math.pow(Math.max(0, Math.min(1, q)), Q.payExp));
+  const req = met ? 1 : Q.failedReqMul;
+  const raw = Math.round(o.base * seam * tier * r2(o.rep) * req);
+  const pay = Math.max(Q.minPay, o.minPay ?? 0, floor, raw);
+  return { base: o.base, seam, tier, rep: r2(o.rep), req, pay, floor: pay > raw };
+}
+
 /** Travel speed (mm/s) that gives the best bead on a part of this thickness at this current. */
 export function idealSpeed(thick: number, I: number): number {
   return (BALANCE.weld.vIdeal * Math.pow(I, 1.2)) / Math.pow(thick, 1.5);

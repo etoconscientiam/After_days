@@ -185,6 +185,13 @@ export const ru: Strings = {
   'app.done': 'подмастерье: {grade}',
   'app.learned': 'подмастерье запомнил, как ты варишь',
 
+  'rc.base': 'база',
+  'rc.seam': 'шов',
+  'rc.tier': 'электрод',
+  'rc.rep': 'реп.',
+  'rc.req': 'условие',
+  'rc.min': 'минимум',
+  'stamp.give': 'отдать — клик или E',
   'stamp.pores': 'пор: {n}',
   'pay.reqFail': 'условие не выполнено, половина платы',
 

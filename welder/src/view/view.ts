@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Game } from '../sim/game';
 import type { TorchIn } from '../sim/weld';
 import { emptyTorch, nearestSeam, canReach } from '../sim/weld';
-import { payForSeams } from '../sim/quality';
 import type { Proj } from '../sim/seam';
 import { BALANCE } from '../data/balance';
 import { SKIN } from '../skin/default';
@@ -323,6 +322,7 @@ export class View {
       else if (e.code === 'KeyR') this.game.queue({ type: 'newElectrode' });
       else if (e.code === 'KeyU' && !e.repeat) this.toggleCraft();
       else if (e.code === 'Backquote' && !e.repeat) this.ui.toggleDebug();
+      else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && this.game.player.stage === 'ready' && !this.ui.modal && !this.ui.endOpen) this.game.queue({ type: 'handOver' });
       else if (e.code === 'KeyE' && !e.repeat) {
         if (this.ui.map.isOpen) this.ui.map.close();
         else if (this.ui.craftOpen) this.ui.closeCraft();
@@ -826,6 +826,7 @@ export class View {
     });
     b.on('handedOver', (e) => {
       if (e.bench === 'player') {
+        this.ui.clearStamp();
         this.flyCoins(e.pay);
         this.ui.toast(`+${e.pay} ◆  ${t('part.' + e.part)}` + (e.reqMet ? '' : ' · ' + t('pay.reqFail')));
         const o = g.player.order;
@@ -844,8 +845,7 @@ export class View {
     b.on('revealed', (e) => {
       if (e.bench !== 'player') return;
       const line = [e.holes ? `${t('end.holes')}: ${e.holes}` : '', e.pores ? t('stamp.pores', { n: e.pores }) : ''].filter(Boolean).join(' · ');
-      const o = g.player.order;
-      this.ui.stamp(e.grade, line, o ? payForSeams(g.player.seams, o.reward) : undefined, o?.reward);
+      this.ui.stamp(e.grade, line, g.receiptFor(g.player) ?? undefined);
       setTimeout(() => {
         this.onSfx('stamp', e.grade === 'clean' ? 1 : e.grade === 'fair' ? 0.6 : 0.2);
         if (!settings.soft) this.shakeT = Math.max(this.shakeT, 0.08);

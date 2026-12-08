@@ -17,7 +17,7 @@ export function probe(partId: string, vMul: number, L: number, I = 1, lat = 0) {
   const ctx: WeldCtx = { dt: BALANCE.dt, I, stats: baseStats(), data: DATA, weld: new Rng(1), spatter: new Rng(2), power: new Rng(3), bus };
   const b = new Bench('player');
   const part = DATA.parts[partId];
-  b.load({ uid: 1, part: partId, customer: 'x', reward: 1, req: {}, simple: true, urgent: false }, part);
+  b.load({ uid: 1, part: partId, customer: 'x', reward: 1, base: 1, rep: 1, req: {}, simple: true, urgent: false }, part);
   const sr = b.seams[0];
   const t = emptyTorch();
   const v = idealSpeed(part.thick, I) * vMul;

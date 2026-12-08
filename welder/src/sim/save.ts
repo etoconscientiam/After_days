@@ -7,7 +7,8 @@ import type { EstateSave } from './estate';
 /** Save format: a version, ids and numbers only. The bead in progress is not saved; its order goes back. */
 export const SAVE_VERSION = 2;
 
-type OrderRow = [number, string, string, number, string, number, string, number, number, number?];
+/** uid, part, customer, reward, minGrade, noHoles, needs, simple, urgent, returned, base, rep (older saves stop at reward…returned). */
+type OrderRow = [number, string, string, number, string, number, string, number, number, number?, number?, number?];
 
 export interface SaveData {
   v: number;
@@ -38,7 +39,7 @@ export interface SaveData {
 }
 
 function row(o: Order): OrderRow {
-  return [o.uid, o.part, o.customer, o.reward, o.req.minGrade ?? '', o.req.noHoles ? 1 : 0, o.req.needs ?? '', o.simple ? 1 : 0, o.urgent ? 1 : 0, o.ret ? 1 : 0];
+  return [o.uid, o.part, o.customer, o.reward, o.req.minGrade ?? '', o.req.noHoles ? 1 : 0, o.req.needs ?? '', o.simple ? 1 : 0, o.urgent ? 1 : 0, o.ret ? 1 : 0, o.base, o.rep];
 }
 
 function unrow(r: OrderRow): Order {
@@ -47,6 +48,9 @@ function unrow(r: OrderRow): Order {
     part: r[1],
     customer: r[2],
     reward: r[3],
+    // An older save kept only the price as pinned up: that is the base, on the name as it was.
+    base: r[10] ?? r[3],
+    rep: r[11] ?? 1,
     req: {
       ...(r[4] ? { minGrade: r[4] as Order['req']['minGrade'] } : {}),
       ...(r[5] ? { noHoles: true } : {}),

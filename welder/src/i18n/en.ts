@@ -183,6 +183,13 @@ export const en = {
   'app.done': 'apprentice: {grade}',
   'app.learned': 'the apprentice saw how you weld',
 
+  'rc.base': 'base',
+  'rc.seam': 'seam',
+  'rc.tier': 'rod',
+  'rc.rep': 'rep.',
+  'rc.req': 'terms',
+  'rc.min': 'minimum',
+  'stamp.give': 'hand over — click or E',
   'stamp.pores': '{n} pores',
   'pay.reqFail': 'condition not met, half pay',
 

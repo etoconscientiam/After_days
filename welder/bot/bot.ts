@@ -216,6 +216,37 @@ if (partArg) {
   process.exit(0);
 }
 
+if (args.includes('--pace')) {
+  // The brief's pace table: every order handed over (time, pay, grade) and what was bought after it.
+  const PLAN = ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'];
+  for (const n of which) {
+    const sk = SKILLS[n];
+    const known = PLAN.filter((id) => DATA.upgrades.some((u) => u.id === id));
+    const buys = known.length >= 6 ? known : sk.buys;
+    const rows: { n: number; t: number; part: string; q: number; pay: number; rc: string; buy: string[] }[] = [];
+    let lastBuy = 0, gap = 0, gapAt = 0;
+    run({ ...sk, buys }, seed, false, (g) => {
+      g.bus.on('handedOver', (e) => {
+        if (e.bench !== 'player') return;
+        const b = g.player;
+        const r = g.receiptFor(b);
+        rows.push({ n: g.ordersDone, t: g.t, part: e.part, q: b.quality, pay: e.pay, rc: r ? `${r.base}×${r.seam.toFixed(2)}×${r.tier}×${r.rep.toFixed(2)}${r.req !== 1 ? '×' + r.req : ''}${r.floor ? ' min' : ''}` : '', buy: [] });
+      });
+      g.bus.on('bought', (e) => {
+        if (rows.length) rows[rows.length - 1].buy.push(e.id);
+        else rows.push({ n: 0, t: g.t, part: '-', q: 0, pay: 0, rc: '', buy: [e.id] });
+        if (g.t - lastBuy > gap) { gap = g.t - lastBuy; gapAt = lastBuy; }
+        lastBuy = g.t;
+      });
+    });
+    console.log(`\n== pace: ${n} (seed ${seed})`);
+    console.log('order  time   part       q     pay  receipt                 bought');
+    for (const r of rows) console.log(`${String(r.n).padStart(5)}  ${fmt(r.t).padStart(5)}  ${r.part.padEnd(9)} ${r.q.toFixed(2)}  ${String(r.pay).padStart(4)}  ${r.rc.padEnd(22)}  ${r.buy.join(', ')}`);
+    console.log(`longest gap between purchases: ${gap.toFixed(0)}s (from ${fmt(gapAt)})`);
+  }
+  process.exit(0);
+}
+
 if (args.includes('--econ')) {
   // Economy trace: money, earnings and every purchase over time, per skill, as JSON for charts.
   const out: Record<string, unknown> = {};

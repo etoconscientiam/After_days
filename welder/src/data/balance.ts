@@ -120,9 +120,11 @@ export const BALANCE = {
       { id: 'rough', min: 0.42 },
       { id: 'bad', min: 0 },
     ] as const,
-    payMin: 0.3,
-    payExp: 1.3,
+    /** pay = base × (payMin + (1 − payMin)·q^payExp) × electrode tier × reputation, at least minPay. */
+    payMin: 0.4,
+    payExp: 1,
     failedReqMul: 0.5,
+    minPay: 2,
   },
 
   mask: {
@@ -153,8 +155,8 @@ export const BALANCE = {
 
   /** Each order handed over raises what new orders pay (the workshop's name), up to a cap. */
   reputation: {
-    perOrder: 0.085,
-    maxOrders: 12,
+    perOrder: 0.05,
+    maxOrders: 10,
     /** What each job brought back and not yet put right takes off it. */
     perReturn: 0.05,
   },
@@ -165,11 +167,13 @@ export const BALANCE = {
     after: [30, 55] as [number, number],
     payMul: 0.5,
     minPay: 2,
+    /** Nothing comes back until this many orders have been handed over (a beginner is not fined twice). */
+    afterOrders: 6,
   },
 
   board: {
-    size: 4,
-    arriveEvery: 17,
+    size: 3,
+    arriveEvery: 20,
     startOrders: 3,
   },
 

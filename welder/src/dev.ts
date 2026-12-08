@@ -19,7 +19,7 @@ export function demoWeld(game: Game, o: { part?: string; speed?: number; arc?: n
   const b = game.player;
   if (!o.current || !b.part) {
     b.clear();
-    const order = { uid: 9000 + Math.floor(game.t), part, customer: 'neighbour', reward: 1, req: {}, simple: false, urgent: false };
+    const order = { uid: 9000 + Math.floor(game.t), part, customer: 'neighbour', reward: 1, base: 1, rep: 1, req: {}, simple: false, urgent: false };
     b.load(order, game.data.parts[part]);
     game.bus.emit('orderTaken', { bench: 'player', uid: order.uid, part });
   }
