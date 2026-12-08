@@ -890,6 +890,15 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   mapPin.visible = false;
   mapBoard.add(mapPin);
   mapBoard.position.set(1.72, 1.4, BACK_Z + 0.03);
+  // A small wall lamp over the map, so it reads from across the room (it goes with the board).
+  {
+    mapBoard.add(boxAt(0.012, 0.012, 0.16, dark, 0, 0.36, 0.08));
+    mapBoard.add(mesh(new THREE.BoxGeometry(0.07, 0.05, 0.07), lambert({ color: '#2a2622', emissive: '#3a2008' }), 0, 0.36, 0.17));
+    mapBoard.add(mesh(new THREE.BoxGeometry(0.04, 0.03, 0.04), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.6, 1.3) }), 0, 0.33, 0.17));
+    const ml = new THREE.PointLight('#ffb070', 0.8, 1.5, 1.6);
+    ml.position.set(0, 0.28, 0.24);
+    mapBoard.add(ml);
+  }
   tag(mapBoard, 'map');
   scene.add(mapBoard);
   pick.push(mapBoard);
@@ -901,6 +910,15 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   for (const x of [-0.3, 0.3]) appBench.add(texBox(0.06, 0.78, 0.4, woodD, x, 0.39, 0, 0.4));
   appBench.add(boxAt(0.2, 0.02, 0.14, iron, 0.05, 0.83, 0));
   appBench.position.set(-1.92, 0, 0.62);
+  // A stub of candle in a tin on the apprentice's bench: his corner shows from across the room.
+  {
+    appBench.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 8), iron, -0.25, 0.83, 0.15));
+    appBench.add(mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 6), lambert({ color: '#d8ccb0', emissive: '#2a1a08' }), -0.25, 0.865, 0.15));
+    appBench.add(mesh(new THREE.BoxGeometry(0.012, 0.022, 0.012), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3, 1.2) }), -0.25, 0.9, 0.15));
+    const cl = new THREE.PointLight('#ffa860', 0.6, 1.4, 1.6);
+    cl.position.set(-0.25, 0.98, 0.15);
+    appBench.add(cl);
+  }
   appBench.rotation.y = Math.PI / 2;
   scene.add(appBench);
   // A bar over his bench: how far along his job is.

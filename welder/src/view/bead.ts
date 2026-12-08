@@ -106,6 +106,10 @@ export class BeadView {
   private spBorn: Float32Array[] = [];
   private spRange: [number, number][] = [];
   private shimmer = new THREE.Color('#b07038');
+  /** Per seam, per cell: whether slag was on it last frame, and when it came off (for the glint of clean metal). */
+  private slagWas: Uint8Array[] = [];
+  private chipT: Float32Array[] = [];
+  private shine = new THREE.Color(2.4, 2.4, 2.5);
   /** The molten pool under the arc, its glowing tail, and the aim mark on the joint. */
   readonly pool: THREE.Mesh;
   readonly tail: THREE.Mesh;
@@ -589,7 +593,7 @@ export class BeadView {
     const glow = this.dGlow.array as Float32Array;
     const col = this.drops.instanceColor!.array as Float32Array;
     // Fresh metal behind the arc glows orange and goes dark in a second or two.
-    const fresh = (age: number) => (age < 6 ? 1.1 * Math.exp(-age / 0.6) : 0);
+    const fresh = (age: number) => (age < 8 ? 1.4 * Math.exp(-age / 1.0) : 0);
     let kh = 0;
     for (let s = 0; s < src.seams.length; s++) {
       const sr = src.seams[s];
@@ -597,6 +601,19 @@ export class BeadView {
       const born = this.born[s];
       if (!rg) continue;
       const hot = sr.maxHeat > 0.03;
+      if (chipping) {
+        if (!this.slagWas[s] || this.slagWas[s].length !== sr.n) {
+          this.slagWas[s] = new Uint8Array(sr.n);
+          this.chipT[s] = new Float32Array(sr.n).fill(-1e9);
+          for (let c = 0; c < sr.n; c++) this.slagWas[s][c] = sr.slag[c] > 0 ? 1 : 0;
+        }
+        const was = this.slagWas[s], ct = this.chipT[s];
+        for (let c = 0; c < sr.n; c++) {
+          const on = sr.slag[c] > 0 ? 1 : 0;
+          if (was[c] && !on) ct[c] = this.clock;
+          was[c] = on;
+        }
+      }
       for (let k = rg[0], i = 0; k < rg[1]; k++, i++) {
         const age = born ? this.clock - born[i] : 1e9;
         glow[k] = Math.max(hot ? sr.heat[sr.cellAt(sr.rS[i])] : 0, fresh(age));
@@ -608,10 +625,16 @@ export class BeadView {
           // Slag still on: the dark glassy crust, with a dull warm sheen running slowly along it, so the seam
           // itself shows what is left to knock off; chipped metal comes out bright, its own colour.
           this.tmpC.fromArray(this.baseCol, k * 3);
-          if (sr.slag[sr.cellAt(sr.rS[i])] > 0) {
+          const cell = sr.cellAt(sr.rS[i]);
+          if (sr.slag[cell] > 0) {
             this.crust(this.tmpC, 1e9, i);
             const w = 0.5 + 0.5 * Math.sin(this.clock * 2.4 - sr.rS[i] * 0.08);
-            this.tmpC.lerp(this.shimmer, 0.02 + 0.12 * w ** 6);
+            this.tmpC.lerp(this.shimmer, 0.05 + 0.25 * w ** 6);
+          } else {
+            // Just knocked clean: the bright metal flashes, then settles to its own sheen.
+            const ct = this.chipT[s]?.[cell] ?? -1e9;
+            const a = this.clock - ct;
+            if (a < 1.2) this.tmpC.lerp(this.shine, 0.8 * Math.exp(-a / 0.3));
           }
           this.tmpC.toArray(col, k * 3);
         }

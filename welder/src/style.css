@@ -245,9 +245,9 @@ html, body {
   gap: calc(var(--px) * 4);
 }
 #start h1 { margin: 0; font-size: calc(var(--fh) * 2); line-height: calc(var(--fh) * 2.5); font-family: 'Strata Stone'; font-weight: 400; letter-spacing: 0.25em; color: #e8d8b8; }
-#start .sub { color: var(--dim); }
+#start .sub { color: #a8987c; }
 #start .go { color: #f0e0b8; margin-top: calc(var(--px) * 6); }
-#start .small { color: var(--dim); font-size: 1em; max-width: 80%; }
+#start .small { color: #cbbb9c; font-size: 1.2em; line-height: 1.5; max-width: 70%; padding: calc(var(--px) * 2) calc(var(--px) * 5); background: rgba(0, 0, 0, 0.45); border-radius: calc(var(--px) * 2); }
 #start .links { display: flex; gap: calc(var(--px) * 8); margin-top: calc(var(--px) * 4); }
 #start .links span { color: var(--dim); cursor: pointer; text-decoration: underline; }
 #end { background: none; align-items: flex-end; justify-content: center; padding-right: calc(var(--px) * 10); }

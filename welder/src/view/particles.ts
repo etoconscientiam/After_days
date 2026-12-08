@@ -7,11 +7,12 @@ attribute float aSize;
 attribute vec3 aColor;
 varying vec3 vColor;
 uniform float uScale;
+uniform float uPx;
 void main() {
   vColor = aColor;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = aSize > 0.0 ? clamp(aSize * uScale / -mv.z, 1.0, 3.0) : 0.0;
+  gl_PointSize = aSize > 0.0 ? clamp(aSize * uScale / -mv.z, 1.0, 3.0 * uPx) : 0.0;
 }`;
 const FRAG = `
 varying vec3 vColor;
@@ -55,7 +56,7 @@ export class Pool {
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: { uScale: { value: scale * PX } },
+      uniforms: { uScale: { value: scale * PX }, uPx: { value: PX } },
       transparent: additive,
       depthWrite: !additive,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -373,7 +374,13 @@ export class Effects {
       const a = r.next() * Math.PI * 2;
       const sp = 0.1 + r.next() * 0.5;
       const g = 0.025 + r.next() * 0.035;
-      this.debris.spawn(x + (r.next() - 0.5) * 0.01, y + 0.002, z + (r.next() - 0.5) * 0.01, Math.cos(a) * sp, 0.4 + r.next() * 0.9, Math.sin(a) * sp, 0.8 + r.next() * 1.2, 1.5 + r.next() * 1.5, 2, g, g * 0.88, g * 0.8);
+      this.debris.spawn(x + (r.next() - 0.5) * 0.01, y + 0.002, z + (r.next() - 0.5) * 0.01, Math.cos(a) * sp, 0.4 + r.next() * 0.9, Math.sin(a) * sp, 0.8 + r.next() * 1.2, 2 + r.next() * 2.5, 2, g * 3.2, g * 2.8, g * 2.4);
+    }
+    // Steel on steel: a few short sparks off the hammer.
+    for (let i = 0; i < 5; i++) {
+      const a = r.next() * Math.PI * 2;
+      const sp = 0.4 + r.next() * 0.8;
+      this.sparks.spawn(x, y + 0.003, z, Math.cos(a) * sp, 0.6 + r.next() * 0.8, Math.sin(a) * sp, 0.12 + r.next() * 0.15);
     }
   }
 

@@ -1239,13 +1239,23 @@ export class View {
     this.applyFocus();
   }
 
+  /** What to glow: the next step breathes a warm light, the thing under the cursor holds it steady. */
+  private focusKey = '';
+  private glowFocus(): void {
+    const p = 0.55 + 0.45 * Math.sin(this.game.t * 3);
+    for (const k in this.ws.hiMats) {
+      const m0 = this.ws.hiMats[k];
+      if (k === this.hover) for (const m of m0) m.emissive.setRGB(0.12, 0.07, 0.025);
+      else if (k === this.focusKey) for (const m of m0) m.emissive.setRGB(0.16 * p, 0.09 * p, 0.03 * p);
+      else for (const m of m0) m.emissive.setRGB(0, 0, 0);
+    }
+  }
+
   private applyFocus(): void {
     const f = this.game.guide;
     const key = this.tour >= 0 ? TOUR[this.tour].glow : f.target === 'shelf' ? 'craft' : f.target === 'door' ? 'done' : f.target;
-    for (const k in this.ws.hiMats) {
-      const on = k === key || k === this.hover;
-      for (const m of this.ws.hiMats[k]) m.emissive.set(on ? '#3a2a1a' : '#000000');
-    }
+    this.focusKey = key;
+    this.glowFocus();
     let hint = f.hint && this.tour < 0 ? t('hint.' + f.hint) : '';
     if (this.rig.mode === 'walk') hint = f.target ? t('hint.toBench') : '';
     this.ui.setHint(hint, f.target === 'mask' && this.rig.mode !== 'walk');
@@ -1255,6 +1265,7 @@ export class View {
 
   render(dt: number): void {
     const g = this.game;
+    if (this.focusKey) this.glowFocus();
     const b = g.player;
     const a = b.arc;
     const L = SKIN.light;
