@@ -287,9 +287,16 @@ function boot(): void {
     view.render(dt);
     sound.update(game);
   };
+  let frozen = false;
   const frame = (now: number) => {
     const dt = Math.min(0.25, (now - last) / 1000);
     last = now;
+    // Debug: the sim held still, the picture still drawn (for comparing looks from one moment).
+    if (frozen) {
+      view.render(dt);
+      requestAnimationFrame(frame);
+      return;
+    }
     if (paused) {
       requestAnimationFrame(frame);
       return;
@@ -329,7 +336,7 @@ function boot(): void {
   requestAnimationFrame(frame);
 
   // Handy in the console while tuning.
-  (window as unknown as { welder: unknown }).welder = { game, view, figure, demo: (o: Parameters<typeof demoWeld>[1]) => demoWeld(game, o) };
+  (window as unknown as { welder: unknown }).welder = { game, view, figure, demo: (o: Parameters<typeof demoWeld>[1]) => demoWeld(game, o), freeze: (on = true) => (frozen = on) };
 }
 
 // The pixel squircle frames, then the pixel font (in-world lettering is painted on canvases, so it must be

@@ -1,0 +1,65 @@
+"""
+Prepare the workshop's photo textures for the game's low-res look.
+
+    python3 tools/textures/prep.py <folder with the 2048 px sources>
+
+Each source (seamless, 2048 px) is box-filtered down to 128 px (an exact 16x16 average, so the tiling
+survives), its contrast lifted a little, and cut to a small palette without dithering. Textures used on
+small things also get a 64 px version. leather and burlap show a seam where they tile: they are shifted
+by half and their edges blended into the middle first. Writes assets/textures/<name>.png (and _64.png).
+"""
+import sys, os
+from PIL import Image, ImageEnhance, ImageChops
+
+NAMES = ['floor_planks', 'bench_top', 'wall_brick', 'wall_plaster', 'stone_blocks', 'steel_plate', 'iron_rust',
+         'leather', 'burlap', 'copper_a', 'copper_b', 'timber_beam', 'pegboard']
+SMALL = {'iron_rust', 'leather', 'burlap', 'copper_a', 'copper_b', 'steel_plate'}
+UNSEAM = {'leather', 'burlap'}
+COLORS = 28
+CONTRAST = 1.18
+
+
+def unseam(im: Image.Image) -> Image.Image:
+    """Hide the seam: roll by half (the seam goes to the middle, the old middle to the edges, where it
+    joins itself) and fade back to the original toward the middle, along both axes."""
+    w, h = im.size
+    for axis in (1, 0):
+        rolled = ImageChops.offset(im, 0, h // 2) if axis else ImageChops.offset(im, w // 2, 0)
+        n = h if axis else w
+        # Weight of the rolled copy: 1 at the edges, 0 in the middle (smooth).
+        ramp = Image.new('L', (1, n) if axis else (n, 1))
+        for i in range(n):
+            d = abs(i - n / 2) / (n / 2)
+            v = int(255 * min(1.0, max(0.0, (d - 0.15) / 0.55)) ** 1.5)
+            ramp.putpixel((0, i) if axis else (i, 0), v)
+        mask = ramp.resize((w, h))
+        im = Image.composite(rolled, im, mask)
+    return im
+
+
+def prep(src: Image.Image, size: int) -> Image.Image:
+    im = src.resize((size, size), Image.Resampling.BOX)
+    im = ImageEnhance.Contrast(im).enhance(CONTRAST)
+    return im.quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+
+
+def main() -> None:
+    src_dir = sys.argv[1]
+    out_dir = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'textures')
+    os.makedirs(out_dir, exist_ok=True)
+    for n in NAMES:
+        p = next((os.path.join(src_dir, n + e) for e in ('.png', '.jpg', '.jpeg') if os.path.exists(os.path.join(src_dir, n + e))), None)
+        if not p:
+            print('missing', n)
+            continue
+        im = Image.open(p).convert('RGB')
+        if n in UNSEAM:
+            im = unseam(im)
+        prep(im, 128).save(os.path.join(out_dir, n + '.png'), optimize=True)
+        if n in SMALL:
+            prep(im, 64).save(os.path.join(out_dir, n + '_64.png'), optimize=True)
+        print(n)
+
+
+if __name__ == '__main__':
+    main()

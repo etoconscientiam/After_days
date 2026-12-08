@@ -76,7 +76,7 @@ export function partMaterials(tx: Textures): Mats {
     iron: heatTint(mk(tx.part, '#94928f')),
     dark: heatTint(mk(tx.iron, '#7c7874')),
     steel: heatTint(mk(tx.steel, '#b8b8be')),
-    rust: heatTint(mk(tx.plate, '#c4b8ac')),
+    rust: heatTint(mk(tx.plate, '#9a928a')),
     wood: mk(tx.wood, '#e0d4c4'),
     copper: heatTint(mk(tx.steel, '#e09868')),
     leather: mk(tx.leather, '#ffffff'),
@@ -94,9 +94,9 @@ export function partMaterials(tx: Textures): Mats {
 
 /**
  * Texture coordinates by box projection in millimetres, so every piece gets the same texel size whatever
- * its shape (about one texel per millimetre, like the rest of the room's pixel-art textures).
+ * its shape (a 128 px photo tile covers 15 cm: about a texel per millimetre).
  */
-function boxUV(g: THREE.BufferGeometry, per = 48): void {
+function boxUV(g: THREE.BufferGeometry, per = 150): void {
   const p = g.attributes.position as THREE.BufferAttribute;
   g.computeVertexNormals();
   const n = g.attributes.normal as THREE.BufferAttribute;

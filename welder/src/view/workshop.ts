@@ -192,7 +192,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   scene.background = new THREE.Color('#000000');
   const pick: THREE.Object3D[] = [];
 
-  const stone = lambert({ map: tx.stone, color: '#dcd8d0' });
+  const stone = lambert({ map: tx.stone, color: '#8c8478' });
   // Grime by height in the world: dirt and damp along the floor, soot under the ceiling.
   stone.onBeforeCompile = (sh) => {
     sh.vertexShader = 'varying float vGrimeY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrimeY = (modelMatrix * vec4(transformed, 1.0)).y;');
@@ -210,9 +210,13 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const wood = lambert({ map: tx.wood, color: '#c8b8a4' });
   const woodD = lambert({ map: tx.woodDark, color: '#b0a294' });
   const iron = lambert({ map: tx.iron, color: '#a8a4a0' });
-  const rustM = lambert({ map: tx.plate, color: '#d0b8a8' });
+  const rustM = lambert({ map: tx.rust, color: '#948a82' });
   const dark = lambert({ color: '#1a1918' });
-  const copper = lambert({ color: P.copper });
+  const copper = lambert({ map: tx.copper, color: '#e8c8b0' });
+  const copperB = lambert({ map: tx.copperB, color: '#c8b8a8' });
+  const benchTopM = lambert({ map: tx.benchTop, color: '#c8bcae' });
+  const brickM = lambert({ map: tx.brick, color: '#b8aca0' });
+  const blocksM = lambert({ map: tx.stoneBlocks, color: '#a8a49e' });
   const skinM = lambert({ color: '#6a5446' });
   const paper = lambert({ map: tx.paper, color: '#e0d4b8' });
   const snowM = lambert({ color: '#5a6478' });
@@ -223,7 +227,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const RX = 2.2; // inner faces of the side walls at x = ±RX
   const FZ = 2.4; // inner face of the wall behind the bench
   const FW = 2 * RX + 0.5, FD = FZ - BACK_Z + 0.5;
-  const floor = mesh(tileUV(new THREE.PlaneGeometry(FW, FD, Math.ceil(FW / CELL), Math.ceil(FD / CELL)), FW, FD, 2.4), floorM, 0, 0, (FZ + BACK_Z) / 2);
+  const floor = mesh(tileUV(new THREE.PlaneGeometry(FW, FD, Math.ceil(FW / CELL), Math.ceil(FD / CELL)), FW, FD, 0.8), floorM, 0, 0, (FZ + BACK_Z) / 2);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
   const ceil = mesh(tileUV(new THREE.PlaneGeometry(FW, FD, Math.ceil(FW / CELL), Math.ceil(FD / CELL)), FW, FD, 1.2), woodD, 0, 2.5, (FZ + BACK_Z) / 2);
@@ -255,6 +259,15 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   // South wall behind you.
   const southWhole = texBox(2 * RX + 0.48, 2.5, 0.24, stone, 0, 1.25, FZ + 0.12, 1.8);
   scene.add(southWhole);
+  // A stone footing along the bottom of the walls (the house stands on it), the door left open.
+  {
+    const H = 0.28, T = 0.035;
+    scene.add(texBox(2 * RX, H, T, blocksM, 0, H / 2, BACK_Z + T / 2, 1.2));
+    scene.add(texBox(2 * RX, H, T, blocksM, 0, H / 2, FZ - T / 2, 1.2));
+    scene.add(texBox(T, H, FZ - BACK_Z, blocksM, -RX + T / 2, H / 2, (FZ + BACK_Z) / 2, 1.2));
+    scene.add(texBox(T, H, 0.25 - BACK_Z, blocksM, RX - T / 2, H / 2, (0.25 + BACK_Z) / 2, 1.2));
+    scene.add(texBox(T, H, FZ - 1.1, blocksM, RX - T / 2, H / 2, (FZ + 1.1) / 2, 1.2));
+  }
   for (const x of [-RX + 0.06, RX - 0.06]) for (const z of [BACK_Z + 0.06, FZ - 0.06]) scene.add(texBox(0.14, 2.5, 0.14, woodD, x, 1.25, z, 0.5));
   // Timber: posts and a beam across the wall, ceiling joists.
   for (const x of [-1.1, -0.48, 1.3]) scene.add(texBox(0.12, 2.5, 0.12, woodD, x, 1.25, BACK_Z + 0.04, 0.5));
@@ -419,11 +432,11 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
 
   // --- Bench ------------------------------------------------------------------------
   const bench = new THREE.Group();
-  bench.add(texBox(2.3, 0.07, 0.88, wood, 0, TABLE - 0.035, -0.72, 0.4));
+  bench.add(texBox(2.3, 0.07, 0.88, benchTopM, 0, TABLE - 0.035, -0.72, 0.8));
   bench.add(texBox(2.3, 0.012, 0.045, rustM, 0, TABLE + 0.002, -0.305, 0.25, true));
   bench.add(texBox(2.3, 0.14, 0.05, woodD, 0, TABLE - 0.12, -0.3, 0.4));
   for (const x of [-1.05, 1.05]) bench.add(texBox(0.1, TABLE - 0.07, 0.1, woodD, x, (TABLE - 0.07) / 2, -0.4, 0.5));
-  bench.add(texBox(0.8, 0.008, 0.54, lambert({ map: tx.plate, color: '#8a8682' }), 0, TABLE + 0.002, -0.68, 0.5));
+  bench.add(texBox(0.8, 0.008, 0.54, lambert({ map: tx.steel, color: '#57534f' }), 0, TABLE + 0.002, -0.68, 0.3));
   tag(bench, 'bench');
   scene.add(bench);
   pick.push(bench);
@@ -509,7 +522,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const maskG = new THREE.Group();
   maskG.add(mesh(new THREE.BoxGeometry(0.07, 0.34, 0.07), lambert({ map: postTex(), color: '#d8ccbc' }), 0, 0.17, 0));
   const helmet = new THREE.Group();
-  const shell = lambert({ map: tx.plate, color: '#b89880' });
+  const shell = lambert({ map: tx.leather, color: '#b0a090' });
   helmet.add(mesh(new THREE.BoxGeometry(0.2, 0.24, 0.16), shell, 0, 0, 0, true));
   helmet.add(mesh(new THREE.BoxGeometry(0.17, 0.08, 0.08), shell, 0, 0.14, -0.02, true));
   helmet.add(mesh(new THREE.BoxGeometry(0.12, 0.045, 0.02), lambert({ color: '#0c140e' }), 0, 0.03, 0.085));
@@ -743,7 +756,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const battery = (lit: boolean) => {
     const g = new THREE.Group();
     const face = lambert({ map: batteryTex(), color: '#ffffff', emissive: lit ? '#0a0a04' : '#000000' });
-    const body = lambert({ color: '#4a4c50' });
+    const body = copperB;
     g.add(mesh(new THREE.BoxGeometry(0.1, 0.065, 0.06), [body, body, body, body, face, body], 0, 0.0325, 0, true));
     for (const x of [-0.03, 0.03]) g.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 6), x < 0 ? copper : dark, x, 0.07, 0));
     return g;
@@ -943,6 +956,9 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   stoveG.add(mesh(new THREE.TorusGeometry(0.06, 0.006, 3, 10, Math.PI), dark, -0.1, 0.9, 0));
   stoveG.position.set(-1.3, 0, 2.08);
   scene.add(stoveG);
+  // The stove stands on a stone hearth; the wall behind it is bare brick, black from the fire.
+  scene.add(texBox(0.9, 0.06, 0.8, blocksM, -1.3, 0.03, 2.0, 1.2, true));
+  scene.add(texBox(1.3, 1.9, 0.02, brickM, -1.3, 0.95, FZ - 0.01, 1.8));
   const bin = new THREE.Group();
   bin.add(texBox(0.5, 0.36, 0.4, woodD, 0, 0.18, 0, 0.3, true));
   for (let i = 0; i < 10; i++) bin.add(mesh(new THREE.IcosahedronGeometry(0.05, 0), coal, (i % 4) * 0.1 - 0.15, 0.34 + (i % 2) * 0.03, Math.floor(i / 4) * 0.1 - 0.1));
