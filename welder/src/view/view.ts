@@ -1331,14 +1331,15 @@ export class View {
       this.ws.lights.stove.intensity = L.stove.intensity * fl;
       this.ws.lights.fire.color.setRGB(3 * fl, 1.15 * fl * fl, 0.25 * fl);
     }
-    const lampK = L.lamp.intensity * Math.min(1.6, I * I);
+    // The lamp breathes a little with the dynamo (slow, about 5%).
+    const lampK = L.lamp.intensity * Math.min(1.6, I * I) * (1 + 0.05 * Math.sin(g.t * 1.7) * Math.sin(g.t * 0.63 + 1.2));
     this.ws.lights.lamp.intensity = lampK * LAMP_K;
     this.ws.lights.key.intensity = lampK * KEY_K;
     const wi = L.window.intensity * (1 - dark) + L.window.night * dark;
     this.ws.lights.window.intensity = wi;
     this.ws.lights.door.intensity = wi * 0.7;
     this.ws.lights.lampBeam.uniforms.uK.value = 0.22 * Math.min(1.6, I * I);
-    this.ws.lights.winBeam.uniforms.uK.value = 0.3 * (wi / L.window.intensity);
+    this.ws.lights.winBeam.uniforms.uK.value = 0.16 * (wi / L.window.intensity);
     const skyK = 1 - 0.78 * dark;
     this.ws.sky.color.setScalar(skyK);
     for (const m of this.ws.far) m.color.copy(m.userData.base as THREE.Color).multiplyScalar(0.4 + 0.6 * skyK);
@@ -1426,7 +1427,7 @@ export class View {
     let arcOn = 0;
     if (lit) {
       const surf = this.lastSurf;
-      const flick = 0.75 + 0.5 * r.next();
+      const flick = 0.5 + 0.9 * r.next();
       const longK = Math.max(0, a.L - 3.4);
       let k = flick * Math.pow(Math.min(1.5, I), 1.5) * (1 + longK * 0.4 * (r.next() - 0.3));
       if (a.unstable > 0 && r.chance(a.unstable * 0.5)) k *= 0.2;

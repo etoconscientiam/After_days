@@ -1154,7 +1154,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   }
 
   // --- Air: mist in the depth, dust hanging in the beams of the lamp, the door and the stove -----
-  scene.fog = new THREE.FogExp2('#080706', 0.11);
+  scene.fog = new THREE.FogExp2('#000000', 0.24);
   const dustZones: { box: [number, number, number, number, number, number]; color: string; n: number }[] = [
     { box: [-0.5, 0.95, -1.05, 0.55, 1.5, -0.3], color: '#ffe0b0', n: 120 },
     { box: [1.5, 0.4, 0.2, 2.2, 1.8, 1.1], color: '#8ca8e0', n: 45 },
@@ -1199,17 +1199,17 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const L = SKIN.light;
   const hemi = new THREE.HemisphereLight(L.ambient.sky, L.ambient.ground, L.ambient.intensity);
   scene.add(hemi);
-  const win = new THREE.SpotLight(L.window.color, L.window.intensity, 0, 0.55, 0.5, 1.5);
+  const win = new THREE.SpotLight(L.window.color, L.window.intensity, 4, 0.3, 0.25, 1.5);
   win.position.set(-0.75, 1.8, -2.0);
   win.target.position.set(-0.4, 0.4, -0.2);
   scene.add(win, win.target);
-  const door = new THREE.SpotLight(L.window.color, L.window.intensity * 0.7, 0, 0.7, 0.7, 1.5);
+  const door = new THREE.SpotLight(L.window.color, L.window.intensity * 0.5, 4, 0.35, 0.3, 1.5);
   door.position.set(2.6, 1.6, 0.3);
   door.target.position.set(0.6, 0.8, -0.6);
   scene.add(door, door.target);
   const bulbM0 = new THREE.MeshBasicMaterial({ color: '#ffb070' });
   // Key light: the lamp over the bench throws soft shadows of everything on it.
-  const key = new THREE.SpotLight(L.lamp.color, L.lamp.intensity * KEY_K, 0, 0.72, 0.45, 1.6);
+  const key = new THREE.SpotLight(L.lamp.color, L.lamp.intensity * KEY_K, 2.4, 0.72, 0.45, 1.6);
   key.position.set(0.05, 1.52, -0.6);
   key.target.position.set(0.0, TABLE, -0.72);
   key.castShadow = true;
@@ -1219,7 +1219,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   key.shadow.bias = -0.0015;
   key.shadow.radius = 3;
   scene.add(key, key.target);
-  const lamp = new THREE.PointLight(L.lamp.color, L.lamp.intensity * LAMP_K, 0, 2);
+  const lamp = new THREE.PointLight(L.lamp.color, L.lamp.intensity * LAMP_K, 2.2, 2);
   lamp.position.set(0.05, 1.5, -0.66);
   scene.add(mesh(new THREE.ConeGeometry(0.12, 0.09, 8, 1, true), iron, 0.05, 1.56, -0.66));
   // The inside of the shade, lit by the bulb, and the bulb itself bright enough to glow.
@@ -1251,14 +1251,14 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     scene.add(b);
   }
   // A lantern on a hook in the middle of the room, so the far half isn't black.
-  const lantern = new THREE.PointLight('#ffb070', 0.75, 0, 1.8);
+  const lantern = new THREE.PointLight('#ffb070', 0.35, 1.8, 1.8);
   lantern.position.set(0.3, 1.95, 1.2);
   scene.add(lantern);
   scene.add(mesh(new THREE.BoxGeometry(0.1, 0.14, 0.1), lambert({ color: '#2a2622', emissive: '#3a2008' }), 0.3, 2.02, 1.2));
   scene.add(mesh(new THREE.BoxGeometry(0.06, 0.08, 0.06), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2.6, 1.3) }), 0.3, 2.0, 1.2));
   scene.add(boxAt(0.006, 0.4, 0.006, dark, 0.3, 2.3, 1.2));
   // The stove's fire: a strong, low, flickering light that paints the walls around it orange.
-  const stove = new THREE.PointLight(L.stove.color, L.stove.intensity, 4.5, 1.7);
+  const stove = new THREE.PointLight(L.stove.color, L.stove.intensity, 2.6, 1.7);
   stove.position.set(-1.3, 0.35, 1.7);
   scene.add(stove);
   const arc = new THREE.PointLight(L.arc.color, 0, 3.5, 2);

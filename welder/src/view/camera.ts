@@ -42,7 +42,7 @@ export class CameraRig {
   private zoomOff = new THREE.Vector3();
   private leanOff = new THREE.Vector3();
   private bob = 0;
-  readonly fill = new THREE.PointLight('#ffd8b0', 0.25, 0.9, 2);
+  readonly fill = new THREE.PointLight('#ffd8b0', 0.08, 0.6, 2);
 
   constructor(aspect: number) {
     this.cam = new THREE.PerspectiveCamera(58, aspect, 0.015, 90);

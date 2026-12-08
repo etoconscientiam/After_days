@@ -51,12 +51,12 @@ export const SKIN = {
   /** Warm, soft and fairly bright: a lived-in workshop, not a cave. */
   light: {
     // Low fill: corners go properly dark; light comes from the sources and pools around them.
-    ambient: { sky: '#6a7896', ground: '#221a14', intensity: 0.14 },
-    window: { color: '#9cb8e8', intensity: 14, night: 5 },
+    ambient: { sky: '#6a7896', ground: '#221a14', intensity: 0.03 },
+    window: { color: '#8eaee6', intensity: 6, night: 2.4 },
     lamp: { color: '#ffd29a', intensity: 2.2 },
-    stove: { color: '#ff7a30', intensity: 7 },
+    stove: { color: '#ff6a24', intensity: 3.4 },
     /** The arc is the brightest thing in the game: it floods the part and the hands with flickering blue-white. */
-    arc: { color: '#d6e6ff', intensity: 26, jitterMM: 1.6 },
+    arc: { color: '#dceaff', intensity: 34, jitterMM: 1.6 },
     appArc: { color: '#c8dcff', intensity: 1.2 },
   },
   glow: {
