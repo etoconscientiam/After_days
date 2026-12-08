@@ -581,7 +581,7 @@ body.ui-modal #game { cursor: var(--cur); }
   pointer-events: none;
   animation: ar-in 0.25s ease-out;
 }
-#hint { transform: translate(-50%, calc(-100% - var(--px) * 7)); }
+#hint { transform: translate(-50%, calc(-100% - var(--lead, calc(var(--px) * 6)) - var(--px) * 1)); }
 #hint::after {
   content: '';
   position: absolute;
@@ -590,7 +590,7 @@ body.ui-modal #game { cursor: var(--cur); }
   bottom: auto;
   margin: calc(var(--px) * 1) 0 0 -1px;
   width: 2px;
-  height: calc(var(--px) * 6);
+  height: var(--lead, calc(var(--px) * 6));
   border: 0;
   background: linear-gradient(rgba(242, 226, 192, 0.55), rgba(242, 226, 192, 0));
 }

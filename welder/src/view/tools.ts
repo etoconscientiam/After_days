@@ -196,8 +196,8 @@ export class Tools {
   private tH = new THREE.Vector3();
   private tZ = new THREE.Vector3();
   /** The chipping hammer in view space: the arm (and head) toward the eye from the lower right; the shaft. */
-  private hArm = new THREE.Vector3(0.3, -0.3, 0.9).normalize();
-  private hShaft = new THREE.Vector3(0.8, 0.5, 0.3).normalize();
+  private hArm = new THREE.Vector3(0.2, -0.5, 0.85).normalize();
+  private hShaft = new THREE.Vector3(0.9, -0.1, 0.4).normalize();
   private mB = new THREE.Matrix4();
   private qi = new THREE.Quaternion();
 
@@ -210,7 +210,8 @@ export class Tools {
     else this.hammer.position.y += 0.002 + lift * 0.04;
     if (normal) {
       // The forearm leaves the fist along +x, the way the head points: toward the eye from the lower right,
-      // and always out of the surface, so only the point touches the job. The shaft runs across, up and right.
+      // and always out of the surface, so only the point touches the job. The shaft runs off to the right, low,
+      // so the fist sits at the bottom right, level with the left hand on the tongs.
       const x = this.tE.copy(this.hArm).applyQuaternion(cam.quaternion);
       if (x.dot(normal) < 0.3) x.addScaledVector(normal, 0.3 - x.dot(normal));
       x.normalize();
@@ -305,7 +306,7 @@ export class Tools {
     return this.tmp.set(x, y, 0).applyMatrix4(this.left.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z;
   }
   /** The left fist in view space: where its knuckles point, and where the back of the hand faces. */
-  lDist = new THREE.Vector3(0.29, -0.3, -0.91);
+  lDist = new THREE.Vector3(0.2, 0.1, -0.97);
   lBack = new THREE.Vector3(-0.86, 0.41, 0.31);
   private lRt = new THREE.Vector3();
   private lRad = new THREE.Vector3();

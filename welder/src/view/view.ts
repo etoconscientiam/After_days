@@ -1684,7 +1684,18 @@ export class View {
     // clear of what it points at (things up there are signs and shelves, a hand wide).
     const below = w.y > 0.6;
     this.ui.hintBelow(below);
-    this.ui.placeHint((w.x * 0.5 + 0.5) * this.cssW, (-w.y * 0.5 + 0.5) * this.cssH + (below ? 14 : -4) * this.scale);
+    // On the job the label hangs above the whole part, its stroke reaching down to the spot, so it never
+    // sits on the metal, the rod or the hands.
+    let lead = 0;
+    if ((f.target === 'seam' || f.target === 'bead') && this.part && !below && !edge) {
+      const h = this.part.hull, cam = this.rig.cam;
+      const step = Math.max(1, Math.floor(h.length / 3 / 160)) * 3;
+      let top = -1;
+      for (let i = 0; i + 2 < h.length; i += step) top = Math.max(top, this.p2w(h[i], h[i + 1], h[i + 2], this.v3c).project(cam).y);
+      top = Math.min(top, 0.8);
+      lead = Math.min(this.cssH * 0.3, Math.max(0, (top - w.y) * 0.5 * this.cssH) + 6 * this.scale);
+    }
+    this.ui.placeHint((w.x * 0.5 + 0.5) * this.cssW, (-w.y * 0.5 + 0.5) * this.cssH + (below ? 14 : -4) * this.scale, lead);
   }
 
   /** Standing in front of the bench, roughly facing it. */

@@ -240,9 +240,12 @@ export class UI {
     this.hint.classList.toggle('below', on);
   }
 
-  placeHint(x: number, y: number): void {
+  /** `lead`: how far above its point the label hangs (CSS px), its stroke spanning the gap; 0 = the usual. */
+  placeHint(x: number, y: number, lead = 0): void {
     this.hint.style.left = x + 'px';
     this.hint.style.top = y + 'px';
+    if (lead > 0) this.hint.style.setProperty('--lead', lead + 'px');
+    else this.hint.style.removeProperty('--lead');
   }
 
   /** Name of a stage: a seam by its id (numbered ones get their number), chipping, handing over. */

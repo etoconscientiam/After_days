@@ -500,10 +500,15 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const ebox = new THREE.Group();
   ebox.add(mesh(new THREE.CylinderGeometry(0.055, 0.052, 0.15, 9, 1, true), lambert({ map: tx.plate, color: '#c8c0b8', side: THREE.DoubleSide }), 0, 0.075, 0, true));
   ebox.add(mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.01, 9), dark, 0, 0.005, 0));
+  // Each rod stands on the can's floor and leans out against the rim, so none goes through the tin.
   for (let i = 0; i < 12; i++) {
-    const rod = boxAt(0.005, 0.32, 0.005, i % 3 ? lambert({ color: '#8a8478' }) : iron, Math.cos(i * 2.4) * 0.03, 0.18, Math.sin(i * 2.4) * 0.03, true);
-    rod.rotation.set(Math.sin(i) * 0.15, 0, Math.cos(i * 1.3) * 0.15);
-    ebox.add(rod);
+    const a = i * 2.4, r = 0.012 + 0.012 * ((i * 7) % 5) / 4;
+    const c = Math.cos(a), sn = Math.sin(a);
+    const foot = new THREE.Group();
+    foot.position.set(c * r, 0.01, sn * r);
+    foot.quaternion.setFromAxisAngle(new THREE.Vector3(sn, 0, -c), Math.min(0.14, (0.045 - r) / 0.15));
+    foot.add(boxAt(0.005, 0.32, 0.005, i % 3 ? lambert({ color: '#8a8478' }) : iron, 0, 0.16, 0, true));
+    ebox.add(foot);
   }
   const rods = dynTex(24, 16);
   ebox.add(mesh(new THREE.PlaneGeometry(0.08, 0.053), new THREE.MeshLambertMaterial({ map: rods.tex, transparent: true, alphaTest: 0.5 }), 0, 0.075, 0.056));
