@@ -1498,9 +1498,9 @@ export class View {
     u.uMaskPos.value = this.maskVisual(dt, g.mask.down);
     u.uMaskT.value = g.stats.maskTransmission;
     // Through the glass the room is all but black (a better glass still shows a little more of it).
-    u.uMaskSee.value = g.stats.maskSee * 0.08;
+    u.uMaskSee.value = g.stats.maskSee * 0.3;
     // The chalked joint shows through any glass: it glows by as much as the glass holds back.
-    this.bead.setChalkGlow(Math.min(1, this.maskX) * 0.22 / Math.max(0.02, g.stats.maskTransmission));
+    this.bead.setChalkGlow(Math.min(1, this.maskX) * 0.35 / Math.max(0.02, g.stats.maskTransmission));
     // Hot metal reads through the glass as it cools from orange to dark.
     this.bead.glowK.value = SKIN.glow.k * (1 + 2.5 * Math.min(1, this.maskX));
     u.uMaskWindow.value = g.stats.maskWindow;

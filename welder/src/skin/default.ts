@@ -6,7 +6,7 @@
  * rust; shadows lifted, corners darkened by ambient occlusion. The arc, hot metal and sparks are the brights.
  */
 export const SKIN = {
-  res: { w: 640, h: 360 },
+  res: { w: 852, h: 480 },
   /**
    * Retro tricks, all off for the pixel-3D look of the references (low resolution, hard pixels, pixel-art
    * textures, stable geometry). Turn them on for a PlayStation-style wobble.
@@ -51,10 +51,10 @@ export const SKIN = {
   /** Warm, soft and fairly bright: a lived-in workshop, not a cave. */
   light: {
     // Low fill: corners go properly dark; light comes from the sources and pools around them.
-    ambient: { sky: '#6a7896', ground: '#221a14', intensity: 0.03 },
+    ambient: { sky: '#6a7896', ground: '#2a2018', intensity: 0.16 },
     window: { color: '#8eaee6', intensity: 6, night: 2.4 },
     lamp: { color: '#ffd29a', intensity: 2.2 },
-    stove: { color: '#ff6a24', intensity: 3.4 },
+    stove: { color: '#ff7a30', intensity: 4.2 },
     /** The arc is the brightest thing in the game: it floods the part and the hands with flickering blue-white. */
     arc: { color: '#dceaff', intensity: 34, jitterMM: 1.6 },
     appArc: { color: '#c8dcff', intensity: 1.2 },
@@ -72,7 +72,7 @@ export const SKIN = {
   /** Dust hanging in the light beams. */
   dust: false,
   post: {
-    exposure: 1.45,
+    exposure: 1.75,
     vignette: 0.15,
     /** Ambient occlusion strength 0..1 and its reach in metres. */
     ao: 0.75,
