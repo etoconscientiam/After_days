@@ -38,6 +38,9 @@ export interface SimEvents {
   electrodeNew: { bench: BenchId };
   mask: { down: boolean };
   bought: { id: string };
+  /** The pack of rods picked on the shelf; or, taking a job, too few coins for it (plain rods instead). */
+  tierPicked: { tier: number };
+  tierShort: { tier: number };
   shopChanged: Record<string, never>;
   beat: { id: string };
   focus: { target: string; hint: string };

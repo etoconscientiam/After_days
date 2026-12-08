@@ -128,12 +128,31 @@ export type StatId =
   /** How wildly a bare rod runs: 1 bare (spattery, uneven puddle), less with coated rods. Looks only. */
   | 'rodWild'
   /** How worn the mask's glass is: 1 the old scratched one, less on better glass. Looks only. */
-  | 'maskWear';
+  | 'maskWear'
+  /** Packs of better rods open on the shelf (0 closed). */
+  | 'electrodeTier2'
+  | 'electrodeTier3';
 
 export interface Effects {
   add?: Partial<Record<StatId, number>>;
   mul?: Partial<Record<StatId, number>>;
   set?: Partial<Record<StatId, number>>;
+}
+
+/** A pack of rods on the shelf over the bench (data/electrodes.ts). */
+export interface ElectrodeTier {
+  tier: number;
+  id: string;
+  /** Coins per job, and what the job pays for it (a factor on the receipt). */
+  cost: number;
+  pay: number;
+  /** Stat that has to be above zero for the pack to be open (bought in the craft book); none = always. */
+  opens?: StatId;
+  /** On the player's bench while a job welded with these rods is on it. */
+  effects: Effects;
+  /** Colour of the rod in the holder and of the bare bead it lays. */
+  rod: string;
+  bead: string;
 }
 
 export interface UpgradeDef {
@@ -162,5 +181,6 @@ export interface GameData {
   pools: { walkin: OrderTemplate[]; board: OrderTemplate[] };
   finale: OrderTemplate;
   upgrades: UpgradeDef[];
+  electrodes: ElectrodeTier[];
   story: StoryBeat[];
 }

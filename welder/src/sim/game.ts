@@ -3,7 +3,7 @@ import { RngStreams } from '../core/rng';
 import { BALANCE } from '../data/balance';
 import type { GameData, GradeId } from '../data/types';
 import type { SimEvents } from './events';
-import { Stats, computeStats, checkCond, unmet, Reason, CondCtx } from './stats';
+import { Stats, computeStats, applyEffects, checkCond, unmet, Reason, CondCtx } from './stats';
 import { Bench, TorchIn, WeldCtx, emptyTorch, stepBench, newElectrode, reveal, faceSeam, skipStage } from './weld';
 import { Power } from './power';
 import { Order, makeOrder, rollBoardOrder } from './orders';
@@ -22,6 +22,8 @@ export type Command =
   | { type: 'handOver' }
   | { type: 'mask'; down?: boolean }
   | { type: 'buy'; id: string }
+  /** Pick a pack of rods on the shelf for the next jobs (paid for when a job is taken). */
+  | { type: 'tier'; tier: number }
   | { type: 'dismissEnd' }
   /** Turn the part on the bench so the next unwelded joint faces you. */
   | { type: 'faceNext' }
@@ -71,6 +73,10 @@ export class Game {
   flags: Record<string, boolean> = {};
   ordersDone = 0;
   stats: Stats;
+  /** Stats on the player's bench: the craft's, with the rods of the job in hand. */
+  playerStats: Stats;
+  /** The pack of rods picked on the shelf (remembered from job to job). */
+  tierPick = 1;
 
   pile: Order | null = null;
   introIndex = 0;
@@ -146,6 +152,7 @@ export class Game {
     this.seed = seed >>> 0;
     this.rng = new RngStreams(this.seed);
     this.stats = computeStats(data, this.owned);
+    this.playerStats = this.stats;
     this.ctx = {
       dt: BALANCE.dt,
       I: 1,
@@ -172,7 +179,7 @@ export class Game {
    */
   showcase(part: string, customer: string): void {
     for (const u of this.data.upgrades) this.owned[u.id] = true;
-    this.stats = computeStats(this.data, this.owned);
+    this.recalc();
     this.ctx.stats = this.stats;
     this.started = true;
     this.appState = 'watching';
@@ -205,6 +212,24 @@ export class Game {
 
   condCtx(): CondCtx {
     return { ordersDone: this.ordersDone, owned: this.owned, flags: this.flags, t: this.t };
+  }
+
+  /** Upgrades changed (bought, loaded): the stats again, and the player's with the rods in hand. */
+  recalc(): void {
+    this.stats = computeStats(this.data, this.owned);
+    const tr = this.tierDef(this.player.stage === 'empty' ? 1 : this.player.tier);
+    this.playerStats = tr.tier > 1 ? applyEffects({ ...this.stats }, [tr.effects]) : this.stats;
+    this.ctx.stats = this.stats;
+  }
+
+  tierDef(n: number) {
+    return this.data.electrodes.find((e) => e.tier === n) ?? this.data.electrodes[0];
+  }
+
+  /** A pack is open once the craft has opened it (its stat above zero). */
+  tierOpen(n: number): boolean {
+    const d = this.data.electrodes.find((e) => e.tier === n);
+    return !!d && (!d.opens || this.stats[d.opens] > 0);
   }
 
   milestone(id: string): void {
@@ -338,7 +363,9 @@ export class Game {
     lc.z = torch.z;
     this.lastCursor.has = torch.has;
     const wasLit = this.player.arc.lit;
+    this.ctx.stats = this.playerStats;
     stepBench(this.player, torch, this.ctx);
+    this.ctx.stats = this.stats;
     if (this.player.stage === 'weld' && this.player.order?.simple) this.recorder.sample(this.player, torch.press, cs, dt);
     if (!wasLit && this.player.arc.lit) this.milestone('firstStrike');
     if (this.player.stage === 'ready' && this.player.order?.urgent) this.handOver();
@@ -458,6 +485,13 @@ export class Game {
         break;
       case 'buy':
         this.buy(c.id);
+        break;
+      case 'tier':
+        if (this.tierOpen(c.tier) && this.tierPick !== c.tier) {
+          this.tierPick = c.tier;
+          this.bus.emit('tierPicked', { tier: c.tier });
+          this.bus.emit('save', {});
+        }
         break;
       case 'dismissEnd':
         this.showEnd = false;
@@ -591,8 +625,20 @@ export class Game {
 
   private load(o: Order): void {
     this.faceIdx = -1;
+    // The rods for this job, paid for now; short of coins (or the pack shut), plain rods.
+    let tier = this.tierOpen(this.tierPick) ? this.tierPick : 1;
+    const cost = this.tierDef(tier).cost;
+    if (cost > this.money) {
+      this.bus.emit('tierShort', { tier });
+      tier = 1;
+    } else if (cost > 0) {
+      this.money -= cost;
+      this.bus.emit('money', { money: this.money, delta: -cost });
+    }
+    o.tier = tier;
     const part = this.data.parts[o.part];
     this.player.load(o, part);
+    this.recalc();
     this.autoFace(0.5);
     if (o.simple) this.recorder.begin();
     this.bus.emit('orderTaken', { bench: 'player', uid: o.uid, part: o.part });
@@ -607,7 +653,7 @@ export class Game {
     const ids = level === 3 ? this.data.upgrades.map((u) => u.id) : level === 2 ? mid : [];
     this.owned = {};
     for (const id of ids) this.owned[id] = true;
-    this.stats = computeStats(this.data, this.owned);
+    this.recalc();
     this.ctx.stats = this.stats;
     if (level >= 2) this.flags.shelf = true;
     if (level === 3) this.flags.board = true;
@@ -635,7 +681,7 @@ export class Game {
     if (!u || this.whyNot(id).length) return;
     this.money -= u.cost;
     this.owned[id] = true;
-    this.stats = computeStats(this.data, this.owned);
+    this.recalc();
     this.bus.emit('money', { money: this.money, delta: -u.cost });
     this.bus.emit('bought', { id });
     this.bus.emit('shopChanged', {});
@@ -658,7 +704,7 @@ export class Game {
     // Until the welder has joined the guild, a finished job always pays at least its fee: however rough
     // the first seam, the first step forward is always open.
     const guild = this.owned.guild ? 0 : (this.data.upgrades.find((u) => u.id === 'guild')?.cost ?? 0);
-    return receipt(o, b.quality, met, 1, guild);
+    return receipt(o, b.quality, met, this.tierDef(b.tier).pay, guild);
   }
 
   private settle(o: Order, b: Bench): { pay: number; met: boolean } {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ELECTRODES } from '../data/electrodes';
 import { lambert } from './ps1';
 import { SKIN } from '../skin/default';
 import { photo, type Textures } from './textures';
@@ -65,12 +66,18 @@ export class Tools {
   private tmp = new THREE.Vector3();
   private q = new THREE.Quaternion();
 
+  /** The rod in the jaws takes the colour of the pack it came from. */
+  setTier(tier: number): void {
+    const d = ELECTRODES.find((e) => e.tier === tier) ?? ELECTRODES[0];
+    (this.rod.material as THREE.MeshLambertMaterial).color.set(d.rod);
+  }
+
   constructor(tx: Textures) {
     const dark = lambert({ map: photo('rubber_grip_64'), color: '#605a56' });
     // The holder, in its own frame: the jaws at the origin, the insulated handle running along +y across
     // the palm, the forearm leaving the fist along +x. The rod is clamped in the jaws at an angle and points
     // down into the work (set each frame).
-    this.rod = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert({ color: '#6c665c' }));
+    this.rod = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert({ color: ELECTRODES[0].rod }));
     this.rod.castShadow = true;
     this.holder.add(this.rod);
     // The holder: sprung jaws on a long insulated handle.

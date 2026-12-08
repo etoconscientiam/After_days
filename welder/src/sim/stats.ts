@@ -1,4 +1,4 @@
-import type { Cond, GameData, StatId } from '../data/types';
+import type { Cond, Effects, GameData, StatId } from '../data/types';
 import { BALANCE } from '../data/balance';
 
 export type Stats = Record<StatId, number>;
@@ -32,15 +32,20 @@ export function baseStats(): Stats {
     apprentice: 0,
     rodWild: 1,
     maskWear: 1,
+    electrodeTier2: 0,
+    electrodeTier3: 0,
   };
 }
 
 export function computeStats(data: GameData, owned: Record<string, boolean>): Stats {
-  const s = baseStats();
-  const ups = data.upgrades.filter((u) => owned[u.id]);
-  for (const u of ups) for (const [k, v] of Object.entries(u.effects.set ?? {})) s[k as StatId] = v as number;
-  for (const u of ups) for (const [k, v] of Object.entries(u.effects.add ?? {})) s[k as StatId] += v as number;
-  for (const u of ups) for (const [k, v] of Object.entries(u.effects.mul ?? {})) s[k as StatId] *= v as number;
+  return applyEffects(baseStats(), data.upgrades.filter((u) => owned[u.id]).map((u) => u.effects));
+}
+
+/** Effects on top of stats: every set, then every add, then every mul. */
+export function applyEffects(s: Stats, list: Effects[]): Stats {
+  for (const e of list) for (const [k, v] of Object.entries(e.set ?? {})) s[k as StatId] = v as number;
+  for (const e of list) for (const [k, v] of Object.entries(e.add ?? {})) s[k as StatId] += v as number;
+  for (const e of list) for (const [k, v] of Object.entries(e.mul ?? {})) s[k as StatId] *= v as number;
   return s;
 }
 

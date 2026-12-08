@@ -394,6 +394,7 @@ export class View {
       this.unlockPointer();
       this.ui.openBoard();
     } else if (id.startsWith('shelf:') || id === 'craft') this.openCraft();
+    else if (id.startsWith('pack:')) this.pickPack(+id.slice(5));
     else if (id === 'map') this.openMap();
     else if (id === 'door') g.queue({ type: 'handOver' });
     else if (id === 'bench' || id === 'part' || id === 'done' || id === 'electrodes') this.toBench();
@@ -603,7 +604,7 @@ export class View {
     if (this.ui.modal || this.ui.endOpen) return;
     const id = this.pick();
     const b = g.player;
-    if (TOOLS_OF_THE_ROOM.has(id) || id.startsWith('shelf:')) {
+    if (TOOLS_OF_THE_ROOM.has(id) || id.startsWith('shelf:') || id.startsWith('pack:')) {
       this.suppress = true;
       if (id === 'pile') {
         if (g.pile && b.stage === 'empty') this.offerPile();
@@ -612,6 +613,7 @@ export class View {
         this.ui.openBoard();
         this.ui.hideTip();
       } else if (id.startsWith('shelf:') || id === 'craft') this.openCraft();
+      else if (id.startsWith('pack:')) this.pickPack(+id.slice(5));
       else if (id === 'map') this.openMap();
       else if (id === 'electrodes') g.queue({ type: 'newElectrode' });
       else if (id === 'door' || id === 'done') g.queue({ type: 'handOver' });
@@ -807,9 +809,20 @@ export class View {
       this.ui.beat(t('beat.' + e.id));
     });
     b.on('electrodeNew', () => this.ws.setRods(12 - (g.log.electrodes % 12)));
+    b.on('tierPicked', () => {
+      this.syncWorld();
+      this.onSfx('ding', 0.4, 0);
+    });
+    b.on('tierShort', (e) => {
+      const sp = this.toScreen(this.ws.anchors.packs);
+      const text = t('tier.short.' + e.tier);
+      if (sp) this.ui.popup(text, sp[0], sp[1], 'warn');
+      else this.ui.toast(text);
+    });
     b.on('orderTaken', (e) => {
       if (e.bench !== 'player') return;
       this.setPart(e.part);
+      this.tools.setTier(g.player.tier);
       this.bead.attach(g.player, this.snapToPart);
       this.chipStreak = 0;
       this.sweeps.length = 0;
@@ -1078,9 +1091,26 @@ export class View {
   private maskV = 0;
   private maskHit = false;
 
+  /** A pack of rods clicked on the shelf: picked for the next jobs, or (shut) a word on what opens it. */
+  private pickPack(tier: number): void {
+    const g = this.game;
+    if (g.tierOpen(tier)) g.queue({ type: 'tier', tier });
+    else {
+      const sp = this.toScreen(this.ws.anchors.packs);
+      if (sp) this.ui.popup(t('tier.shut'), sp[0], sp[1], 'warn');
+    }
+  }
+
   /** Title and lines for the note on a thing at the bench, or null for things that have none. */
   private infoFor(id: string): [string, string[]] | null {
     const g = this.game, b = g.player;
+    if (id.startsWith('pack:')) {
+      const d = g.tierDef(+id.slice(5));
+      const open = g.tierOpen(d.tier);
+      const lines = [d.cost ? t('tier.line', { pay: d.pay.toFixed(1), cost: d.cost }) : t('tier.free')];
+      lines.push(!open ? t('tier.shut') : g.tierPick === d.tier ? t('tier.on') : t('tier.pick'));
+      return [t('tier.' + d.tier), lines];
+    }
     switch (id) {
       case 'part': {
         if (!b.order) return null;
@@ -1088,7 +1118,7 @@ export class View {
         return null;
       }
       case 'electrodes':
-        return [t(g.owned.coated ? 'info.rods.coated' : 'info.rods.bare'), [`${t('rod.label')} ${Math.round(b.electrode * 100)}%`]];
+        return [t('tier.' + (b.stage === 'empty' ? g.tierPick : b.tier)), [`${t('rod.label')} ${Math.round(b.electrode * 100)}%`]];
       case 'gauge': {
         const a = Math.round(g.power.I * 110);
         const low = g.power.I < g.stats.stableI;
@@ -1218,6 +1248,7 @@ export class View {
   /** World objects that mirror sim state: shelf, owned things, tally, piles, apprentice, second wheel. */
   syncWorld(): void {
     const g = this.game;
+    this.ws.setPacks(g.data.electrodes.map((d) => g.tierOpen(d.tier)), g.tierPick);
     // The craft button glows when there is something new to do in it: the guild at first, the first new bench after the gate.
     this.ui.setCraftButton(!!g.flags.shelf, (!!g.flags.shelf && !g.owned.guild));
     for (const u of g.data.upgrades) {

@@ -110,6 +110,8 @@ export class Bench {
   rotT: Q | null = null;
   /** The last press was refused because the joint faces away (one event per press). */
   reachWarned = false;
+  /** Rods this job is welded with (data/electrodes.ts): the bead's colour and the receipt. */
+  tier = 1;
 
   constructor(id: BenchId) {
     this.id = id;
@@ -118,6 +120,7 @@ export class Bench {
   load(order: Order, part: PartDef): void {
     this.order = order;
     this.part = part;
+    this.tier = order.tier ?? 1;
     this.seams = part.seams.map((s) => new SeamRun(s, W.cellMM, W.rippleCap, W.spatterDotCap));
     this.stage = 'weld';
     this.quality = 0;

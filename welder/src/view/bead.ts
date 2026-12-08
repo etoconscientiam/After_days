@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ELECTRODES } from '../data/electrodes';
 import type { SeamRun } from '../sim/seam';
 import { seamPoint } from '../sim/seam';
 import { F_COLD, F_HOT, F_LONG, F_PORE, F_BACK, F_OFF } from '../sim/seam';
@@ -9,6 +10,8 @@ export interface BeadSource {
   seams: SeamRun[];
   rev: number;
   stage: string;
+  /** Rods the bead was laid with (data/electrodes.ts): the colour of the bare metal. */
+  tier?: number;
 }
 
 const MM = 0.001;
@@ -448,6 +451,7 @@ export class BeadView {
   private rebuild(): void {
     const src = this.src!;
     const welding = src.stage === 'weld';
+    this.metal.set((ELECTRODES.find((e) => e.tier === (src.tier ?? 1)) ?? ELECTRODES[0]).bead);
     let k = 0, kh = 0, kp = 0;
     let si = -1;
     const M = this.tmpM, P = this.tmpP, S = this.tmpS, Q = this.tmpQ, C = this.tmpC;

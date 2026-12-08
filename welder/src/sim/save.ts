@@ -1,6 +1,5 @@
 import type { Game } from './game';
 import type { Order } from './orders';
-import { computeStats } from './stats';
 import type { Habit } from './apprentice';
 import type { EstateSave } from './estate';
 
@@ -36,6 +35,8 @@ export interface SaveData {
   day?: number;
   /** The estate (older saves have none). */
   estate?: EstateSave;
+  /** The pack of rods picked on the shelf. */
+  tier?: number;
 }
 
 function row(o: Order): OrderRow {
@@ -95,6 +96,7 @@ export function serialize(g: Game): SaveData {
     lastGrade: g.lastGrade,
     day: Math.round((g.t - g.dayStart) * 10) / 10,
     estate: g.estate.save(),
+    tier: g.tierPick,
     returns: g.returns.map((x) => [Math.round((x.at - g.t) * 10) / 10, row(x.o)]),
   };
 }
@@ -125,7 +127,8 @@ export function restore(g: Game, d: SaveData): boolean {
   g.visits = { ...(d.visits ?? {}) };
   g.lastGrade = { ...(d.lastGrade ?? {}) } as Game['lastGrade'];
   g.returns = (d.returns ?? []).map(([dt, r]) => ({ at: d.t + dt, o: unrow(r) })).filter((x) => known(x.o));
-  g.stats = computeStats(g.data, g.owned);
+  g.tierPick = d.tier ?? 1;
+  g.recalc();
   g.dayStart = d.t - (d.day ?? d.t);
   g.estate.load(d.estate);
   if (g.flags.finale && !g.flags.season2) g.nightBoost = 1;

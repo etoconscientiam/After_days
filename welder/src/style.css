@@ -428,6 +428,7 @@ html, body {
 }
 .pop.mid { color: #e8c060; font-size: 1em; }
 .pop.low { color: #d07050; font-size: 1em; }
+.pop.warn { color: #f0b070; font-size: 1em; white-space: nowrap; }
 .pop.big { font-size: var(--fh); line-height: calc(var(--fh) * 1.25); font-family: var(--fhf); font-weight: 400; color: #fff0b0; }
 @keyframes pop { 0% { opacity: 0; margin-top: 0; } 12% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; margin-top: calc(var(--px) * -14); } }
 #gauges {

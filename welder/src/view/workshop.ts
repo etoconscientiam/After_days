@@ -121,6 +121,8 @@ export interface Workshop {
   floorAt: (x: number, z: number) => number;
   setMoney: (n: number) => void;
   setRods: (n: number) => void;
+  /** The rod packs: which are open, which is in use (1..3). */
+  setPacks: (open: boolean[], picked: number) => void;
   setOrders: (done: number, waiting: number) => void;
   setGauge: (I: number) => void;
   /** How many jobs wait in the heap and how many mended ones stand in the stack. */
@@ -853,6 +855,52 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   pick.push(ownedCable);
   scene.add(ownedCable);
   ownedItems.cable = ownedCable;
+  // Rods on a shelf over the bench: three packs, plain, coated, master. The one in use stands forward over a
+  // lit strip; a pack not yet opened by the craft book is dark, with its price on a tag.
+  const packShelf = new THREE.Group();
+  packShelf.add(boxAt(0.25, 0.012, 0.07, woodD, 0, 0, 0, true));
+  for (const x of [-0.1, 0.1]) packShelf.add(boxAt(0.012, 0.05, 0.05, dark, x, -0.03, -0.01));
+  const packMark = mesh(new THREE.BoxGeometry(0.055, 0.004, 0.006), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc860').multiplyScalar(1.6) }), 0, 0.004, 0.036);
+  packShelf.add(packMark);
+  const PACK = ['#77705f', '#9a5432', '#c8982e'];
+  const packs: { o: THREE.Group; tag: THREE.Object3D; mats: THREE.MeshLambertMaterial[]; base: THREE.Color[] }[] = [];
+  data.electrodes.forEach((d, i) => {
+    const o = new THREE.Group();
+    o.add(boxAt(0.05, 0.068, 0.026, lambert({ color: PACK[i] ?? PACK[0] }), 0, 0.04, 0, true));
+    o.add(boxAt(0.0515, 0.014, 0.0275, lambert({ color: i === 2 ? '#f4dc8c' : '#d8cdb0' }), 0, 0.048, 0));
+    for (const x of [-0.012, 0, 0.012]) o.add(boxAt(0.003, 0.03, 0.003, lambert({ color: d.rod }), x, 0.084, -0.004));
+    const tg = new THREE.Group();
+    if (d.cost > 0) {
+      const t = mesh(new THREE.PlaneGeometry(0.05, 0.03), new THREE.MeshLambertMaterial({ map: priceTag(d.cost), color: '#e8dcc0' }), 0, -0.03, 0.037);
+      t.rotation.z = i % 2 ? 0.1 : -0.08;
+      tg.add(t);
+    }
+    o.add(tg);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.13, 0.06), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.set(0, 0.04, 0.01);
+    hit.userData.pick = 'pack:' + d.tier;
+    o.add(hit);
+    o.position.x = (i - 1) * 0.075;
+    tag(o, 'pack:' + d.tier);
+    packShelf.add(o);
+    pick.push(o);
+    glowable('pack:' + d.tier, o);
+    const mats = hiMats['pack:' + d.tier];
+    packs.push({ o, tag: tg, mats, base: mats.map((m) => m.color.clone()) });
+  });
+  packShelf.position.set(-0.3, 1.1, BACK_Z + 0.05);
+  scene.add(packShelf);
+  const setPacks = (open: boolean[], picked: number) => {
+    packs.forEach((p, i) => {
+      const on = open[i] ?? false;
+      p.mats.forEach((m, j) => m.color.copy(p.base[j]).multiplyScalar(on ? 1 : 0.3));
+      p.tag.visible = !on;
+      p.o.position.z = i + 1 === picked ? 0.018 : 0;
+    });
+    packMark.position.x = (picked - 2) * 0.075;
+  };
+  setPacks([true, false, false], 1);
+
   glowable('board', board);
   glowable('electrodes', ebox);
   glowable('pile', heap);
@@ -1303,6 +1351,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     board: new THREE.Vector3(-0.34, 1.32, BACK_Z),
     shelf: new THREE.Vector3(0.58, 1.3, BACK_Z),
     electrodes: new THREE.Vector3(-0.12, TABLE + 0.36, -1.06),
+    packs: new THREE.Vector3(-0.3, 1.24, BACK_Z + 0.08),
     door: new THREE.Vector3(0.6, TABLE + 0.3, -0.66),
     apprentice: new THREE.Vector3(-1.5, 1.62, 0.62),
     map: new THREE.Vector3(1.72, 1.66, BACK_Z + 0.05),
@@ -1349,6 +1398,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     floorAt,
     setMoney,
     setRods,
+    setPacks,
     setOrders,
     setGauge,
     setPiles,
