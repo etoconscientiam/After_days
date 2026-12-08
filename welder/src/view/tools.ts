@@ -196,7 +196,7 @@ export class Tools {
   private tH = new THREE.Vector3();
   private tZ = new THREE.Vector3();
   /** The chipping hammer in view space: the arm (and head) toward the eye from the lower right; the shaft. */
-  private hArm = new THREE.Vector3(0.2, -0.5, 0.85).normalize();
+  private hArm = new THREE.Vector3(0.75, -0.55, 0.35).normalize();
   private hShaft = new THREE.Vector3(0.9, -0.1, 0.4).normalize();
   private mB = new THREE.Matrix4();
   private qi = new THREE.Quaternion();

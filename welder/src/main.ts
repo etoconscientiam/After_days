@@ -12,6 +12,7 @@ import { Intro } from './intro/intro';
 import { figure } from './view/workshop';
 import { settings, onSettings } from './settings';
 import { Autopilot } from './sim/autopilot';
+import { SKIN } from './skin/default';
 import { emptyTorch } from './sim/weld';
 
 const SAVE_KEY = 'welder.save';
@@ -44,6 +45,8 @@ function boot(): void {
   const resume = !!saved && game.t > 0;
 
   const canvas = document.getElementById('game') as HTMLCanvasElement;
+  // The PS2 on a television: the frame scaled up softly instead of in hard pixels.
+  if (SKIN.look.smoothUpscale) canvas.style.imageRendering = 'auto';
   const uiRoot = document.getElementById('ui')!;
   const stage = document.getElementById('stage')!;
   const view = new View(game, canvas, uiRoot, stage);

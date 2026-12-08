@@ -5,6 +5,9 @@
  * Look: a worn, lived-in workshop under warm soft light. Muted warm greys and browns, faded sage paint,
  * rust; shadows lifted, corners darkened by ambient occlusion. The arc, hot metal and sparks are the brights.
  */
+const UP = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('up') : null;
+const LOOK = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('look') ?? 'ps2') : 'ps2';
+
 export const SKIN = {
   res: { w: 852, h: 480 },
   /**
@@ -21,6 +24,14 @@ export const SKIN = {
     /** Ordered dithering strength, 0..1. */
     dither: 0,
   },
+  /**
+   * How far from the PS1: 'ps2' takes the finer textures (256 px tiles, fuller palette) filtered smoothly with
+   * mipmaps, and scales the frame up softly; 'ps1' keeps hard texels and hard pixels. `?look=ps1` in the
+   * address picks the other one for a side-by-side look.
+   */
+  look: LOOK === 'ps1'
+    ? { texHi: false, texSmooth: false, smoothUpscale: false }
+    : { texHi: true, texSmooth: true, smoothUpscale: UP === 'smooth' },
   palette: {
     soot: '#1a1714',
     stone: '#86817a',

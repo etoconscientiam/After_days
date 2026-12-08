@@ -176,16 +176,25 @@ const PHOTOS = import.meta.glob('../../assets/textures/*.png', { eager: true, qu
 const photoCache = new Map<string, THREE.Texture>();
 const loader = new THREE.TextureLoader();
 
-/** A photo texture from assets/textures: hard pixels, no mipmaps, tiling, sRGB. */
+/** A photo texture from assets/textures (the 256 px one for the PS2 look, when there is one): tiling, sRGB. */
 export function photo(name: string): THREE.Texture {
   const hit = photoCache.get(name);
   if (hit) return hit;
-  const url = PHOTOS[`../../assets/textures/${name}.png`];
+  const hi = SKIN.look.texHi ? PHOTOS[`../../assets/textures/${name}_256.png`] : undefined;
+  const url = hi ?? PHOTOS[`../../assets/textures/${name}.png`];
   if (!url) throw new Error('no texture ' + name);
   const t = loader.load(url);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+  if (SKIN.look.texSmooth) {
+    // Bilinear with mipmaps, as the PS2 filtered: no shimmer on the floor far off, soft texels up close.
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 4;
+  } else {
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+  }
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   photoCache.set(name, t);

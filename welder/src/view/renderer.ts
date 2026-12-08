@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SKIN } from '../skin/default';
+import { PS1 } from './ps1';
 
 /** Render pixels per pixel of the original 240-line picture: sizes tuned in those pixels scale by it. */
 export const PX = SKIN.res.h / 240;
@@ -398,14 +399,30 @@ export class LowRes {
     });
     this.outlineRT = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, generateMipmaps: false });
     this.outlineMat = new THREE.ShaderMaterial({
+      uniforms: { uSnapRes: SKIN.ps1.snap > 0 ? PS1.snapRes : { value: new THREE.Vector2(0, 0) } },
       vertexShader: `
+        uniform vec2 uSnapRes;
         varying float vD;
         varying vec3 vN;
         void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          // Instanced things (drops, spatter, pores) are unit shapes placed by their instance matrix: without
+          // it every instance is a metre-wide ghost round the part, and its edges cut lines across the frame.
+          vec4 p = vec4(position, 1.0);
+          vec3 n = normal;
+          #ifdef USE_INSTANCING
+            p = instanceMatrix * p;
+            n = mat3(instanceMatrix) * n;
+          #endif
+          vec4 mv = modelViewMatrix * p;
           vD = -mv.z;
-          vN = normalize(normalMatrix * normal);
+          vN = normalize(normalMatrix * n);
           gl_Position = projectionMatrix * mv;
+          // Snap like the lit pass (ps1.ts), so the ink sits on the same wobbly silhouette and does not split.
+          if (uSnapRes.x > 0.0) {
+            vec2 ndc = gl_Position.xy / gl_Position.w;
+            ndc = floor(ndc * uSnapRes + 0.5) / uSnapRes;
+            gl_Position.xy = ndc * gl_Position.w;
+          }
         }`,
       fragmentShader: `
         varying float vD;

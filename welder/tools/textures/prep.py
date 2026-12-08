@@ -25,6 +25,12 @@ CONTRASTS = {'bench_plate': 0.7}
 UNSEAM = {'leather', 'burlap'}
 COLORS = 28
 CONTRAST = 1.18
+# The finer set for the PS2-like look (SKIN.look.texHi): twice the texels, a fuller palette. Written as
+# <name>_256.png next to the 128 px ones, for the tiles the room and the parts use at full size.
+HI = 256
+HI_COLORS = 96
+HI_NAMES = {'floor_planks', 'bench_top', 'wall_brick', 'wall_plaster', 'stone_blocks', 'steel_plate', 'iron_rust',
+            'timber_beam', 'pegboard'}
 
 
 def unseam(im: Image.Image) -> Image.Image:
@@ -45,10 +51,10 @@ def unseam(im: Image.Image) -> Image.Image:
     return im
 
 
-def prep(src: Image.Image, size, contrast: float = CONTRAST) -> Image.Image:
+def prep(src: Image.Image, size, contrast: float = CONTRAST, colors: int = COLORS) -> Image.Image:
     im = src.resize(size if isinstance(size, tuple) else (size, size), Image.Resampling.BOX)
     im = ImageEnhance.Contrast(im).enhance(contrast)
-    return im.quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    return im.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
 
 
 def main() -> None:
@@ -66,6 +72,8 @@ def main() -> None:
         prep(im, WHOLE.get(n, 128), CONTRASTS.get(n, CONTRAST)).save(os.path.join(out_dir, n + '.png'), optimize=True)
         if n in SMALL:
             prep(im, 64).save(os.path.join(out_dir, n + '_64.png'), optimize=True)
+        if n in HI_NAMES:
+            prep(im, HI, CONTRASTS.get(n, CONTRAST), HI_COLORS).save(os.path.join(out_dir, n + '_256.png'), optimize=True)
         print(n)
 
 
