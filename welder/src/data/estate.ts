@@ -39,6 +39,8 @@ export interface PlotDef {
 }
 
 export const ESTATE = {
+  /** The estate is the second part's: off, the plan is only looked at (prices, savings), nothing bought or built. */
+  estateEnabled: false as boolean,
   W: 360,
   H: 220,
   /** The house's yard (the house stands in it, its door at the bottom). */

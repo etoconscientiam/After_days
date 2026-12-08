@@ -60,6 +60,14 @@ function boot(): void {
   applySettings();
   onSettings(applySettings);
   view.onStep = () => sound.step();
+  view.onMenu = () => {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(serialize(game)));
+    } catch {
+      /* ignore */
+    }
+    location.reload();
+  };
   view.onSfx = (k, v, n) => sound.sfx(k, v ?? 0, n ?? 0);
   // RU / EN switch in the corner, at any time.
   view.ui.onLang = () => {

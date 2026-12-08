@@ -12,7 +12,7 @@ import { receipt, Receipt, gradeRank, idealSpeed } from './quality';
 import type { SeamRun } from './seam';
 import { computeGuide, Guide } from './guide';
 import { Estate, placeAt } from './estate';
-import { kindOfPart, SHOP_KINDS, ShopKind } from '../data/estate';
+import { ESTATE, kindOfPart, SHOP_KINDS, ShopKind } from '../data/estate';
 
 export type Command =
   | { type: 'start' }
@@ -515,6 +515,7 @@ export class Game {
         break;
       }
       case 'plotBuy': {
+        if (!ESTATE.estateEnabled) break;
         const p = this.estate.plots[c.id], d = this.estate.def(c.id);
         if (!p || !d || p.owned || !this.flags.season2 || !this.spend(d.price)) break;
         p.owned = true;
@@ -522,6 +523,7 @@ export class Game {
         break;
       }
       case 'shopBuild': {
+        if (!ESTATE.estateEnabled) break;
         const p = this.estate.plots[c.id];
         if (!p || !p.owned || p.shop || !SHOP_KINDS[c.kind] || !this.spend(SHOP_KINDS[c.kind].cost)) break;
         p.shop = { kind: c.kind, lvl: 1, t: 0, stock: [] };
@@ -530,6 +532,7 @@ export class Game {
         break;
       }
       case 'shopUp': {
+        if (!ESTATE.estateEnabled) break;
         const s = this.estate.plots[c.id]?.shop;
         const cost = s ? this.estate.shopUpCost(s) : 0;
         if (!s || !cost || !this.spend(cost)) break;
@@ -538,6 +541,7 @@ export class Game {
         break;
       }
       case 'courierBuy': {
+        if (!ESTATE.estateEnabled) break;
         if (this.estate.courier || !this.owned.apprentice || !this.spend(BALANCE.estate.courier.cost)) break;
         const h = placeAt('home');
         this.estate.courier = { lvl: 1, x: h.x, y: h.y, bag: [], to: '', path: [], left: false };
@@ -546,6 +550,7 @@ export class Game {
         break;
       }
       case 'courierUp': {
+        if (!ESTATE.estateEnabled) break;
         const cost = this.estate.courierUpCost();
         if (!cost || !this.spend(cost)) break;
         this.estate.courier!.lvl++;

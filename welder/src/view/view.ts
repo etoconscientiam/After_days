@@ -73,6 +73,8 @@ export class View {
   /** Turning the job by right-drag, radians accumulated since the last sim step. */
   private turn = { x: 0, y: 0 };
   /** Called on every footstep (for the sound). */
+  /** Back to the start screen (main.ts reloads onto it). */
+  onMenu: () => void = () => {};
   onStep: () => void = () => {};
   /** One-shot sounds the view asks for (coins landing, the ding of a clean stretch, a closed seam). */
   onSfx: (kind: 'coin' | 'ding' | 'seam' | 'stamp', v?: number, n?: number) => void = () => {};
@@ -952,11 +954,13 @@ export class View {
           [t('end.app'), String(L.apprenticeJobs)],
           [t('end.time'), mm(g.t)],
         ],
-        () => {
+        (menu) => {
           g.queue({ type: 'dismissEnd' });
           this.endSrc = null;
           this.clearPart();
           this.rig.station();
+          // Out to the menu once the morning after the gate is saved.
+          if (menu) setTimeout(() => this.onMenu(), 300);
         },
       );
     });

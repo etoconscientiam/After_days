@@ -271,7 +271,9 @@ html, body {
 #end table { width: 100%; border-collapse: collapse; }
 #end td { padding: calc(var(--px) * 0.8) 0; }
 #end td:last-child { text-align: right; color: #e8c878; }
-#end .go { margin-top: calc(var(--px) * 5); color: #f0e0b8; cursor: pointer; text-decoration: underline; }
+#end .promise { margin: calc(var(--px) * 4) 0 0; color: #f0e0b8; }
+#end .gos { display: flex; gap: calc(var(--px) * 8); margin-top: calc(var(--px) * 5); }
+#end .go { color: #f0e0b8; cursor: pointer; text-decoration: underline; }
 
 #prompt {
   position: absolute;
@@ -858,6 +860,10 @@ body.ui-modal #game { cursor: var(--cur); }
 #estate .top b { font-size: var(--fh); line-height: calc(var(--fh) * 1.25); font-family: var(--fhf); font-weight: 400; color: #f0e0b8; letter-spacing: 0.18em; margin-right: 0.4em; }
 #estate .top span:nth-of-type(1) { color: #f0d070; }
 #estate .top .bad { color: var(--bad); }
+#estate .top .save { display: inline-flex; align-items: center; gap: 0.6em; color: #d8c8a8 !important; }
+#estate .top .bar { display: inline-block; width: 8em; height: calc(var(--px) * 3); background: #2a1c10; box-shadow: 0 0 0 var(--px) #6a4a2a; }
+#estate .top .bar i { display: block; height: 100%; background: #e0b040; }
+#estate .page .soon { margin-top: 0.8em; font-style: italic; }
 #estate .body { display: flex; gap: 0.8em; align-items: stretch; min-height: 0; }
 #estate .plan { flex: 1 1 auto; min-width: 0; line-height: 0; position: relative; }
 #estate canvas { image-rendering: pixelated; }

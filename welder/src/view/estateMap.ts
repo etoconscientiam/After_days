@@ -105,7 +105,7 @@ export class EstateMap {
     this.canvas.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       const p = this.toPlan(e);
-      for (const [id, rc] of this.piles) if (inRect(rc, p.x, p.y, 2) && this.game.estate.stockAt(id).length) return this.sell(id);
+      if (ESTATE.estateEnabled) for (const [id, rc] of this.piles) if (inRect(rc, p.x, p.y, 2) && this.game.estate.stockAt(id).length) return this.sell(id);
       const id = this.hit(p.x, p.y);
       if (!id) return;
       this.sel = id;
@@ -351,7 +351,8 @@ export class EstateMap {
 
     // Plots, back to front.
     const plots = [...ESTATE.plots].sort((a, b) => a.y - b.y);
-    const open = !!g.flags.season2;
+    // With the estate off the plan is a look ahead: every plot shows its price, nothing is bought.
+    const open = ESTATE.estateEnabled ? !!g.flags.season2 : true;
     const blink = Math.floor(this.time * 3) % 2 === 0;
     const drawPlot = (p: PlotDef) => {
       const st = E.plots[p.id];
@@ -431,6 +432,7 @@ export class EstateMap {
 
     // Dusk and night over everything, then the lights and the falling snow.
     r.tint(P.night, night * 0.55);
+    if (!ESTATE.estateEnabled) r.tint('#2a2a34', 0.5);
     for (const [x, y] of this.townLights) this.lights.push({ x, y, r: 5, c: P.glow, a: 0.15 + 0.45 * night });
     for (const l of this.lights) r.glow(l.x, l.y, l.r, l.c, l.a);
     for (const f of this.flakes) {
@@ -506,12 +508,36 @@ export class EstateMap {
       }
       text(p.text, p.x, p.y - p.t * 12, p.t < 1.1 ? '#ffe070' : 'rgba(255,224,112,0.5)');
     }
+    if (!ESTATE.estateEnabled) this.plaque();
     // The name of what's under the cursor.
     if (this.hover) {
       const name = this.placeName(this.hover);
       const rc = this.hover === 'home' ? ESTATE.home : ESTATE.plots.find((q) => q.id === this.hover);
       if (rc) text(name, rc.x + rc.w / 2, rc.y + 4, '#fff4dc');
     }
+  }
+
+  /** A board across the middle of the plan: the estate is the second part's. */
+  private plaque(): void {
+    const x = this.cx, s = t('map.soon');
+    x.font = `${Math.round(S * 9)}px 'Strata Pixel', monospace`;
+    const w = x.measureText(s).width + S * 16, h = S * 18;
+    const cx = (W / 2 - 8) * S, cy = 144 * S;
+    x.fillStyle = '#120c08';
+    x.fillRect(cx - w / 2 - S, cy - h / 2 - S, w + 2 * S, h + 2 * S);
+    x.fillStyle = '#6a4a2a';
+    x.fillRect(cx - w / 2, cy - h / 2, w, h);
+    x.fillStyle = '#3a2614';
+    x.fillRect(cx - w / 2 + S, cy - h / 2 + S, w - 2 * S, h - 2 * S);
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillStyle = '#f0e0b8';
+    x.fillText(s, cx, cy + S * 0.5);
+  }
+
+  /** What the cheapest plot costs: what the savings line counts up to. */
+  private goal(): number {
+    return Math.min(...ESTATE.plots.map((p) => p.price));
   }
 
   private placeName(id: string): string {
@@ -554,6 +580,15 @@ export class EstateMap {
 
   private renderTop(): void {
     const g = this.game, E = g.estate;
+    if (!ESTATE.estateEnabled) {
+      const goal = this.goal(), f = Math.min(1, g.money / goal);
+      const h = `<b>${t('map.title')}</b><span>◆ ${g.money}</span><span class="save">${t('map.savings', { n: Math.min(g.money, goal), goal })}<i class="bar"><i style="width:${Math.round(f * 100)}%"></i></i></span>`;
+      if (h !== this.topHtml) {
+        this.topHtml = h;
+        this.top.innerHTML = h;
+      }
+      return;
+    }
     const c = E.courier;
     const where = !c ? t('map.noCourier') : !c.to ? t('map.cIdle') : c.to === 'market' ? t('map.cMarket', { n: c.bag.length }) : t('map.cGoing', { place: this.placeName(c.to) });
     const h = `<b>${t('map.title')}</b><span>◆ ${g.money}</span><span>${t('map.income', { n: this.perMinute() })}</span><span>${t('map.upkeep', { n: E.upkeep() })}</span><span>${t('map.courier')}: ${where}</span>${E.unpaid ? `<span class="bad">${t('map.unpaid')}</span>` : ''}`;
@@ -567,7 +602,15 @@ export class EstateMap {
     const g = this.game, E = g.estate, m = g.money;
     const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
     let h = '';
-    if (this.sel === 'home') {
+    if (!ESTATE.estateEnabled) {
+      if (this.sel === 'home') h += `<h4>${t('map.home')}</h4><p>${t('map.homeDesc')}</p><div class="row"><span>${t('map.store')}</span><b>${E.home.length} / ${g.stats.homeCap}</b></div>`;
+      else if (this.sel === 'market') h += `<h4>${t('map.market')}</h4><p>${t('map.marketSoon')}</p>`;
+      else {
+        const d = E.def(this.sel)!;
+        h += `<h4>${t('plot.' + d.kind)}</h4><p>${t('plot.' + d.kind + '.desc')}</p><div class="row"><span>${t('map.price')}</span><b>◆ ${d.price}</b></div>`;
+      }
+      h += `<p class="dim soon">${t('map.soon')}</p>`;
+    } else if (this.sel === 'home') {
       const st = E.home;
       h += `<h4>${t('map.home')}</h4><p>${t('map.homeDesc')}</p>`;
       h += `<div class="row"><span>${t('map.store')}</span><b>${st.length} / ${this.game.stats.homeCap}</b></div>`;

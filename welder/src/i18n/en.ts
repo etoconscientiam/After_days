@@ -230,6 +230,8 @@ export const en = {
   'end.app': 'apprentice jobs',
   'end.time': 'shift length',
   'end.continue': 'keep working',
+  'end.promise': 'The town is growing. Soon the workshop will have shops of its own.',
+  'end.menu': 'to the menu',
 };
 
 export type Strings = typeof en;

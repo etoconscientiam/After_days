@@ -869,16 +869,19 @@ export class UI {
     this.start.style.display = 'none';
   }
 
-  showEnd(rows: [string, string][], onGo: () => void): void {
+  /** The end of the shift: the gate's numbers, a word on what comes next, and on or out to the menu. */
+  showEnd(rows: [string, string][], onGo: (menu: boolean) => void): void {
     this.endEl.style.display = 'flex';
     this.endEl.innerHTML = `<div class="panel pe"><h2>${t('end.title')}</h2><p>${t('end.sub')}</p>
       <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>
-      <div class="go">${t('end.continue')}</div></div>`;
-    this.endEl.querySelector('.go')!.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      this.endEl.style.display = 'none';
-      onGo();
-    });
+      <p class="promise">${t('end.promise')}</p>
+      <div class="gos"><div class="go" data-a="on">${t('end.continue')}</div><div class="go" data-a="menu">${t('end.menu')}</div></div></div>`;
+    for (const b of this.endEl.querySelectorAll<HTMLElement>('.go'))
+      b.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        this.endEl.style.display = 'none';
+        onGo(b.dataset.a === 'menu');
+      });
   }
 
   get endOpen(): boolean {
