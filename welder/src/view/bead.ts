@@ -114,7 +114,8 @@ export class BeadView {
   private markFill: THREE.Mesh;
   /** Chalk dashes either side of each joint, drawn when the job comes in. */
   private chalk: THREE.Mesh[] = [];
-  private chalkMat = new THREE.MeshLambertMaterial({ color: '#b4ae9e', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  /** Pale blue chalk; under the mask it glows enough to show through the glass (see `setChalkGlow`). */
+  private chalkMat = new THREE.MeshLambertMaterial({ color: '#a9c6e0', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** While chipping: a warm pulsing band over every stretch that still has slag on it. */
   /** A glint that runs along the joint to weld next. */
   readonly glint: THREE.Mesh;
@@ -195,7 +196,7 @@ export class BeadView {
     const pos: number[] = [];
     const p = this.pt;
     const A = new THREE.Vector3(), N = new THREE.Vector3(), T = new THREE.Vector3(), B = new THREE.Vector3();
-    const step = 7, dash = 4, half = 0.8;
+    const step = 7, dash = 5.5, half = 0.6;
     const n = Math.max(1, Math.floor(sr.len / step));
     const pitch = sr.len / n;
     for (let i = 0; i < n; i++) {
@@ -251,6 +252,11 @@ export class BeadView {
     if (!sr) return false;
     sr.pointAt(s, this.pt);
     return true;
+  }
+
+  /** How brightly the chalk shows of itself (0 in the room's light; high under the mask, so the joint reads through the glass). */
+  setChalkGlow(k: number): void {
+    this.chalkMat.emissive.setRGB(0.3, 0.55, 1.0).multiplyScalar(k);
   }
 
   /** The molten pool under the arc: size from the heat at the pool, stretched back along the run. */
@@ -582,8 +588,8 @@ export class BeadView {
     const chipping = src.stage === 'chip';
     const glow = this.dGlow.array as Float32Array;
     const col = this.drops.instanceColor!.array as Float32Array;
-    // A drop lands white-hot and cools slowly: a few seconds through yellow, orange and cherry to grey.
-    const fresh = (age: number) => (age < 16 ? 2.3 * Math.exp(-age / 2.6) : 0);
+    // Fresh metal behind the arc glows orange and goes dark in a second or two.
+    const fresh = (age: number) => (age < 6 ? 1.1 * Math.exp(-age / 0.6) : 0);
     let kh = 0;
     for (let s = 0; s < src.seams.length; s++) {
       const sr = src.seams[s];

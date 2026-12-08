@@ -64,7 +64,7 @@ export const SKIN = {
     k: 4.6,
   },
   mask: {
-    tint: [0.45, 1.0, 0.5] as [number, number, number],
+    tint: [0.85, 0.95, 0.95] as [number, number, number],
     shell: [0.006, 0.005, 0.004] as [number, number, number],
   },
   /** Falling snow outside the window. */

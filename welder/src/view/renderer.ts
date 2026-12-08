@@ -147,7 +147,9 @@ void main() {
   vec2 ac = (src + 0.5) / uRes;
   float ao = texture2D(tAO, ac).r * 0.4 + (texture2D(tAO, ac + vec2(tx.x, 0.0)).r + texture2D(tAO, ac - vec2(tx.x, 0.0)).r + texture2D(tAO, ac + vec2(0.0, tx.y)).r + texture2D(tAO, ac - vec2(0.0, tx.y)).r) * 0.15;
   c *= mix(1.0, ao, uAO);
-  c += texture2D(tBloom, (src + 0.5) / uRes).rgb * uBloom;
+  // Behind the mask the glow round bright things mostly goes (the glass is what cuts it), so the pool under
+  // the arc reads instead of a white blot.
+  c += texture2D(tBloom, (src + 0.5) / uRes).rgb * uBloom * (1.0 - 0.9 * uMaskPos);
   c *= uExposure;
 
   float aspect = uRes.x / uRes.y;
@@ -190,7 +192,7 @@ void main() {
   dust *= step(0.15, uMaskWear) * min(1.0, uMaskWear * 1.6);
   float lumc = dot(c, vec3(0.3, 0.6, 0.1));
   lumc = lumc / (1.0 + lumc);
-  vec3 haze = vec3(0.9, 1.0, 0.92) * wear * (0.035 + 0.06 * lumc + 0.08 * halo) + dust * halo * 0.08;
+  vec3 haze = vec3(0.9, 1.0, 0.92) * wear * (0.012 + 0.03 * lumc + 0.08 * halo) + dust * halo * 0.08;
   // Vignette: the eye sits deep in the hood, the rim of the window falls off into its dark.
   float gv = mix(mix(0.5, 0.12, uMaskWear), 1.0, rim * rim) * (1.0 - (0.2 + 0.35 * uMaskWear) * deep * deep);
   // Through the glass: the arc and hot metal at the glass's transmission, plus a dim, compressed view of the
@@ -200,7 +202,10 @@ void main() {
   // the arc itself and white-hot metal come through, at the glass's transmission.
   float cl = dot(c, vec3(0.3, 0.6, 0.1));
   vec3 dimmed = c / (1.0 + 5.0 * cl) * 1.25;
-  vec3 seen = (((c + halo * 0.2) * uMaskT + dimmed * uMaskSee) * gv * (1.0 - 0.6 * dust) + haze * (1.0 - 0.5 * dust)) * uMaskTint;
+  // Only what is really bright gets through at all (the arc, the pool, hot metal, the glowing chalk); a
+  // surface the lamp lights stays black behind the glass.
+  float pass = smoothstep(1.2, 3.5, cl);
+  vec3 seen = (((c * pass + halo * 0.2) * uMaskT + dimmed * uMaskSee) * gv * (1.0 - 0.6 * dust) + haze * (1.0 - 0.5 * dust)) * uMaskTint;
   vec3 world = c + halo * (0.6 + 1.2 * uGlare);
   c = mix(world, mix(uShell + lip * vec3(0.05, 0.045, 0.04), seen, inWin), covered);
 

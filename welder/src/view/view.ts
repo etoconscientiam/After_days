@@ -1416,11 +1416,12 @@ export class View {
       }
     } else this.strayAcc = 0.07;
     // Lean in over the work while the arc burns; straighten up a moment after it goes out.
-    if (lit && this.rig.mode === 'station') {
+    // Not under the mask: the view must stay put there, the aim on the seam.
+    if (lit && this.rig.mode === 'station' && !g.mask.down) {
       if (this.leanT <= 0) this.leanAt.copy(this.lastSurf);
       this.leanT = 1.4;
       this.rig.lean(this.leanAt, LEAN);
-    } else if (this.leanT > 0) {
+    } else if (this.leanT > 0 && !g.mask.down) {
       this.leanT -= dt;
       if (this.leanT <= 0 && this.rig.mode === 'station') this.rig.lean(null, 0);
     }
@@ -1446,11 +1447,12 @@ export class View {
       arcOn = k;
       this.tools.arcGlow.position.copy(mid);
       this.tools.arcGlow.quaternion.copy(this.rig.cam.quaternion);
-      const sz = (6 + a.L * 1.8) * MM * S * (0.8 + 0.4 * r.next());
+      // Behind the glass the glow round the arc shrinks to its core, so the pool under it reads.
+      const sz = (6 + a.L * 1.8) * MM * S * (0.8 + 0.4 * r.next()) * (1 - 0.65 * Math.min(1, this.maskX));
       this.tools.arcGlow.scale.set(sz, sz, sz);
       this.tools.arcStar.position.copy(this.tools.arcGlow.position);
       this.tools.arcStar.quaternion.copy(this.rig.cam.quaternion);
-      const ss = (0.14 + 0.07 * r.next()) * k;
+      const ss = (0.14 + 0.07 * r.next()) * k * (1 - 0.6 * Math.min(1, this.maskX));
       this.tools.arcStar.scale.set(ss, ss, ss);
       this.tools.setBolt(tip, surf, (0.4 + a.L * 0.35) * MM * S, r);
       if (this.tools.pool.visible) {
@@ -1495,7 +1497,12 @@ export class View {
     const u = this.lr.u;
     u.uMaskPos.value = this.maskVisual(dt, g.mask.down);
     u.uMaskT.value = g.stats.maskTransmission;
-    u.uMaskSee.value = g.stats.maskSee;
+    // Through the glass the room is all but black (a better glass still shows a little more of it).
+    u.uMaskSee.value = g.stats.maskSee * 0.08;
+    // The chalked joint shows through any glass: it glows by as much as the glass holds back.
+    this.bead.setChalkGlow(Math.min(1, this.maskX) * 0.22 / Math.max(0.02, g.stats.maskTransmission));
+    // Hot metal reads through the glass as it cools from orange to dark.
+    this.bead.glowK.value = SKIN.glow.k * (1 + 2.5 * Math.min(1, this.maskX));
     u.uMaskWindow.value = g.stats.maskWindow;
     u.uMaskWear.value = g.stats.maskWear;
     // Softer flashes: the glare and the shake kept low (the settings).
