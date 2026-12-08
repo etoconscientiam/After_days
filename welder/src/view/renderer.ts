@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { SKIN } from '../skin/default';
 
+/** Render pixels per pixel of the original 240-line picture: sizes tuned in those pixels scale by it. */
+export const PX = SKIN.res.h / 240;
+
 const POST_VERT = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
@@ -283,7 +286,7 @@ float lin(vec2 uv) {
 void main() {
   float d0 = lin(vUv);
   if (d0 > 20.0) { gl_FragColor = vec4(1.0); return; }
-  float rpx = clamp(uRadius * uProj / d0, 2.0, 22.0);
+  float rpx = clamp(uRadius * uProj / d0, 2.0, 22.0 * uRes.y / 240.0);
   float rot = fract(sin(dot(floor(vUv * uRes), vec2(12.9898, 78.233))) * 43758.5453) * 3.1416;
   float occ = 0.0;
   for (int i = 0; i < 8; i++) {
@@ -483,8 +486,8 @@ export class LowRes {
         uFar: { value: 90 },
         uDofZone: { value: SKIN.post.dofZone },
         uDofK: { value: SKIN.post.dofK },
-        uDofMax: { value: SKIN.post.dofMax },
-        uCA: { value: SKIN.post.ca },
+        uDofMax: { value: SKIN.post.dofMax * PX },
+        uCA: { value: SKIN.post.ca * PX },
         uGrain: { value: SKIN.post.grain },
         uTime: { value: 0 },
         tOutline: { value: null },
@@ -544,11 +547,11 @@ export class LowRes {
     this.passMesh.material = this.blur;
     for (let i = 0; i < 2; i++) {
       this.blur.uniforms.tSrc.value = this.blurA.texture;
-      this.blur.uniforms.uDir.value.set((1 + i) / bw, 0);
+      this.blur.uniforms.uDir.value.set(((1 + i) * PX) / bw, 0);
       r.setRenderTarget(this.blurB);
       r.render(this.passScene, this.postCam);
       this.blur.uniforms.tSrc.value = this.blurB.texture;
-      this.blur.uniforms.uDir.value.set(0, (1 + i) / bh);
+      this.blur.uniforms.uDir.value.set(0, ((1 + i) * PX) / bh);
       r.setRenderTarget(this.blurA);
       r.render(this.passScene, this.postCam);
     }

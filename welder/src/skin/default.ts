@@ -6,7 +6,7 @@
  * rust; shadows lifted, corners darkened by ambient occlusion. The arc, hot metal and sparks are the brights.
  */
 export const SKIN = {
-  res: { w: 426, h: 240 },
+  res: { w: 640, h: 360 },
   /**
    * Retro tricks, all off for the pixel-3D look of the references (low resolution, hard pixels, pixel-art
    * textures, stable geometry). Turn them on for a PlayStation-style wobble.

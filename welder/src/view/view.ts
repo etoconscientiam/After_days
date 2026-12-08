@@ -228,7 +228,7 @@ export class View {
     this.cssH = Math.round(this.lr.h * s);
     this.stage.style.width = this.cssW + 'px';
     this.stage.style.height = this.cssH + 'px';
-    this.ui.setScale(Math.max(1, s * 0.62));
+    this.ui.setScale(Math.max(1, s * 0.62 * (this.lr.h / 240)));
   }
 
   // ------------------------------------------------------------------ input
@@ -1570,7 +1570,7 @@ export class View {
     if (state && this.torch.has) {
       const cam = this.rig.cam;
       const dist = cam.position.distanceTo(this.surfW);
-      pxMM = (dist * 2 * Math.tan((cam.fov * Math.PI) / 360)) / 240 / (0.001 * this.S);
+      pxMM = (dist * 2 * Math.tan((cam.fov * Math.PI) / 360)) / this.lr.h / (0.001 * this.S);
     }
     this.bead.setMark(state, P.seam, P.s, a.why === 'strike' ? a.strikeK : 0, P.d, pxMM);
     // Sputter while the strike is coming.

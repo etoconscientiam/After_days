@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Rng } from '../core/rng';
+import { PX } from './renderer';
 
 const VERT = `
 attribute float aSize;
@@ -54,7 +55,7 @@ export class Pool {
     const mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: { uScale: { value: scale } },
+      uniforms: { uScale: { value: scale * PX } },
       transparent: additive,
       depthWrite: !additive,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -277,7 +278,7 @@ export class Smoke {
     const mat = new THREE.ShaderMaterial({
       vertexShader: SMOKE_VERT,
       fragmentShader: SMOKE_FRAG,
-      uniforms: { uScale: { value: 300 }, uColor: { value: new THREE.Color(0.12, 0.12, 0.13) } },
+      uniforms: { uScale: { value: 300 * PX }, uColor: { value: new THREE.Color(0.12, 0.12, 0.13) } },
       transparent: true,
       depthWrite: false,
     });
