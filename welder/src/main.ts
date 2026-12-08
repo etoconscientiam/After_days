@@ -54,7 +54,8 @@ function boot(): void {
   // Settings take effect at once: the volume, the hands that turn the work.
   const applySettings = () => {
     sound.setVolume(settings.volume);
-    game.autoTurn = settings.autoTurn;
+    game.autoTurnSetting = settings.autoTurn;
+    game.recalc();
   };
   applySettings();
   onSettings(applySettings);

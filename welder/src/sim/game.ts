@@ -105,6 +105,8 @@ export class Game {
   private guideTmp: Guide = { target: '', hint: '', x: 0, y: 0, z: 0, seam: -1, reach: true };
   /** The hands bring the next joint round by themselves: after a seam closes, when nothing in view is left, and so on. */
   autoTurn = false;
+  /** The player's own setting for it (a turntable does it regardless). */
+  autoTurnSetting = false;
   private autoFaceT = -1;
   private noReachT = 0;
   /** Timers used by the guide (how long a condition has held). */
@@ -220,10 +222,17 @@ export class Game {
     const tr = this.tierDef(this.player.stage === 'empty' ? 1 : this.player.tier);
     this.playerStats = tr.tier > 1 ? applyEffects({ ...this.stats }, [tr.effects]) : this.stats;
     this.ctx.stats = this.stats;
+    this.autoTurn = this.autoTurnSetting || this.stats.autoTurn > 0;
   }
 
   tierDef(n: number) {
     return this.data.electrodes.find((e) => e.tier === n) ?? this.data.electrodes[0];
+  }
+
+  /** The most a job pays: perfect seams, on the rods picked on the shelf. */
+  bestPay(o: Order): number {
+    const tier = this.tierOpen(this.tierPick) && this.tierDef(this.tierPick).cost <= this.money ? this.tierPick : 1;
+    return Math.round(o.base * this.tierDef(tier).pay * o.rep);
   }
 
   /** A pack is open once the craft has opened it (its stat above zero). */
@@ -649,7 +658,7 @@ export class Game {
    * guild, the first knowledge and tools), 3 everything bought — with money and orders to match.
    */
   devLevel(level: 1 | 2 | 3): void {
-    const mid = ['guild', 'tempo', 'ear', 'coated', 'glass', 'jar'];
+    const mid = ['guild', 'hammer', 'rest', 'jar'];
     const ids = level === 3 ? this.data.upgrades.map((u) => u.id) : level === 2 ? mid : [];
     this.owned = {};
     for (const id of ids) this.owned[id] = true;
@@ -799,7 +808,7 @@ export class Game {
     if (this.nextArrival <= 0) {
       this.nextArrival = BALANCE.board.arriveEvery / this.stats.orderRate;
       if (this.board.length < BALANCE.board.size) {
-        this.board.push(rollBoardOrder(this.data, this.board, this.uid++, this.rng.get('orders'), this.repMul(), this.ordersDone));
+        this.board.push(rollBoardOrder(this.data, this.board, this.uid++, this.rng.get('orders'), this.repMul(), this.ordersDone, false, this.owned));
         this.bus.emit('boardChanged', { count: this.board.length });
       }
     }
@@ -817,7 +826,7 @@ export class Game {
         this.pile = null;
         this.bus.emit('pileChanged', { has: false });
         for (let i = 0; i < BALANCE.board.startOrders; i++)
-          this.board.push(rollBoardOrder(this.data, this.board, this.uid++, this.rng.get('orders'), this.repMul(), this.ordersDone));
+          this.board.push(rollBoardOrder(this.data, this.board, this.uid++, this.rng.get('orders'), this.repMul(), this.ordersDone, false, this.owned));
         this.nextArrival = BALANCE.board.arriveEvery;
         this.bus.emit('boardChanged', { count: this.board.length });
       }
@@ -910,7 +919,7 @@ export class Game {
         this.appTimer -= dt;
         if (this.appTimer <= 0 && b.order) {
           // His job goes to the house's store, to be sold from the map; with the store full he waits.
-          if (this.estate.home.length >= BALANCE.estate.homeCap) {
+          if (this.estate.home.length >= this.stats.homeCap) {
             this.appTimer = 0.5;
             if (!this.flags.storeFull) {
               this.flags.storeFull = true;

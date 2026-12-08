@@ -103,12 +103,6 @@ export interface Cond {
 export type StatId =
   | 'maskTransmission'
   | 'maskSee'
-  | 'knowTempo'
-  | 'knowArc'
-  | 'knowFusion'
-  | 'knowHand'
-  /** Knowledge: you can tell where the joint pulled out of line for want of tacks. */
-  | 'knowFit'
   /** How often new orders are pinned on the board (1 = as at first). */
   | 'orderRate'
   /** How many more orders the workshop's name keeps growing for. */
@@ -131,7 +125,17 @@ export type StatId =
   | 'maskWear'
   /** Packs of better rods open on the shelf (0 closed). */
   | 'electrodeTier2'
-  | 'electrodeTier3';
+  | 'electrodeTier3'
+  /** How far the hammer reaches and how much slag one knock takes off (1 = the old light hammer). */
+  | 'chipRadiusMul'
+  /** How much of the hand's wandering off the joint reaches the rod (1 = all of it; an elbow rest steadies it). */
+  | 'handSteady'
+  /** The work turns its next joint to you by itself (a turntable). */
+  | 'autoTurn'
+  /** How many of the apprentice's finished jobs the house holds. */
+  | 'homeCap'
+  /** The lamp runs steady off the jar instead of dipping with the dynamo. */
+  | 'lampSteady';
 
 export interface Effects {
   add?: Partial<Record<StatId, number>>;

@@ -510,6 +510,7 @@ html, body {
 }
 [data-sq].sq-hov:hover { background-image: var(--sqh) !important; }
 #craft .item.owned { color: #d8e8c0; }
+#craft .item .opens { color: #e8c878; }
 #craft .item.owned p { color: #a8b898; }
 #craft .item.owned .own { color: #b8e090; }
 #job .later, #board .close, #craft .close, #start .links span { color: #c8b898 !important; text-decoration: none !important; }

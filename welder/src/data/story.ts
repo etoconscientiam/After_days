@@ -3,15 +3,12 @@ import type { StoryBeat } from './types';
 /** Beats fire once, in any order, when their condition holds. */
 export const STORY: StoryBeat[] = [
   { id: 'shelf', when: { ordersDone: 1 } },
-  { id: 'board', when: { ordersDone: 5 } },
+  // The guild's board: the third job on is picked from it.
+  { id: 'board', when: { ordersDone: 2, owns: ['guild'] } },
   {
     id: 'finale',
     when: {
-      all: [
-        { flag: 'board' },
-        { ordersDone: 7 },
-        { any: [{ all: [{ owns: ['wheel2'] }, { time: 300 }] }, { time: 355 }] },
-      ],
+      all: [{ flag: 'board' }, { any: [{ all: [{ ordersDone: 11 }, { time: 320 }] }, { all: [{ ordersDone: 8 }, { time: 390 }] }] }],
     },
   },
 ];

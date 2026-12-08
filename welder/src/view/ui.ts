@@ -260,7 +260,6 @@ export class UI {
     const req: string[] = [];
     if (o.req.minGrade) req.push(t('req.minPay', { n: Math.ceil(payAtGrade(o.reward, o.req.minGrade)) }));
     if (o.req.noHoles) req.push(t('req.noHoles'));
-    if (o.req.needs) req.push(t('req.needs', { name: t('up.' + o.req.needs + '.name') }));
     return req;
   }
 
@@ -274,7 +273,7 @@ export class UI {
       })
       .join('');
     const req = this.reqText(o);
-    this.jobEl.innerHTML = `<div class="head"><b>${t('part.' + o.part)}</b><span class="pay">${t('job.upTo')} ${o.reward} ◆</span></div>
+    this.jobEl.innerHTML = `<div class="head"><b>${t('part.' + o.part)}</b><span class="pay">${t('job.upTo')} ${this.game.bestPay(o)} ◆</span></div>
       <div class="who">${t('cust.' + o.customer)}${o.ret ? ` · <span class="ret">${t('req.back')}</span>` : ''}</div>
       <div class="said">«${bringLine(this.game, o)}»</div>
       <div class="row">${t('job.diff')} <span class="stars">${this.stars(s.stars)}</span></div>
@@ -528,7 +527,10 @@ export class UI {
         const owned = !!g.owned[u.id];
         const why = owned ? [] : g.whyNot(u.id).map((r) => this.reason(r));
         const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ◆ ${u.cost}</div>`;
-        return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : '◆ ' + u.cost}</span><p>${t('up.' + u.id + '.desc')}</p>${state}</div>`;
+        // What it opens on the board, read off the orders that need it.
+        const parts = [...new Set(g.data.pools.board.filter((o) => o.req?.needs === u.id).map((o) => t('part.' + o.part)))];
+        const opens = parts.length ? `<p class="opens">${t('craft.opens', { list: parts.join(', ') })}</p>` : '';
+        return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : '◆ ' + u.cost}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
       });
       return `<h4>${t('craft.' + group)}</h4><div class="items">${cards.join('')}</div>`;
     };
@@ -817,9 +819,9 @@ export class UI {
       req.unshift(`<span class="stars">${this.stars(sh.stars)}</span> · ${t('job.stages', { n: sh.stages.length })}`);
       if (o.simple && g.owned.apprentice && !o.ret) req.push(t('req.simple'));
       if (o.ret) req.unshift(`<span class="ret">${t('req.back')}</span>`);
-      const why = ok.ok ? '' : ok.why === 'needs' ? t('board.needs', { name: t('up.' + o.req.needs + '.name') }) : t('board.' + ok.why);
+      const why = ok.ok ? '' : ok.why === 'needs' ? t('lock.' + o.req.needs) : t('board.' + ok.why);
       return `<div class="card ${ok.ok ? '' : 'off'}${o.ret ? ' ret' : ''}" data-uid="${o.uid}">
-        <span class="pay">${t('job.upTo')} ${o.reward} ◆</span>
+        <span class="pay">${t('job.upTo')} ${g.bestPay(o)} ◆</span>
         <b>${t('part.' + o.part)}</b><span class="who">${t('cust.' + o.customer)}</span>
         <ul>${req.map((r) => `<li>${r}</li>`).join('')}</ul>
         ${why ? `<div class="why">${why}</div>` : ''}

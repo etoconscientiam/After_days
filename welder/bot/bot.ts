@@ -27,9 +27,9 @@ interface Skill {
 }
 
 const SKILLS: Record<string, Skill> = {
-  good: { name: 'good', speedMul: 1.0, speedNoise: 0.12, lat: 1.0, Ltol: 0.7, reaction: 0.35, aim: 0.7, chipEvery: 0.28, buys: ['guild', 'coated', 'tempo', 'glass', 'jar', 'ear', 'apprentice', 'wheel2', 'cable'], think: 1.2 },
-  average: { name: 'average', speedMul: 1.15, speedNoise: 0.3, lat: 2.4, Ltol: 1.1, reaction: 0.55, aim: 1.0, chipEvery: 0.36, buys: ['guild', 'jar', 'coated', 'glass', 'tempo', 'apprentice', 'wheel2', 'cable'], think: 2.6 },
-  poor: { name: 'poor', speedMul: 1.65, speedNoise: 0.5, lat: 4.5, Ltol: 1.8, reaction: 0.8, aim: 1.4, chipEvery: 0.45, buys: ['guild', 'glass', 'coated', 'apprentice', 'jar', 'wheel2'], think: 3.5 },
+  good: { name: 'good', speedMul: 1.0, speedNoise: 0.12, lat: 1.0, Ltol: 0.7, reaction: 0.35, aim: 0.7, chipEvery: 0.28, buys: ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'], think: 1.2 },
+  average: { name: 'average', speedMul: 1.15, speedNoise: 0.3, lat: 2.4, Ltol: 1.1, reaction: 0.55, aim: 1.0, chipEvery: 0.36, buys: ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'], think: 2.6 },
+  poor: { name: 'poor', speedMul: 1.65, speedNoise: 0.5, lat: 4.5, Ltol: 1.8, reaction: 0.8, aim: 1.4, chipEvery: 0.45, buys: ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'], think: 3.5 },
 };
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -79,7 +79,9 @@ export function run(skill: Skill, seed: number, verbose: boolean, setup?: (g: Ga
     const b = g.player;
     if (wait > 0) wait -= dt;
     else if (b.stage === 'empty') {
-      for (const id of skill.buys) if (!g.whyNot(id).length) { g.queue({ type: 'buy', id }); wait = skill.think; break; }
+      for (const id of skill.buys) if (!g.owned[id] && DATA.upgrades.some((u) => u.id === id) && !g.whyNot(id).length) { g.queue({ type: 'buy', id }); wait = skill.think; break; }
+      // The best pack of rods there is (the shelf remembers it).
+      for (const tr of [3, 2]) if (g.tierOpen(tr)) { if (g.tierPick !== tr) g.queue({ type: 'tier', tier: tr }); break; }
       // The apprentice's jobs wait in the house: walk to the map on the wall and sell them.
       if (wait <= 0 && g.estate.home.length) { g.queue({ type: 'sell', at: 'home' }); wait = skill.think * 2; }
       if (wait <= 0) {
@@ -195,7 +197,7 @@ const seedArg = args.find((a) => /^\d+$/.test(a));
 const seed = seedArg ? +seedArg : 1;
 const which = names.length ? names : ['good', 'average', 'poor'];
 
-const order = ['firstStrike', 'firstCoin', 'shelf', 'buy:coated', 'buy:glass', 'buy:jar', 'board', 'buy:apprentice', 'apprenticeFirst', 'buy:cable', 'buy:wheel2', 'finaleStart', 'finaleEnd'];
+const order = ['firstStrike', 'firstCoin', 'shelf', 'buy:guild', 'buy:hammer', 'buy:jar', 'board', 'buy:coatedpack', 'buy:turntable', 'buy:apprentice', 'apprenticeFirst', 'buy:wheel2', 'buy:sign', 'buy:masterpack', 'finaleStart', 'finaleEnd'];
 const avg = (a: number[]) => (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)).toFixed(2);
 
 const partArg = args.find((a) => a.startsWith('--part='))?.slice(7);
@@ -213,6 +215,19 @@ if (partArg) {
     }, (g) => k >= 3 || g.t > 300);
     void res;
   }
+  process.exit(0);
+}
+
+if (args.includes('--chips')) {
+  // How many knocks of the hammer the slag takes, per job.
+  const per: Record<string, number[]> = {};
+  let n = 0;
+  const sk = args.includes('--nohammer') ? { ...SKILLS.good, buys: SKILLS.good.buys.filter((b) => b !== 'hammer') } : SKILLS.good;
+  run(sk, seed, false, (g) => {
+    g.bus.on('slagChip', (e) => { if (e.bench === 'player') n++; });
+    g.bus.on('handedOver', (e) => { if (e.bench === 'player') { (per[e.part] ??= []).push(n); } n = 0; });
+  });
+  for (const [k, v] of Object.entries(per)) console.log(k.padEnd(10), v.join(' '));
   process.exit(0);
 }
 

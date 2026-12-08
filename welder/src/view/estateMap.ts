@@ -473,7 +473,7 @@ export class EstateMap {
     // The apprentice's finished work waiting at the door.
     if (E.home.length) {
       const pile = { x: hm.x + 46, y: hm.y + hm.h - 10, w: 16, h: 8 };
-      stockPile(r, pile.x + 1, pile.y + 7, E.home.length, E.home.length >= BALANCE.estate.homeCap, blink);
+      stockPile(r, pile.x + 1, pile.y + 7, E.home.length, E.home.length >= this.game.stats.homeCap, blink);
       this.piles.set('home', pile);
     }
   }
@@ -495,7 +495,7 @@ export class EstateMap {
       if (!st.owned && open) text(`◆${p.price}`, p.x + p.w / 2, p.y + p.h - 15.5, '#ffe8b0');
       if (st.shop && st.shop.stock.length) text(`${st.shop.stock.length}/${E.shopCap(st.shop)}`, p.x + 29, p.y + p.h - 5, st.shop.stock.length >= E.shopCap(st.shop) ? '#ff9a7a' : '#fff4dc');
     }
-    if (E.home.length) text(`${E.home.length}/${BALANCE.estate.homeCap}`, ESTATE.home.x + 54, ESTATE.home.y + ESTATE.home.h - 15, E.home.length >= BALANCE.estate.homeCap ? '#ff9a7a' : '#fff4dc');
+    if (E.home.length) text(`${E.home.length}/${this.game.stats.homeCap}`, ESTATE.home.x + 54, ESTATE.home.y + ESTATE.home.h - 15, E.home.length >= this.game.stats.homeCap ? '#ff9a7a' : '#fff4dc');
     if (E.unpaid && Math.floor(this.time * 2) % 2 === 0) text(t('map.unpaid'), W / 2, 8, '#ff9a7a');
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i];
@@ -570,7 +570,7 @@ export class EstateMap {
     if (this.sel === 'home') {
       const st = E.home;
       h += `<h4>${t('map.home')}</h4><p>${t('map.homeDesc')}</p>`;
-      h += `<div class="row"><span>${t('map.store')}</span><b>${st.length} / ${BALANCE.estate.homeCap}</b></div>`;
+      h += `<div class="row"><span>${t('map.store')}</span><b>${st.length} / ${this.game.stats.homeCap}</b></div>`;
       if (!g.owned.apprentice) h += `<p class="dim">${t('map.noApp')}</p>`;
       h += this.btn('sell', 'home', `${t('map.sell')} · ◆ ${sum(st)}`, st.length > 0);
       h += `<h4>${t('map.courier')}</h4>`;

@@ -464,6 +464,8 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
     return;
   }
   a.onSeam = onSeam;
+  // A steadied hand (an elbow rest) wanders off the joint less.
+  proj.d *= ctx.stats.handSteady;
 
   const L = a.L;
   const longX = Math.max(0, L - 3.2);
@@ -678,15 +680,17 @@ function hammer(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   if (b.hammerCd > 0 || !inp.has) return;
   b.hammerCd = BALANCE.chip.cooldown;
   nearestSeam(b, inp.x, inp.y, inp.z, -1, proj);
-  if (proj.seam < 0 || proj.dist > BALANCE.chip.radius) {
+  const reach = ctx.stats.chipRadiusMul;
+  if (proj.seam < 0 || proj.dist > BALANCE.chip.radius * reach) {
     ctx.bus.emit('hammerMiss', { bench: b.id, x: inp.x, y: inp.y, z: inp.z, onMetal: true });
     return;
   }
   const sr = b.seams[proj.seam];
   // Good slag peels off in long pieces; a bad bead holds it in lumps.
   const ease = 0.7 + 0.8 * b.quality;
-  const a = ctx.weld.range(BALANCE.chip.chunkMin, BALANCE.chip.chunkMax) * ease;
-  const c = ctx.weld.range(BALANCE.chip.chunkMin, BALANCE.chip.chunkMax) * ease;
+  // A heavier hammer knocks off a longer piece.
+  const a = ctx.weld.range(BALANCE.chip.chunkMin, BALANCE.chip.chunkMax) * ease * reach;
+  const c = ctx.weld.range(BALANCE.chip.chunkMin, BALANCE.chip.chunkMax) * ease * reach;
   const s0 = sr.closed ? proj.s - a : Math.max(0, proj.s - a);
   const s1 = sr.closed ? proj.s + c : Math.min(sr.len, proj.s + c);
   let amount = 0;

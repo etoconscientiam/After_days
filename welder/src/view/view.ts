@@ -24,7 +24,7 @@ import { settings } from '../settings';
 /** Part-local units are millimetres; inside partRoot one unit of geometry is a metre. */
 const MM = 0.001;
 /** Things you click instead of welding on them. */
-const TOOLS_OF_THE_ROOM = new Set(['pile', 'board', 'electrodes', 'door', 'done', 'craft', 'map']);
+const TOOLS_OF_THE_ROOM = new Set(['pile', 'board', 'electrodes', 'door', 'done', 'craft', 'map', 'store']);
 const Y_UP = new THREE.Vector3(0, 1, 0);
 /** The guild master's walk round the workshop, right after joining: what each thing is, briefly. */
 const TOUR: { key: string; at: [number, number, number]; glow: string }[] = [
@@ -395,6 +395,7 @@ export class View {
       this.ui.openBoard();
     } else if (id.startsWith('shelf:') || id === 'craft') this.openCraft();
     else if (id.startsWith('pack:')) this.pickPack(+id.slice(5));
+    else if (id === 'store') g.queue({ type: 'sell', at: 'home' });
     else if (id === 'map') this.openMap();
     else if (id === 'door') g.queue({ type: 'handOver' });
     else if (id === 'bench' || id === 'part' || id === 'done' || id === 'electrodes') this.toBench();
@@ -614,6 +615,7 @@ export class View {
         this.ui.hideTip();
       } else if (id.startsWith('shelf:') || id === 'craft') this.openCraft();
       else if (id.startsWith('pack:')) this.pickPack(+id.slice(5));
+      else if (id === 'store') g.queue({ type: 'sell', at: 'home' });
       else if (id === 'map') this.openMap();
       else if (id === 'electrodes') g.queue({ type: 'newElectrode' });
       else if (id === 'door' || id === 'done') g.queue({ type: 'handOver' });
@@ -852,7 +854,7 @@ export class View {
           this.clearPart();
           this.rig.station();
         }
-      } else this.ui.toast(t('app.stored', { n: g.estate.home.length, cap: BALANCE.estate.homeCap }) + ` · ${t('grade.' + e.grade)}`);
+      } else this.ui.toast(t('app.stored', { n: g.estate.home.length, cap: g.stats.homeCap }) + ` · ${t('grade.' + e.grade)}`);
       this.syncWorld();
     });
     b.on('revealed', (e) => {
@@ -919,6 +921,7 @@ export class View {
       this.syncWorld();
       this.ui.setApprentice(g.owned.apprentice && !this.showcase ? t('app.' + e.state) : '');
     });
+    b.on('estate', () => this.ws.setStore(g.estate.home.length));
     b.on('sold', (e) => {
       this.onSfx('coin');
       if (!this.ui.map.isOpen) this.ui.toast(`+${e.amount} ◆  ${t(e.by === 'courier' ? 'map.courier' : 'map.market')}`);
@@ -1125,17 +1128,15 @@ export class View {
         return [t('info.gauge'), [`${a} A${low ? ' · ' + t('info.gauge.low') : ''}`]];
       }
       case 'pile':
-        return g.pile ? [t('part.' + g.pile.part), [`${t('cust.' + g.pile.customer)}`, `◆ ${g.pile.reward}`]] : null;
+        return g.pile ? [t('part.' + g.pile.part), [`${t('cust.' + g.pile.customer)}`, `◆ ${g.bestPay(g.pile)}`]] : null;
       case 'board':
         return g.flags.board ? [t('info.boardT'), [t('info.board', { n: g.board.length })]] : null;
       case 'done':
         return [t('info.done'), [t('info.doneN', { n: g.ordersDone })]];
       case 'craft':
         return g.flags.shelf ? [t('info.craftT'), [`◆ ${g.money}`]] : null;
-      case 'own:jar':
-        return [t('up.jar.name'), []];
-      case 'own:cable':
-        return [t('up.cable.name'), []];
+      case 'store':
+        return g.owned.apprentice ? [t('up.apprentice.name'), [g.estate.home.length ? t('store.sell', { n: g.estate.home.length }) : t('store.empty')]] : null;
     }
     return null;
   }
@@ -1259,6 +1260,8 @@ export class View {
       if (o) o.visible = owned;
     }
     this.ws.wheel2.visible = !!g.owned.wheel2;
+    this.ws.setLongRods(g.stats.electrodeSeconds > BALANCE.electrode.arcSeconds);
+    this.ws.setStore(g.estate.home.length);
     this.ws.apprentice.visible = !!g.owned.apprentice;
     const board = this.ws.boardTags[0].parent!;
     board.visible = !!g.flags.board;
@@ -1379,13 +1382,15 @@ export class View {
       this.ws.lights.fire.color.setRGB(3 * fl, 1.15 * fl * fl, 0.25 * fl);
     }
     // The lamp breathes a little with the dynamo (slow, about 5%).
-    const lampK = L.lamp.intensity * Math.min(1.6, I * I) * (1 + 0.05 * Math.sin(g.t * 1.7) * Math.sin(g.t * 0.63 + 1.2));
+    // On the jar it runs steady: no dips, no breathing.
+    const Il = g.stats.lampSteady > 0 ? 1 : I;
+    const lampK = L.lamp.intensity * Math.min(1.6, Il * Il) * (g.stats.lampSteady > 0 ? 1 : 1 + 0.05 * Math.sin(g.t * 1.7) * Math.sin(g.t * 0.63 + 1.2));
     this.ws.lights.lamp.intensity = lampK * LAMP_K;
     this.ws.lights.key.intensity = lampK * KEY_K;
     const wi = L.window.intensity * (1 - dark) + L.window.night * dark;
     this.ws.lights.window.intensity = wi;
     this.ws.lights.door.intensity = wi * 0.7;
-    this.ws.lights.lampBeam.uniforms.uK.value = 0.22 * Math.min(1.6, I * I);
+    this.ws.lights.lampBeam.uniforms.uK.value = 0.22 * Math.min(1.6, Il * Il);
     this.ws.lights.winBeam.uniforms.uK.value = 0.16 * (wi / L.window.intensity);
     const skyK = 1 - 0.78 * dark;
     this.ws.sky.color.setScalar(skyK);

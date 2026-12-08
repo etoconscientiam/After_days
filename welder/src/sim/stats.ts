@@ -9,17 +9,11 @@ export function baseStats(): Stats {
     maskTransmission: 0.03,
     /** How much of the unlit room shows through the glass (0 = black). */
     maskSee: 0.42,
-    /** Knowledge: which causes of a weak seam you can tell (and read on the gauges). */
-    knowTempo: 0,
-    knowArc: 0,
-    knowFusion: 0,
-    knowHand: 0,
-    knowFit: 0,
     orderRate: 1,
     repCap: 0,
     maskWindow: 0.7,
     strikeMul: 1,
-    // Bare rods at the start: a lot of spatter; coated rods bring it down (upgrades.ts).
+    // Bare rods at the start: a lot of spatter; coated rods bring it down (data/electrodes.ts).
     spatterMul: 1.7,
     poreMul: 1,
     electrodeSeconds: BALANCE.electrode.arcSeconds,
@@ -34,6 +28,11 @@ export function baseStats(): Stats {
     maskWear: 1,
     electrodeTier2: 0,
     electrodeTier3: 0,
+    chipRadiusMul: 1,
+    handSteady: 1,
+    autoTurn: 0,
+    homeCap: BALANCE.estate.homeCap,
+    lampSteady: 0,
   };
 }
 

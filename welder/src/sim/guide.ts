@@ -39,7 +39,7 @@ export function computeGuide(g: Game, out: Guide): Guide {
   switch (b.stage) {
     case 'empty':
       // The house's store is full: the apprentice waits until it is sold from the map.
-      if (g.estate.home.length >= BALANCE.estate.homeCap) {
+      if (g.estate.home.length >= g.stats.homeCap) {
         out.target = 'map';
         out.hint = g.log.milestones.courier === undefined ? 'sell' : '';
         return out;

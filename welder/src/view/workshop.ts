@@ -121,6 +121,9 @@ export interface Workshop {
   floorAt: (x: number, z: number) => number;
   setMoney: (n: number) => void;
   setRods: (n: number) => void;
+  /** The apprentice's crate by the door: how many finished jobs are in it. */
+  setStore: (n: number) => void;
+  setLongRods: (on: boolean) => void;
   /** The rod packs: which are open, which is in use (1..3). */
   setPacks: (open: boolean[], picked: number) => void;
   setOrders: (done: number, waiting: number) => void;
@@ -505,10 +508,12 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   ebox.add(mesh(new THREE.CylinderGeometry(0.055, 0.052, 0.15, 9, 1, true), lambert({ map: tx.plate, color: '#c8c0b8', side: THREE.DoubleSide }), 0, 0.075, 0, true));
   ebox.add(mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.01, 9), dark, 0, 0.005, 0));
   // Each rod stands on the can's floor and leans out against the rim, so none goes through the tin.
+  const rodFeet: THREE.Group[] = [];
   for (let i = 0; i < 12; i++) {
     const a = i * 2.4, r = 0.012 + 0.012 * ((i * 7) % 5) / 4;
     const c = Math.cos(a), sn = Math.sin(a);
     const foot = new THREE.Group();
+    rodFeet.push(foot);
     foot.position.set(c * r, 0.01, sn * r);
     foot.quaternion.setFromAxisAngle(new THREE.Vector3(sn, 0, -c), Math.min(0.14, (0.045 - r) / 0.15));
     foot.add(boxAt(0.005, 0.32, 0.005, i % 3 ? lambert({ color: '#8a8478' }) : iron, 0, 0.16, 0, true));
@@ -847,14 +852,114 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   pick.push(ownedJar);
   scene.add(ownedJar);
   ownedItems.jar = ownedJar;
-  const ownedCable = new THREE.Group();
-  ownedCable.add(boxAt(0.7, 0.018, 0.018, copper, 0.6, TABLE + 0.009, -0.95));
-  ownedCable.add(boxAt(0.018, 0.018, 0.55, copper, 0.95, TABLE + 0.009, -0.7));
-  ownedCable.visible = false;
-  tag(ownedCable, 'own:cable');
-  pick.push(ownedCable);
-  scene.add(ownedCable);
-  ownedItems.cable = ownedCable;
+  // What the craft book bought stands in the workshop. The guild's charter on the wall by the door.
+  {
+    const ch = new THREE.Group();
+    ch.add(boxAt(0.012, 0.36, 0.28, woodD, 0, 0, 0));
+    ch.add(mesh(new THREE.PlaneGeometry(0.24, 0.32), lambert({ color: '#d8c49a' }), -0.008, 0, 0));
+    for (let i = 0; i < 6; i++) ch.add(mesh(new THREE.PlaneGeometry(0.16 - (i % 3) * 0.03, 0.008), lambert({ color: '#6a5a44' }), -0.009, 0.1 - i * 0.032, 0));
+    const seal = mesh(new THREE.CircleGeometry(0.026, 10), lambert({ color: '#8a1c14' }), -0.01, -0.11, 0.06);
+    ch.add(seal);
+    ch.add(boxAt(0.003, 0.05, 0.012, lambert({ color: '#a8241a' }), -0.009, -0.15, 0.06));
+    // The paper faces into the room (−x).
+    ch.children.forEach((c) => {
+      const g = (c as THREE.Mesh).geometry;
+      if (g instanceof THREE.PlaneGeometry || g instanceof THREE.CircleGeometry) c.rotation.y = -Math.PI / 2;
+    });
+    ch.position.set(RX - 0.01, 1.5, -0.12);
+    tag(ch, 'own:guild');
+    scene.add(ch);
+    ownedItems.guild = ch;
+  }
+  // The heavy hammer on a hook over the bench, right of the ammeter.
+  {
+    const hm = new THREE.Group();
+    const hHandle = lambert({ map: tx.wood, color: '#f0d8b0', emissive: '#140c04' });
+    const hHead = lambert({ map: tx.iron, color: '#e0dcd8', emissive: '#0c0c0c' });
+    hm.add(boxAt(0.022, 0.3, 0.022, hHandle, 0, -0.15, 0, true));
+    hm.add(boxAt(0.14, 0.055, 0.055, hHead, 0, 0.0, 0, true));
+    hm.add(boxAt(0.02, 0.058, 0.058, dark, 0.07, 0.0, 0));
+    hm.add(boxAt(0.006, 0.04, 0.03, dark, 0, 0.05, -0.02));
+    hm.position.set(0.36, 1.2, BACK_Z + 0.05);
+    hm.rotation.z = 0.08;
+    tag(hm, 'own:hammer');
+    scene.add(hm);
+    ownedItems.hammer = hm;
+  }
+  // A wooden elbow rest on the near edge of the bench, under the welding arm; a pad of leather on top.
+  {
+    const rs = new THREE.Group();
+    rs.add(boxAt(0.14, 0.05, 0.07, woodD, 0, 0.025, 0, true));
+    rs.add(boxAt(0.12, 0.016, 0.06, leather, 0, 0.058, 0));
+    for (const x of [-0.05, 0.05]) rs.add(boxAt(0.012, 0.012, 0.012, iron, x, 0.068, 0.02));
+    rs.position.set(0.17, TABLE + 0.006, -0.44);
+    rs.rotation.y = -0.25;
+    tag(rs, 'own:rest');
+    scene.add(rs);
+    ownedItems.rest = rs;
+  }
+  // The turntable: an iron disc on a pivot under the work.
+  {
+    const tt = new THREE.Group();
+    // It lies on the bench plate (its top 6 mm up), barely under the work.
+    tt.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.003, 28), iron, 0, 0.0075, 0));
+    const rim = mesh(new THREE.TorusGeometry(0.2, 0.006, 4, 28), dark, 0, 0.009, 0);
+    rim.rotation.x = Math.PI / 2;
+    tt.add(rim);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      tt.add(boxAt(0.012, 0.004, 0.012, dark, Math.cos(a) * 0.17, 0.01, Math.sin(a) * 0.17));
+    }
+    tt.position.set(BENCH.x, TABLE, BENCH.z);
+    tag(tt, 'own:turntable');
+    scene.add(tt);
+    ownedItems.turntable = tt;
+  }
+  // The forged "Master" sign over the door, inside: an iron plate on scrolls with a brass anvil.
+  {
+    const sg = new THREE.Group();
+    sg.add(boxAt(0.02, 0.22, 0.64, lambert({ map: tx.iron, color: '#6a645e', emissive: '#0a0806' }), 0, 0, 0, true));
+    sg.add(boxAt(0.024, 0.18, 0.6, lambert({ map: tx.iron, color: '#b4aca4', emissive: '#16120e' }), -0.004, 0, 0));
+    const brassM = lambert({ color: '#f0c060', emissive: '#3a2408' });
+    sg.add(boxAt(0.01, 0.03, 0.2, brassM, -0.02, 0.02, 0));
+    sg.add(boxAt(0.01, 0.03, 0.08, brassM, -0.02, -0.015, 0));
+    sg.add(boxAt(0.01, 0.022, 0.16, brassM, -0.02, -0.05, 0));
+    for (const z of [-0.36, 0.36]) {
+      const sc = mesh(new THREE.TorusGeometry(0.04, 0.008, 4, 10, Math.PI * 1.5), dark, 0, 0.05, z);
+      sc.rotation.y = Math.PI / 2;
+      sg.add(sc);
+    }
+    sg.position.set(RX - 0.03, 2.2, 0.675);
+    tag(sg, 'own:sign');
+    scene.add(sg);
+    ownedItems.sign = sg;
+  }
+  // The apprentice's store by the door: a crate of finished jobs, to be sold from here.
+  const storeCrate = new THREE.Group();
+  {
+    storeCrate.add(texBox(0.36, 0.26, 0.3, woodD, 0, 0.13, 0, 0.4));
+    storeCrate.add(boxAt(0.37, 0.02, 0.31, iron, 0, 0.24, 0));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.36), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 0.2;
+    hit.userData.pick = 'store';
+    storeCrate.add(hit);
+    storeCrate.position.set(RX - 0.32, 0, 1.45);
+    tag(storeCrate, 'store');
+    scene.add(storeCrate);
+    pick.push(storeCrate);
+    glowable('store', storeCrate);
+    ownedItems.apprentice = storeCrate;
+  }
+  const storeGoods: THREE.Object3D[] = [];
+  for (let i = 0; i < 6; i++) {
+    const it = boxAt(0.08, 0.06, 0.08, i % 2 ? rustM : iron, -0.11 + (i % 3) * 0.11, 0.29 + Math.floor(i / 3) * 0.06, (i % 2 ? 0.05 : -0.05));
+    it.visible = false;
+    storeCrate.add(it);
+    storeGoods.push(it);
+  }
+  const setStore = (n: number) => storeGoods.forEach((g, i) => (g.visible = i < n));
+  // Long rods stand taller in the can.
+  const setLongRods = (on: boolean) => rodFeet.forEach((f) => (f.scale.y = on ? 1.45 : 1));
   // Rods on a shelf over the bench: three packs, plain, coated, master. The one in use stands forward over a
   // lit strip; a pack not yet opened by the craft book is dark, with its price on a tag.
   const packShelf = new THREE.Group();
@@ -1352,6 +1457,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     shelf: new THREE.Vector3(0.58, 1.3, BACK_Z),
     electrodes: new THREE.Vector3(-0.12, TABLE + 0.36, -1.06),
     packs: new THREE.Vector3(-0.3, 1.24, BACK_Z + 0.08),
+    store: new THREE.Vector3(RX - 0.32, 0.5, 1.45),
     door: new THREE.Vector3(0.6, TABLE + 0.3, -0.66),
     apprentice: new THREE.Vector3(-1.5, 1.62, 0.62),
     map: new THREE.Vector3(1.72, 1.66, BACK_Z + 0.05),
@@ -1399,6 +1505,8 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     setMoney,
     setRods,
     setPacks,
+    setStore,
+    setLongRods,
     setOrders,
     setGauge,
     setPiles,

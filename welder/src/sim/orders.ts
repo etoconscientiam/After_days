@@ -37,9 +37,14 @@ export function makeOrder(data: GameData, t: OrderTemplate, uid: number, rng: Rn
   };
 }
 
-/** Pick a board order from the pool, avoiding too many repeats of what is already pinned. */
-export function rollBoardOrder(data: GameData, board: Order[], uid: number, rng: Rng, mul = 1, done = 0, simpleOnly = false): Order {
-  const pool = data.pools.board.filter((o) => (o.after ?? 0) <= done && (!simpleOnly || data.parts[o.part].simple));
+/**
+ * Pick a board order from the pool, avoiding too many repeats of what is already pinned. Orders that need
+ * something not yet bought are pinned too (to show what to save for), but never more than one at a time.
+ */
+export function rollBoardOrder(data: GameData, board: Order[], uid: number, rng: Rng, mul = 1, done = 0, simpleOnly = false, owned: Record<string, boolean> = {}): Order {
+  const locked = (o: { req?: Requirement }) => !!o.req?.needs && !owned[o.req.needs];
+  const lockedPinned = board.some((b) => locked(b));
+  const pool = data.pools.board.filter((o) => (o.after ?? 0) <= done && (!simpleOnly || data.parts[o.part].simple) && !(lockedPinned && locked(o)));
   const t = rng.weighted(pool, (o) => {
     const same = board.filter((b) => b.part === o.part).length;
     return (o.weight ?? 1) / (1 + same * 2);

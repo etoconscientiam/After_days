@@ -1,10 +1,13 @@
 import type { Game } from './game';
+import { RETIRED_UPGRADES } from '../data/upgrades';
 import type { Order } from './orders';
 import type { Habit } from './apprentice';
 import type { EstateSave } from './estate';
 
 /** Save format: a version, ids and numbers only. The bead in progress is not saved; its order goes back. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
+/** Older saves still open: version 2 had the old craft book (its purchases come back as coins). */
+const OLDEST = 2;
 
 /** uid, part, customer, reward, minGrade, noHoles, needs, simple, urgent, returned, base, rep (older saves stop at reward…returned). */
 type OrderRow = [number, string, string, number, string, number, string, number, number, number?, number?, number?];
@@ -102,10 +105,15 @@ export function serialize(g: Game): SaveData {
 }
 
 export function restore(g: Game, d: SaveData): boolean {
-  if (!d || d.v !== SAVE_VERSION) return false;
+  if (!d || d.v < OLDEST || d.v > SAVE_VERSION) return false;
   g.t = d.t;
   g.money = d.money;
-  g.owned = Object.fromEntries(d.owned.map((k) => [k, true]));
+  // What the craft book no longer sells is paid back at its price; what it never had is dropped.
+  const owned = d.owned.filter((k) => {
+    if (RETIRED_UPGRADES[k] !== undefined) g.money += RETIRED_UPGRADES[k];
+    return g.data.upgrades.some((u) => u.id === k);
+  });
+  g.owned = Object.fromEntries(owned.map((k) => [k, true]));
   g.flags = Object.fromEntries(d.flags.map((k) => [k, true]));
   g.ordersDone = d.ordersDone;
   g.introIndex = d.introIndex;

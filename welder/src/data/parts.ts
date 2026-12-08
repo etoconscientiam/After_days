@@ -305,6 +305,24 @@ const list: PartDef[] = [
     simple: false,
     frame: 300,
   },
+  {
+    // A gate hinge: a heavy forged strap cracked across the middle, and torn from its eye at the far end.
+    // Thick iron: it wants the current of two wheels.
+    id: 'hinge',
+    pieces: [
+      { kind: 'box', p: { w: 50, h: 10, d: 118 }, pos: [0, 5, 61], mat: 'rust' },
+      { kind: 'box', p: { w: 50, h: 10, d: 118 }, pos: [0, 5, -61], mat: 'dark' },
+      { kind: 'cyl', p: { r: 16, h: 62, seg: 10 }, pos: [0, 16, -136], rot: [0, 0, 90], mat: 'dark' },
+      { kind: 'cyl', p: { r: 6, h: 84, seg: 8 }, pos: [0, 16, -136], rot: [0, 0, 90], mat: 'steel' },
+      { kind: 'box', p: { w: 10, h: 3, d: 10 }, pos: [0, 11.5, 80], mat: 'steel' },
+      { kind: 'box', p: { w: 10, h: 3, d: 10 }, pos: [0, 11.5, -70], mat: 'steel' },
+    ],
+    seams: [line('crack', [-24, 10.8, 0], [24, 10.8, 0], [0, 1, 0]), line('eye', [-24, 11.4, -119.4], [24, 11.4, -119.4], [0, 1, 1])],
+    thick: 1.3,
+    burn: 2.6,
+    simple: false,
+    frame: 300,
+  },
 ];
 
 export const PARTS: Record<string, PartDef> = Object.fromEntries(list.map((p) => [p.id, p]));

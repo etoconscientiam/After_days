@@ -27,10 +27,12 @@ export const BOARD: OrderTemplate[] = [
   // Wheels: steady current from the jar.
   { part: 'wheel', customer: 'carter', reward: [10, 12], req: { needs: 'jar' }, weight: 2 },
   // Many seams round the work.
-  { part: 'cauldron', customer: 'northerner', reward: [12, 15], req: { minGrade: 'fair' }, weight: 2 },
-  { part: 'helmet', customer: 'guard', reward: [13, 16], req: { noHoles: true }, weight: 2 },
+  { part: 'cauldron', customer: 'northerner', reward: [12, 15], req: { minGrade: 'fair', needs: 'turntable' }, weight: 2 },
+  { part: 'helmet', customer: 'guard', reward: [13, 16], req: { noHoles: true, needs: 'turntable' }, weight: 2 },
+  // Thick forged iron: takes the current of two wheels.
+  { part: 'hinge', customer: 'guard', reward: [14, 18], req: { needs: 'wheel2' }, weight: 2 },
   // A made thing from before, brought up by the river: an iron cradle round it, and not a hole burnt.
-  { part: 'relic', customer: 'keeper', reward: [18, 22], req: { noHoles: true, minGrade: 'clean' }, weight: 2, after: 6 },
+  { part: 'relic', customer: 'keeper', reward: [18, 22], req: { noHoles: true, minGrade: 'clean', needs: 'sign' }, weight: 2 },
 ];
 
 /** Night order: the guard brings a broken section of the city gate's portcullis. */
