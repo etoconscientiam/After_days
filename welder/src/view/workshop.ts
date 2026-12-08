@@ -15,6 +15,7 @@ import {
   bigDialTex,
   counterTex,
   signTex,
+  photo,
 } from './textures';
 import type { GameData, CustomerLook } from '../data/types';
 
@@ -436,7 +437,8 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   bench.add(texBox(2.3, 0.012, 0.045, rustM, 0, TABLE + 0.002, -0.305, 0.25, true));
   bench.add(texBox(2.3, 0.14, 0.05, woodD, 0, TABLE - 0.12, -0.3, 0.4));
   for (const x of [-1.05, 1.05]) bench.add(texBox(0.1, TABLE - 0.07, 0.1, woodD, x, (TABLE - 0.07) / 2, -0.4, 0.5));
-  bench.add(texBox(0.8, 0.008, 0.54, lambert({ map: tx.steel, color: '#57534f' }), 0, TABLE + 0.002, -0.68, 0.3));
+  // The welding plate: one whole picture (old beads, spatter, heat tint, chalk), not a repeating tile.
+  bench.add(mesh(new THREE.BoxGeometry(0.8, 0.008, 0.54, 3, 1, 2), lambert({ map: photo('bench_plate'), color: '#5a5652' }), 0, TABLE + 0.002, -0.68));
   tag(bench, 'bench');
   scene.add(bench);
   pick.push(bench);

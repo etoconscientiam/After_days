@@ -3,7 +3,7 @@ Prepare the workshop's photo textures for the game's low-res look.
 
     python3 tools/textures/prep.py <folder with the 2048 px sources>
 
-Each source (seamless, 2048 px) is box-filtered down to 128 px (an exact 16x16 average, so the tiling
+Each source (seamless, 2048 px; WHOLE ones are single pictures) is box-filtered down to 128 px (an exact 16x16 average, so the tiling
 survives), its contrast lifted a little, and cut to a small palette without dithering. Textures used on
 small things also get a 64 px version. leather and burlap show a seam where they tile: they are shifted
 by half and their edges blended into the middle first. Writes assets/textures/<name>.png (and _64.png).
@@ -12,8 +12,16 @@ import sys, os
 from PIL import Image, ImageEnhance, ImageChops
 
 NAMES = ['floor_planks', 'bench_top', 'wall_brick', 'wall_plaster', 'stone_blocks', 'steel_plate', 'iron_rust',
-         'leather', 'burlap', 'copper_a', 'copper_b', 'timber_beam', 'pegboard']
-SMALL = {'iron_rust', 'leather', 'burlap', 'copper_a', 'copper_b', 'steel_plate'}
+         'leather', 'burlap', 'copper_a', 'copper_b', 'timber_beam', 'pegboard',
+         'bench_plate', 'tape_wrap', 'rubber_grip', 'forged_steel', 'glove_suede']
+SMALL = {'iron_rust', 'leather', 'burlap', 'copper_a', 'copper_b', 'steel_plate',
+         'tape_wrap', 'rubber_grip', 'forged_steel', 'glove_suede'}
+# Not tiles but whole pictures, at their own size: the welding table's top (80 x 54 cm, 3:2) gets about the
+# texel density of the room's 30 cm tiles.
+WHOLE = {'bench_plate': (300, 200)}
+# Contrast per texture where the default is too loud: the plate is the backdrop of every job, so its chalk and
+# old beads must stay quieter than the part on it.
+CONTRASTS = {'bench_plate': 0.7}
 UNSEAM = {'leather', 'burlap'}
 COLORS = 28
 CONTRAST = 1.18
@@ -37,9 +45,9 @@ def unseam(im: Image.Image) -> Image.Image:
     return im
 
 
-def prep(src: Image.Image, size: int) -> Image.Image:
-    im = src.resize((size, size), Image.Resampling.BOX)
-    im = ImageEnhance.Contrast(im).enhance(CONTRAST)
+def prep(src: Image.Image, size, contrast: float = CONTRAST) -> Image.Image:
+    im = src.resize(size if isinstance(size, tuple) else (size, size), Image.Resampling.BOX)
+    im = ImageEnhance.Contrast(im).enhance(contrast)
     return im.quantize(colors=COLORS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
 
 
@@ -55,7 +63,7 @@ def main() -> None:
         im = Image.open(p).convert('RGB')
         if n in UNSEAM:
             im = unseam(im)
-        prep(im, 128).save(os.path.join(out_dir, n + '.png'), optimize=True)
+        prep(im, WHOLE.get(n, 128), CONTRASTS.get(n, CONTRAST)).save(os.path.join(out_dir, n + '.png'), optimize=True)
         if n in SMALL:
             prep(im, 64).save(os.path.join(out_dir, n + '_64.png'), optimize=True)
         print(n)

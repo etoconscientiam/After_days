@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lambert } from './ps1';
 import { SKIN } from '../skin/default';
-import type { Textures } from './textures';
+import { photo, type Textures } from './textures';
 import { holdingHand, gripFrame, type Hand } from './hand';
 
 const Y = new THREE.Vector3(0, 1, 0);
@@ -66,7 +66,7 @@ export class Tools {
   private q = new THREE.Quaternion();
 
   constructor(tx: Textures) {
-    const dark = lambert({ color: '#161514' });
+    const dark = lambert({ map: photo('rubber_grip_64'), color: '#605a56' });
     // The holder, in its own frame: the jaws at the origin, the insulated handle running along +y across
     // the palm, the forearm leaving the fist along +x. The rod is clamped in the jaws at an angle and points
     // down into the work (set each frame).
@@ -89,7 +89,7 @@ export class Tools {
     lever.position.set(0.02, 0.08, -0.015);
     lever.rotation.z = -0.15;
     this.grip.add(lever);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.14, 6), lambert({ color: '#2a2420' }));
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.14, 6), lambert({ map: photo('tape_wrap_64'), color: '#a09894' }));
     handle.position.y = 0.12;
     this.grip.add(handle);
     const hr = holdingHand(0.019, 0.12, 0, false, 25);
@@ -105,7 +105,7 @@ export class Tools {
     this.group.add(this.holder);
 
     // Chipping hammer: the point at the origin, handle along +y to the hand.
-    const metal = lambert({ map: tx.iron, color: '#d0d0d0' });
+    const metal = lambert({ map: photo('forged_steel_64'), color: '#8c8884' });
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.018, 0.018), metal);
     head.position.set(0.045, 0.014, 0);
     const tipG = new THREE.ConeGeometry(0.009, 0.024, 4);
@@ -122,7 +122,7 @@ export class Tools {
     this.group.add(this.hammer);
 
     // Left arm with tongs: the jaws at the origin, the handles along +y into the fist.
-    const tongM = lambert({ map: tx.iron, color: '#b8b4b0' });
+    const tongM = lambert({ map: photo('forged_steel_64'), color: '#a8a4a0' });
     for (const s of [-1, 1]) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.18, 0.007), tongM);
       bar.position.set(s * 0.012, 0.09, 0);

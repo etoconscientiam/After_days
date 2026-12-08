@@ -102,10 +102,10 @@ let shared: HandMats | null = null;
 export function handMats(): HandMats {
   return (shared ??= {
     // Fingers a shade lighter than the back of the hand, the tips darker (worn, sooty): the fist reads as fingers.
-    glove: lambert({ map: photo('leather_64'), color: '#a88870', flatShading: true }),
-    gloveD: lambert({ map: photo('leather_64'), color: '#80644e', flatShading: true }),
-    palm: lambert({ map: photo('leather_64'), color: '#6a5240', flatShading: true }),
-    cuff: lambert({ map: photo('leather_64'), color: '#6a5240', flatShading: true }),
+    glove: lambert({ map: photo('glove_suede_64'), color: '#a89a88', flatShading: true }),
+    gloveD: lambert({ map: photo('glove_suede_64'), color: '#7c6e5e', flatShading: true }),
+    palm: lambert({ map: photo('glove_suede_64'), color: '#685a4a', flatShading: true }),
+    cuff: lambert({ map: photo('glove_suede_64'), color: '#685a4a', flatShading: true }),
     band: lambert({ color: '#7a2418', flatShading: true }),
     sleeve: lambert({ color: '#3e3430', flatShading: true }),
   });
