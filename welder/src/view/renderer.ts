@@ -49,6 +49,8 @@ uniform float uDofMax;
 uniform float uCA;
 uniform float uGrain;
 uniform float uTime;
+uniform sampler2D tOutline;
+uniform float uOutline;
 varying vec2 vUv;
 
 float linD(vec2 uv) {
@@ -117,6 +119,28 @@ void main() {
     c.r += texture2D(tScene, uvc + off).r - base.r;
     c.b += texture2D(tScene, uvc - off).b - base.b;
     c = max(c, 0.0);
+  }
+  // Ink line round the things on the bench (the job, the holder, the hammer): where one of them is the
+  // nearest surface and a neighbour is not, or lies well behind it, or turns sharply away.
+  if (uOutline > 0.0) {
+    vec4 o = texture2D(tOutline, uvc);
+    float dS = linD(uvc);
+    bool mine = o.r > 0.0 && abs(o.r - dS) < 0.03 * dS + 0.002;
+    if (mine) {
+      float edge = 0.0;
+      for (int k = 0; k < 4; k++) {
+        vec2 off = k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(-1.0, 0.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+        vec2 nuv = uvc + off / uRes;
+        vec4 on = texture2D(tOutline, nuv);
+        float dN = linD(nuv);
+        bool other = !(on.r > 0.0 && abs(on.r - dN) < 0.03 * dN + 0.002);
+        if (other && dN > o.r * 1.003 + 0.003) edge = 1.0;
+        if (!other && on.r > o.r * 1.12) edge = 1.0;
+        if (!other && dot(on.gba, o.gba) < 0.15) edge = max(edge, 0.7);
+      }
+      // Linear light before tone mapping: the line has to go almost to zero to read near-black.
+      c *= 1.0 - edge * uOutline;
+    }
   }
   // Ambient occlusion, softened with a small cross blur: corners, creases and contact go dark.
   vec2 tx = 1.0 / uRes;
@@ -207,10 +231,10 @@ void main() {
 
   float vig = 1.0 - uVignette * dot(q, q) * 1.2;
   c *= vig;
-  // Film grain, thicker in the dark.
+  // Film grain, only in the shadows (none on the work or the seam).
   float gl = dot(c, vec3(0.3, 0.6, 0.1));
   float gn = fract(sin(dot(pix + fract(uTime * 7.31) * vec2(97.0, 61.0), vec2(12.9898, 78.233))) * 43758.5453);
-  c += (gn - 0.5) * uGrain * (1.0 - 0.7 * gl);
+  c += (gn - 0.5) * uGrain * (1.0 - smoothstep(0.04, 0.22, gl));
   c *= 1.0 - uFade;
 
   float d = (bayer4(pix) - 0.5) * uDither;
@@ -324,6 +348,11 @@ export class LowRes {
   private focusRT: THREE.WebGLRenderTarget[];
   private focus: THREE.ShaderMaterial;
   private focusI = 0;
+  /** What gets the ink line: these subtrees (minus `outlineSkip`), drawn again into a buffer of depth and normal. */
+  readonly outlineRoots: THREE.Object3D[] = [];
+  readonly outlineSkip = new Set<THREE.Object3D>();
+  private outlineRT: THREE.WebGLRenderTarget;
+  private outlineMat: THREE.ShaderMaterial;
   private lastT = 0;
   /** Where on the screen the eye looks (0..1), for the focus. */
   readonly focusAt = new THREE.Vector2(0.5, 0.5);
@@ -358,6 +387,23 @@ export class LowRes {
         uProj: { value: 200 },
         uRadius: { value: SKIN.post.aoRadius },
       },
+    });
+    this.outlineRT = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, generateMipmaps: false });
+    this.outlineMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        varying float vD;
+        varying vec3 vN;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vD = -mv.z;
+          vN = normalize(normalMatrix * normal);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying float vD;
+        varying vec3 vN;
+        void main() { gl_FragColor = vec4(vD, normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0)); }`,
+      side: THREE.DoubleSide,
     });
     const one = { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false };
     this.focusRT = [new THREE.WebGLRenderTarget(1, 1, one), new THREE.WebGLRenderTarget(1, 1, one)];
@@ -436,6 +482,8 @@ export class LowRes {
         uCA: { value: SKIN.post.ca },
         uGrain: { value: SKIN.post.grain },
         uTime: { value: 0 },
+        tOutline: { value: null },
+        uOutline: { value: SKIN.post.outline },
       },
     });
     const tri = new THREE.BufferGeometry();
@@ -499,7 +547,45 @@ export class LowRes {
       r.setRenderTarget(this.blurA);
       r.render(this.passScene, this.postCam);
     }
+    this.renderOutline(scene, camera);
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.postScene, this.postCam);
+  }
+
+  /** Depth and normal of the outlined things only (layer 1), for the ink line in the last pass. */
+  private renderOutline(scene: THREE.Scene, camera: THREE.Camera): void {
+    const on = this.outlineRoots.length > 0 && SKIN.post.outline > 0;
+    this.post.uniforms.tOutline.value = this.outlineRT.texture;
+    this.post.uniforms.uOutline.value = on ? SKIN.post.outline : 0;
+    if (!on) return;
+    const skip = this.outlineSkip;
+    const mark = (o: THREE.Object3D, inSkip: boolean) => {
+      const sk = inSkip || skip.has(o);
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        const mat = m.material as THREE.Material;
+        if (!sk && o.visible && !mat.transparent && mat.blending !== THREE.AdditiveBlending) o.layers.enable(1);
+        else o.layers.disable(1);
+      }
+      for (const c of o.children) mark(c, sk);
+    };
+    for (const r of this.outlineRoots) mark(r, false);
+    const r = this.renderer;
+    const mask = camera.layers.mask;
+    const bg = scene.background, fog = scene.fog, ov = scene.overrideMaterial;
+    const cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+    camera.layers.set(1);
+    scene.background = null;
+    scene.fog = null;
+    scene.overrideMaterial = this.outlineMat;
+    r.setClearColor(0x000000, 0);
+    r.setRenderTarget(this.outlineRT);
+    r.clear();
+    r.render(scene, camera);
+    camera.layers.mask = mask;
+    scene.background = bg;
+    scene.fog = fog;
+    scene.overrideMaterial = ov;
+    r.setClearColor(cc, ca);
   }
 }

@@ -73,7 +73,7 @@ export const SKIN = {
   dust: false,
   post: {
     exposure: 1.45,
-    vignette: 0.7,
+    vignette: 0.15,
     /** Ambient occlusion strength 0..1 and its reach in metres. */
     ao: 0.75,
     aoRadius: 0.12,
@@ -91,8 +91,10 @@ export const SKIN = {
     dofMax: 3.2,
     /** Colour fringes at the frame's corners, render pixels. */
     ca: 1.4,
-    /** Film grain. */
-    grain: 0.045,
+    /** Film grain (only in the shadows). */
+    grain: 0.03,
+    /** Ink line round the things on the bench, 0..1. */
+    outline: 0.96,
   },
 };
 

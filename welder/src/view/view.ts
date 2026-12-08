@@ -172,6 +172,11 @@ export class View {
     this.tx = makeTextures();
     this.ws = buildWorkshop(this.tx, game.data, t('sign.shelf'));
     this.tools = new Tools(this.tx);
+    // The ink line goes round the job and the tools, not the hands that hold them.
+    this.lr.outlineRoots.push(this.partRoot, this.tools.holder, this.tools.hammer, this.tools.left);
+    for (const h of [this.tools.handR, this.tools.handH, this.tools.handL]) this.lr.outlineSkip.add(h.root);
+    // The rod is a few pixels thin: a line round it would swallow it.
+    this.lr.outlineSkip.add(this.tools.rod);
     this.rig = new CameraRig(this.lr.w / this.lr.h);
     this.partRoot.position.copy(BENCH);
     this.partRoot.rotation.y = PART_ROT;
