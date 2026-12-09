@@ -76,7 +76,7 @@ export class Autopilot {
         }
         // At the end of an open joint the hand stays a moment to fill the crater.
         // (as long as the machine's gear lays a crater's worth: shorter the faster it runs).
-        const end = sr.closed ? sr.len + 0.5 : sr.len + (v * 0.35) / Math.max(1, g.playerStats.gear * g.turbo * (g.playerStats.autoTempo ? 0.3 : 1));
+        const end = sr.closed ? sr.len + 0.5 : sr.len + (v * 0.35) / Math.max(1, g.playerStats.gear * g.turbo * (g.playerStats.autoTempo ? 0.3 : 1) * Math.pow(Math.max(1, g.power.I), 1.2));
         if (this.s >= end || (sr.filled && sr.closed) || (!b.arc.lit && !b.arc.stuck)) {
           this.phase = 'face';
           this.wait = 0.08;
