@@ -26,12 +26,14 @@ interface Skill {
   rods: string[];
   /** Human thinking time around each job (looking, deciding). */
   think: number;
+  /** Uses the buy-up: buys cards, mends them, sells them in the window. */
+  flips?: boolean;
 }
 
 const SKILLS: Record<string, Skill> = {
-  good: { name: 'good', speedMul: 1.0, speedNoise: 0.12, lat: 1.0, Ltol: 0.7, reaction: 0.35, aim: 0.7, chipEvery: 0.28, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 1.2 },
-  average: { name: 'average', speedMul: 1.15, speedNoise: 0.3, lat: 2.4, Ltol: 1.1, reaction: 0.55, aim: 1.0, chipEvery: 0.36, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 2.6 },
-  poor: { name: 'poor', speedMul: 1.65, speedNoise: 0.5, lat: 4.5, Ltol: 1.8, reaction: 0.8, aim: 1.4, chipEvery: 0.45, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 3.5 },
+  good: { name: 'good', speedMul: 1.0, speedNoise: 0.12, lat: 1.0, Ltol: 0.7, reaction: 0.35, aim: 0.7, chipEvery: 0.28, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'autodark', 'paint', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 1.2, flips: true },
+  average: { name: 'average', speedMul: 1.15, speedNoise: 0.3, lat: 2.4, Ltol: 1.1, reaction: 0.55, aim: 1.0, chipEvery: 0.36, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'autodark', 'paint', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 2.6, flips: true },
+  poor: { name: 'poor', speedMul: 1.65, speedNoise: 0.5, lat: 4.5, Ltol: 1.8, reaction: 0.8, aim: 1.4, chipEvery: 0.45, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'autodark', 'paint', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 3.5 },
 };
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -82,12 +84,30 @@ export function run(skill: Skill, seed: number, verbose: boolean, setup?: (g: Ga
     if (wait > 0) wait -= dt;
     else if (b.stage === 'empty') {
       for (const id of skill.buys) if (!g.owned[id] && DATA.upgrades.some((u) => u.id === id) && !g.whyNot(id).length) { g.queue({ type: 'buy', id }); wait = skill.think; break; }
-      // The best pack of rods there is (the shelf remembers it).
-      // Rods: keep a pack of the best kind it can afford in hand; plain ones when short.
-      if (!(g.rods[g.rodPick] > 0) || g.rodPick === 'stub') {
-        const want = [...skill.rods].reverse().find((id) => { const d = g.data.rods.find((r) => r.id === id)!; return g.money >= d.pack + 200; }) ?? 'plain';
-        const d = g.data.rods.find((r) => r.id === want)!;
-        if (g.money >= d.pack) g.queue({ type: 'rodBuy', id: want });
+      // Rods: a pack of the best kind that leaves money for the next thing on the list; plain ones when short.
+      if (wait <= 0) {
+        const next = skill.buys.find((id) => !g.owned[id] && DATA.upgrades.some((u) => u.id === id));
+        const keep = next ? (DATA.upgrades.find((u) => u.id === next)!.cost) * 0.5 : 0;
+        const rank = (id: string) => skill.rods.indexOf(id);
+        const have = (g.rods[g.rodPick] ?? 0) > 0 ? rank(g.rodPick) : -1;
+        const want = [...skill.rods].reverse().find((id) => { const d = g.data.rods.find((r) => r.id === id)!; return g.money >= d.pack + keep; });
+        if (want && (rank(want) > have || (g.rods[g.rodPick] ?? 0) < 2)) {
+          if (!((g.rods[want] ?? 0) >= 2)) g.queue({ type: 'rodBuy', id: want });
+          if (g.rodPick !== want) g.queue({ type: 'rodPick', id: want });
+        } else if (have < 0 && g.money >= 60) g.queue({ type: 'rodBuy', id: 'plain' });
+      }
+      // Buy-up: a card worth mending when there is money to spare; mend it when the board pays less.
+      if (wait <= 0 && skill.flips && g.marketOpen()) {
+        const m = g.market;
+        const next = skill.buys.find((id) => !g.owned[id] && DATA.upgrades.some((u) => u.id === id));
+        const keep = next ? (DATA.upgrades.find((u) => u.id === next)!.cost) * 0.25 : 0;
+        const best = [...m.offers].filter((o) => o.demand >= 0.9).sort((a, c) => (c.fair - c.cost) - (a.fair - a.cost))[0];
+        if (best && m.stash.length < BALANCE.flip.stash && g.money >= best.cost + keep) { g.queue({ type: 'flipBuy', uid: best.uid }); wait = skill.think; }
+        else if (m.stash.length && !g.flipWhyNot() && !g.pile) {
+          const top = Math.max(0, ...g.board.filter((o) => g.canTake(o).ok).map((o) => o.reward));
+          const st = m.stash[0];
+          if (st.fair * 0.9 > top) { g.queue({ type: 'flipTake', uid: st.uid }); wait = skill.think * 1.5; }
+        }
       }
       // The apprentice's jobs wait in the house: walk to the map on the wall and sell them.
       if (wait <= 0 && g.estate.home.length) { g.queue({ type: 'sell', at: 'home' }); wait = skill.think * 2; }
@@ -251,6 +271,15 @@ if (args.includes('--pace')) {
         const b = g.player;
         const r = g.receiptFor(b);
         rows.push({ n: g.ordersDone, t: g.t, part: e.part, q: b.quality, pay: e.pay, rc: r ? `${r.base}×${r.seam.toFixed(2)}×${r.tier.toFixed(2)}×${r.rep.toFixed(2)}${r.req !== 1 ? '×' + r.req : ''}${r.floor ? ' min' : ''}` : '', buy: [] });
+      });
+      const note = (x: string) => { if (rows.length) rows[rows.length - 1].buy.push(x); };
+      g.bus.on('flipShelved', (e) => note(`mend:${e.part}→${e.worth}`));
+      g.bus.on('flipSold', (e) => note(`sold:${e.part}+${e.price}`));
+      g.bus.on('market', () => { const st = g.market.stash.map((o) => o.part + '-' + o.cost).join('/'); if (st !== lastStash) { lastStash = st; if (st) note('card:' + st); } });
+      let lastStash = '';
+      g.bus.on('rodsChanged', () => {
+        const last = rows[rows.length - 1];
+        if (last) last.buy.push('rods:' + Object.entries(g.rods).filter(([, n]) => n > 0).map(([k, n]) => k + n).join('/'));
       });
       g.bus.on('bought', (e) => {
         if (rows.length) rows[rows.length - 1].buy.push(e.id);
