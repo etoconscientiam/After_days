@@ -119,6 +119,11 @@ export const BALANCE = {
    * The hand gets set with the jobs: the first weld is hard, by the third the tempo forgives noticeably
    * (filler and heat partly follow the travel; 1 = the evened tempo of the machine). By orders done.
    */
+  /**
+   * The heat bar by the holder: the hottest metal around the puddle as a share of where the part burns
+   * through. Measured off the master's hand: right tempo keeps it near 0.5; slow, near 0.65; crawling, 0.85 (holes).
+   */
+  gauge: { heatLo: 0.46, heatHi: 0.7, burnAt: 0.8, offMM: 4 },
   assist: {
     tempo: [0, 0.35, 0.6] as number[],
     /** The arc lengthens as the rod burns this much slower at full assist. */

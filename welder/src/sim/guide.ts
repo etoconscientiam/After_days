@@ -75,14 +75,7 @@ export function computeGuide(g: Game, out: Guide): Guide {
           out.hint = 'maskDown';
           return out;
         }
-        if (learning) {
-          out.target = 'arc';
-          if (c.long > 0.7) out.hint = 'arcLong';
-          else if (c.short > 0.5) out.hint = 'arcShort';
-          else if (c.fast > 0.6) out.hint = 'tooFast';
-          else if (c.slow > 0.9) out.hint = 'tooSlow';
-          else out.target = '';
-        }
+        // Arc height, tempo and heat: the gauges by the holder say what is wrong.
         return out;
       }
       if (c.maskDownDark > 3 && learning) {

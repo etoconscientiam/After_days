@@ -479,6 +479,16 @@ html, body {
 #gauges .needle { position: absolute; left: calc(var(--px) * -3); right: calc(var(--px) * -3); height: calc(var(--px) * 2); margin-bottom: calc(var(--px) * -1); background: #d8ffb0; box-shadow: 0 0 calc(var(--px) * 3) #a0ff70; }
 #gauges .g.off .needle { background: #ff7a50; box-shadow: 0 0 calc(var(--px) * 3) #ff5030; }
 #gauges .g.off { border-color: #c86a40; }
+/* Heat: the top of the bar is where it burns through; it blinks when the needle is in it. */
+#gauges .zone { display: none; position: absolute; left: 0; right: 0; bottom: 80%; top: 0; background: rgba(220, 60, 30, 0.45); }
+#gauges .heat .zone { display: block; }
+#gauges .heat.burn { animation: gburn 0.25s steps(2) infinite; }
+@keyframes gburn { 50% { border-color: #ff4020; background: rgba(120, 20, 8, 0.85); } }
+/* The one thing going wrong, under the bars. */
+#gauges .warn { position: absolute; top: calc(100% + 1.5em + var(--px) * 4); left: 0; white-space: nowrap; font-weight: 400; font-size: 1.2em; color: #ffd890; text-shadow: 0 0 var(--px) #000, 0 0 calc(var(--px) * 2) #000, 0 0 calc(var(--px) * 4) #000; }
+#gauges .warn:empty { display: none; }
+#gauges .warn.bad { color: #ff7050; animation: gwarn 0.5s steps(2) infinite; }
+@keyframes gwarn { 50% { color: #ffc0a0; } }
 #gauges span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: calc(var(--px) * 2); font-size: 1em; color: #e8d8b8; text-shadow: 0 0 var(--px) #000, 0 0 calc(var(--px) * 2) #000; white-space: nowrap; }
 
 #sub {

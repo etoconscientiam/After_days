@@ -89,6 +89,11 @@ export class View {
   private beadStreak = 0;
   /** The tempo the gauge shows (smoothed share of the right speed). */
   private spShown = 1;
+  private heatShown = 0;
+  /** The warning under the gauges: what's shown, what wants to be, and for how long it has. */
+  private warnShown = '';
+  private warnWant = '';
+  private warnT = 0;
   /** Seconds of arc in the very first job (the father speaks up if nothing else made him). */
   private fatherT = 0;
 
@@ -452,7 +457,7 @@ export class View {
     this.clearPart();
     this.ui.say('', 0);
     this.ui.clearStamp();
-    this.ui.setGauges(null, null, 0, 0);
+    this.ui.setGauges(null, '', false, 0, 0);
     this.chipStreak = 0;
     this.sweeps.length = 0;
     this.custLinger = 0;
@@ -1681,9 +1686,9 @@ export class View {
     this.placeOverlay();
     this.updateTour();
     this.updateCoins(dt);
-    // Gauges by the holder: arc length and tempo, always there.
-    if (lit && this.rig.mode !== 'walk') {
-      const A = BALANCE.arc;
+    // Gauges by the holder: arc height, tempo and the heat of the puddle, always there; under them, what's wrong.
+    if (lit && this.rig.mode !== 'walk' && this.part) {
+      const A = BALANCE.arc, G = BALANCE.gauge;
       // Arc length on 0..5 mm; tempo as a share of the right speed on a log scale ×¼..×4 (the middle is right).
       const arcK = a.L / 5;
       const vI = g.idealSpeed(b);
@@ -1691,15 +1696,68 @@ export class View {
       const k = 1 - Math.exp(-dt * 6);
       this.spShown += (a.v / Math.max(0.1, vI) - this.spShown) * k;
       const [lo, hi] = g.tempoBand();
+      // Heat: the hottest metal around the puddle (where it would burn through), as a share of burning through.
+      let heat = 0;
+      const sr = a.onSeam ? b.seams[a.seam] : null;
+      if (sr) {
+        const c = sr.cellAt(a.s);
+        for (let cc = c - 4; cc <= c + 4; cc++) {
+          const j = sr.closed ? ((cc % sr.n) + sr.n) % sr.n : cc;
+          if (j >= 0 && j < sr.n && sr.heat[j] > heat) heat = sr.heat[j];
+        }
+        heat /= b.part ? b.part.burn : 2.5;
+      }
+      this.heatShown += (heat - this.heatShown) * (1 - Math.exp(-dt * 10));
+      const hS = this.heatShown;
+      // What's wrong, worst first. Heat and tempo get a moment to settle after the strike.
+      const settled = a.litTime > 0.6;
+      const want = !a.onSeam
+        ? 'off'
+        : hS >= G.burnAt
+          ? 'burn'
+          : Math.abs(a.d) > G.offMM
+            ? 'edge'
+            : a.L > A.goodHi
+              ? 'long'
+              : a.L < A.goodLo
+                ? 'short'
+                : !settled
+                  ? ''
+                  : hS > G.heatHi
+                    ? 'hot'
+                    : hS < G.heatLo
+                      ? 'cold'
+                      : this.spShown < lo
+                        ? 'slow'
+                        : this.spShown > hi
+                          ? 'fast'
+                          : '';
+      // A word shows after a beat and stays a beat, so it doesn't flicker; going off the seam or burning shows at once.
+      if (want !== this.warnWant) {
+        this.warnWant = want;
+        this.warnT = 0;
+      } else this.warnT += dt;
+      const urgent = want === 'off' || want === 'burn';
+      if (want !== this.warnShown && (urgent || this.warnT > (want ? 0.25 : 0.5))) this.warnShown = want;
+      const bad = this.warnShown === 'off' || this.warnShown === 'burn' || this.warnShown === 'edge';
       // The gauges sit by the holder: at the cursor, or (the master's hand in the showcase) by the rod.
       const gp = this.showcase ? this.toScreen(this.lastPartTip) : null;
       this.ui.setGauges(
-        { v: arcK, lo: A.goodLo / 5, hi: A.goodHi / 5 },
-        { v: lg(this.spShown), lo: lg(lo), hi: lg(hi) },
+        {
+          arc: { v: arcK, lo: A.goodLo / 5, hi: A.goodHi / 5 },
+          speed: { v: lg(this.spShown), lo: lg(lo), hi: lg(hi) },
+          heat: { v: hS, lo: G.heatLo, hi: G.heatHi },
+        },
+        this.warnShown,
+        bad,
         gp ? gp[0] + 40 * this.scale : this.mouse.x,
         gp ? gp[1] : this.mouse.y,
       );
-    } else this.ui.setGauges(null, null, 0, 0);
+    } else {
+      this.ui.setGauges(null, '', false, 0, 0);
+      this.heatShown = 0;
+      this.warnShown = this.warnWant = '';
+    }
     this.stagesT -= dt;
     if (this.stagesT <= 0) {
       this.stagesT = 0.12;
@@ -1718,11 +1776,11 @@ export class View {
     const atBench = this.rig.mode !== 'walk' && !this.ui.modal && !this.ui.endOpen && this.started;
     let state: '' | 'ok' | 'near' | 'away' | 'chip' = '';
     const P = this.aimProj;
-    if (atBench && this.part && b.stage === 'weld' && !a.lit && this.torch.has && b.swap <= 0) {
+    if (atBench && this.part && b.stage === 'weld' && (!a.lit || !a.onSeam) && this.torch.has && b.swap <= 0) {
       nearestSeam(b, this.torch.x, this.torch.y, this.torch.z, -1, P, true);
       if (P.seam < 0 || P.dist > BALANCE.weld.strikeRadius * 2.6) nearestSeam(b, this.torch.x, this.torch.y, this.torch.z, -1, P);
       const R = BALANCE.weld.strikeRadius;
-      if (P.seam >= 0 && P.dist < R * 2.6) state = !canReach(b, P.seam, P.s) ? 'away' : P.dist <= R ? 'ok' : 'near';
+      if (P.seam >= 0 && P.dist < R * 2.6) state = !canReach(b, P.seam, P.s) ? 'away' : P.dist <= R && !a.lit ? 'ok' : 'near';
     }
     // Chipping: the hammer's mark sits on the nearest slag under the cursor.
     if (atBench && this.part && b.stage === 'chip' && this.torch.has) {

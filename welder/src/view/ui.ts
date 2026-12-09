@@ -731,38 +731,51 @@ export class UI {
   /** Gauges by the holder while the arc burns: arc length and travel speed, each with its green band. */
   private gaugeEl = (() => {
     const g = el('div', 'gauges');
-    g.innerHTML = `<div class="g arc"><i class="band"></i><i class="needle"></i><span>${''}</span></div><div class="g spd"><i class="band"></i><i class="needle"></i><span></span></div>`;
+    const bar = (k: string) => `<div class="g ${k}"><i class="zone"></i><i class="band"></i><i class="needle"></i><span></span></div>`;
+    g.innerHTML = bar('arc') + bar('spd') + bar('heat') + '<b class="warn"></b>';
     return g;
   })();
+  private warnKey = '';
   private gaugeMounted = false;
 
-  setGauges(arc: Gauge | null, speed: Gauge | null, x: number, y: number): void {
+  /**
+   * The gauges by the holder: arc height, tempo and heat of the puddle, each a bar with its green band.
+   * `warn` is the one thing going wrong right now (an i18n key under 'warn.'), red when it spoils the work.
+   */
+  setGauges(g: { arc: Gauge; speed: Gauge; heat: Gauge } | null, warn: string, bad: boolean, x: number, y: number): void {
     if (!this.gaugeMounted) {
       this.root.append(this.gaugeEl);
       this.gaugeMounted = true;
-      const [ga, gs] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
+      const [ga, gs, gh] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
       ga.querySelector('span')!.textContent = t('gauge.arc');
       gs.querySelector('span')!.textContent = t('gauge.speed');
+      gh.querySelector('span')!.textContent = t('gauge.heat');
     }
-    const show = arc !== null || speed !== null;
-    this.gaugeEl.style.display = show ? 'flex' : 'none';
-    if (!show) return;
+    this.gaugeEl.style.display = g ? 'flex' : 'none';
+    if (!g) return;
     this.gaugeEl.style.left = x + 'px';
     this.gaugeEl.style.top = y + 'px';
-    const [ga, gs] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
+    const [ga, gs, gh] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
     const pc = (v: number) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`;
-    const set = (g: HTMLElement, v: Gauge | null) => {
-      g.style.display = v === null ? 'none' : 'block';
-      if (v === null) return;
-      const band = g.querySelector<HTMLElement>('.band')!;
+    const set = (el: HTMLElement, v: Gauge) => {
+      const band = el.querySelector<HTMLElement>('.band')!;
       band.style.bottom = pc(v.lo);
       band.style.height = pc(v.hi - v.lo);
-      g.querySelector<HTMLElement>('.needle')!.style.bottom = pc(v.v);
-      g.classList.toggle('off', v.v < v.lo || v.v > v.hi);
+      el.querySelector<HTMLElement>('.needle')!.style.bottom = pc(v.v);
+      el.classList.toggle('off', v.v < v.lo || v.v > v.hi);
     };
-    set(ga, arc);
-    set(gs, speed);
+    set(ga, g.arc);
+    set(gs, g.speed);
+    set(gh, g.heat);
+    gh.classList.toggle('burn', g.heat.v >= BALANCE.gauge.burnAt);
+    const w = this.gaugeEl.querySelector<HTMLElement>('.warn')!;
+    if (warn !== this.warnKey) {
+      this.warnKey = warn;
+      w.textContent = warn ? t('warn.' + warn) : '';
+    }
+    w.classList.toggle('bad', bad);
   }
+
 
   /** The rod in the holder: a bar of what's left, red when it's nearly gone; hidden with no job on the bench. */
   setRod(show: boolean, remain: number, swapping: boolean): void {
