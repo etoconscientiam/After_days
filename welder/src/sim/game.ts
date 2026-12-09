@@ -673,7 +673,7 @@ export class Game {
     if (level === 3) this.flags.board = true;
     this.ordersDone = Math.max(this.ordersDone, level === 3 ? 8 : level === 2 ? 3 : 0);
     const was = this.money;
-    this.money = level === 1 ? 0 : level === 2 ? 10 : 60;
+    this.money = level === 1 ? 0 : level === 2 ? 1000 : 6000;
     this.appState = this.owned.apprentice ? (this.habit ? 'idle' : 'watching') : 'away';
     this.bus.emit('apprentice', { state: this.appState });
     if (this.owned.guild && !this.pile) this.refillPile();

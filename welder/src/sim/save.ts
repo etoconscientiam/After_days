@@ -5,8 +5,9 @@ import type { Habit } from './apprentice';
 import type { EstateSave } from './estate';
 
 /** Save format: a version, ids and numbers only. The bead in progress is not saved; its order goes back. */
-export const SAVE_VERSION = 3;
-/** Older saves still open: version 2 had the old craft book (its purchases come back as coins). */
+export const SAVE_VERSION = 4;
+/** Older saves still open: version 2 had the old craft book (its purchases come back as coins); before 4 money
+ * was in whole coins, now in coppers (an old coin is a silver). */
 const OLDEST = 2;
 
 /** uid, part, customer, reward, minGrade, noHoles, needs, simple, urgent, returned, base, rep (older saves stop at reward…returned). */
@@ -46,14 +47,14 @@ function row(o: Order): OrderRow {
   return [o.uid, o.part, o.customer, o.reward, o.req.minGrade ?? '', o.req.noHoles ? 1 : 0, o.req.needs ?? '', o.simple ? 1 : 0, o.urgent ? 1 : 0, o.ret ? 1 : 0, o.base, o.rep];
 }
 
-function unrow(r: OrderRow): Order {
+function unrow(r: OrderRow, k = 1): Order {
   return {
     uid: r[0],
     part: r[1],
     customer: r[2],
-    reward: r[3],
+    reward: r[3] * k,
     // An older save kept only the price as pinned up: that is the base, on the name as it was.
-    base: r[10] ?? r[3],
+    base: (r[10] ?? r[3]) * k,
     rep: r[11] ?? 1,
     req: {
       ...(r[4] ? { minGrade: r[4] as Order['req']['minGrade'] } : {}),
@@ -106,8 +107,10 @@ export function serialize(g: Game): SaveData {
 
 export function restore(g: Game, d: SaveData): boolean {
   if (!d || d.v < OLDEST || d.v > SAVE_VERSION) return false;
+  // Coins of an older save become silvers.
+  const k = d.v < 4 ? 100 : 1;
   g.t = d.t;
-  g.money = d.money;
+  g.money = d.money * k;
   // What the craft book no longer sells is paid back at its price; what it never had is dropped.
   const owned = d.owned.filter((k) => {
     if (RETIRED_UPGRADES[k] !== undefined) g.money += RETIRED_UPGRADES[k];
@@ -120,25 +123,30 @@ export function restore(g: Game, d: SaveData): boolean {
   g.uid = d.uid;
   // Orders for parts this build doesn't have (an older save) are dropped.
   const known = (o: Order) => !!g.data.parts[o.part] && !!g.data.customers[o.customer];
-  g.pile = d.pile ? unrow(d.pile) : null;
+  g.pile = d.pile ? unrow(d.pile, k) : null;
   if (g.pile && !known(g.pile)) g.pile = null;
   if (g.pile?.urgent) g.flags.finaleQueued = true;
-  g.board = d.board.map(unrow).filter(known);
+  g.board = d.board.map((r) => unrow(r, k)).filter(known);
   g.nextArrival = d.nextArrival;
   g.habit = d.habit;
   g.appState = d.app as Game['appState'];
   g.rng.restore(d.rng);
   g.rebindRng();
   g.log = d.log;
+  if (k !== 1) {
+    g.log.earned *= k;
+    g.log.apprenticeEarned *= k;
+  }
   g.power.flow = d.power[0];
   g.power.wheel = d.power[1];
   g.visits = { ...(d.visits ?? {}) };
   g.lastGrade = { ...(d.lastGrade ?? {}) } as Game['lastGrade'];
-  g.returns = (d.returns ?? []).map(([dt, r]) => ({ at: d.t + dt, o: unrow(r) })).filter((x) => known(x.o));
+  g.returns = (d.returns ?? []).map(([dt, r]) => ({ at: d.t + dt, o: unrow(r, k) })).filter((x) => known(x.o));
   g.tierPick = d.tier ?? 1;
   g.recalc();
   g.dayStart = d.t - (d.day ?? d.t);
   g.estate.load(d.estate);
+  if (k !== 1) g.estate.home = g.estate.home.map((v) => v * k);
   if (g.flags.finale && !g.flags.season2) g.nightBoost = 1;
   return true;
 }

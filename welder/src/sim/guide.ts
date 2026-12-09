@@ -56,7 +56,7 @@ export function computeGuide(g: Game, out: Guide): Guide {
       } else if (g.flags.board && g.board.length) {
         out.target = 'board';
         out.hint = g.ordersDone <= 5 ? 'board' : '';
-      } else if (g.flags.shelf && g.ordersDone <= 3 && g.money >= 4) {
+      } else if (g.flags.shelf && g.ordersDone <= 3 && g.money >= 400) {
         out.target = 'shelf';
         out.hint = g.ordersDone <= 2 ? 'learn' : '';
       }

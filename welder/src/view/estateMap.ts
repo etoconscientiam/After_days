@@ -2,6 +2,7 @@ import type { Game } from '../sim/game';
 import { ESTATE, SHOP_KINDS, SHOP_ORDER, ShopKind, PlotDef, riverX, RIVER_W } from '../data/estate';
 import { placeAt, route, type Shop } from '../sim/estate';
 import { BALANCE } from '../data/balance';
+import { moneyHtml, moneyText } from './money';
 import { t } from '../i18n';
 import { Raster, dither } from './estate/raster';
 import { P, house, shed, barn, spruce, birch, wattle, signpost, waterWheel, yardProps, stockPile, bar, levelMarks, courier, townWall, market, HouseMarks } from './estate/art';
@@ -136,7 +137,7 @@ export class EstateMap {
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
     game.bus.on('sold', (e) => {
       const p = e.at === 'market' ? ESTATE.market : placeAt(e.at);
-      this.pops.push({ x: p.x, y: p.y - 8, t: 0, text: `+${e.amount} ◆` });
+      this.pops.push({ x: p.x, y: p.y - 8, t: 0, text: moneyText(e.amount, true) });
       this.panelHtml = '';
     });
     game.bus.on('estate', () => (this.panelHtml = ''));
@@ -494,7 +495,7 @@ export class EstateMap {
     };
     for (const p of ESTATE.plots) {
       const st = E.plots[p.id];
-      if (!st.owned && open) text(`◆${p.price}`, p.x + p.w / 2, p.y + p.h - 15.5, '#ffe8b0');
+      if (!st.owned && open) text(moneyText(p.price), p.x + p.w / 2, p.y + p.h - 15.5, '#ffe8b0');
       if (st.shop && st.shop.stock.length) text(`${st.shop.stock.length}/${E.shopCap(st.shop)}`, p.x + 29, p.y + p.h - 5, st.shop.stock.length >= E.shopCap(st.shop) ? '#ff9a7a' : '#fff4dc');
     }
     if (E.home.length) text(`${E.home.length}/${this.game.stats.homeCap}`, ESTATE.home.x + 54, ESTATE.home.y + ESTATE.home.h - 15, E.home.length >= this.game.stats.homeCap ? '#ff9a7a' : '#fff4dc');
@@ -582,7 +583,7 @@ export class EstateMap {
     const g = this.game, E = g.estate;
     if (!ESTATE.estateEnabled) {
       const goal = this.goal(), f = Math.min(1, g.money / goal);
-      const h = `<b>${t('map.title')}</b><span>◆ ${g.money}</span><span class="save">${t('map.savings', { n: Math.min(g.money, goal), goal })}<i class="bar"><i style="width:${Math.round(f * 100)}%"></i></i></span>`;
+      const h = `<b>${t('map.title')}</b><span>${moneyHtml(g.money)}</span><span class="save">${t('map.savings', { n: moneyHtml(Math.min(g.money, goal)), goal: moneyHtml(goal) })}<i class="bar"><i style="width:${Math.round(f * 100)}%"></i></i></span>`;
       if (h !== this.topHtml) {
         this.topHtml = h;
         this.top.innerHTML = h;
@@ -591,7 +592,7 @@ export class EstateMap {
     }
     const c = E.courier;
     const where = !c ? t('map.noCourier') : !c.to ? t('map.cIdle') : c.to === 'market' ? t('map.cMarket', { n: c.bag.length }) : t('map.cGoing', { place: this.placeName(c.to) });
-    const h = `<b>${t('map.title')}</b><span>◆ ${g.money}</span><span>${t('map.income', { n: this.perMinute() })}</span><span>${t('map.upkeep', { n: E.upkeep() })}</span><span>${t('map.courier')}: ${where}</span>${E.unpaid ? `<span class="bad">${t('map.unpaid')}</span>` : ''}`;
+    const h = `<b>${t('map.title')}</b><span>${moneyHtml(g.money)}</span><span>${t('map.income', { n: moneyText(this.perMinute()) })}</span><span>${t('map.upkeep', { n: E.upkeep() })}</span><span>${t('map.courier')}: ${where}</span>${E.unpaid ? `<span class="bad">${t('map.unpaid')}</span>` : ''}`;
     if (h !== this.topHtml) {
       this.topHtml = h;
       this.top.innerHTML = h;
@@ -607,7 +608,7 @@ export class EstateMap {
       else if (this.sel === 'market') h += `<h4>${t('map.market')}</h4><p>${t('map.marketSoon')}</p>`;
       else {
         const d = E.def(this.sel)!;
-        h += `<h4>${t('plot.' + d.kind)}</h4><p>${t('plot.' + d.kind + '.desc')}</p><div class="row"><span>${t('map.price')}</span><b>◆ ${d.price}</b></div>`;
+        h += `<h4>${t('plot.' + d.kind)}</h4><p>${t('plot.' + d.kind + '.desc')}</p><div class="row"><span>${t('map.price')}</span><b>${moneyHtml(d.price)}</b></div>`;
       }
       h += `<p class="dim soon">${t('map.soon')}</p>`;
     } else if (this.sel === 'home') {
@@ -615,18 +616,18 @@ export class EstateMap {
       h += `<h4>${t('map.home')}</h4><p>${t('map.homeDesc')}</p>`;
       h += `<div class="row"><span>${t('map.store')}</span><b>${st.length} / ${this.game.stats.homeCap}</b></div>`;
       if (!g.owned.apprentice) h += `<p class="dim">${t('map.noApp')}</p>`;
-      h += this.btn('sell', 'home', `${t('map.sell')} · ◆ ${sum(st)}`, st.length > 0);
+      h += this.btn('sell', 'home', `${t('map.sell')} · ${moneyHtml(sum(st))}`, st.length > 0);
       h += `<h4>${t('map.courier')}</h4>`;
       const c = E.courier;
       if (!c) {
         const cost = BALANCE.estate.courier.cost;
         h += `<p>${t('map.courierDesc')}</p>`;
-        h += g.owned.apprentice ? this.btn('courier', '', `${t('map.hire')} · ◆ ${cost}`, m >= cost) : `<p class="dim">${t('map.noApp')}</p>`;
+        h += g.owned.apprentice ? this.btn('courier', '', `${t('map.hire')} · ${moneyHtml(cost)}`, m >= cost) : `<p class="dim">${t('map.noApp')}</p>`;
       } else {
         h += `<div class="row"><span>${t('map.level')}</span>${this.hammers(c.lvl)}</div><div class="row"><span>${t('map.courierNow', { bag: E.courierBag(), v: Math.round(E.courierSpeed()) })}</span></div>`;
         if (c.lvl < 5) h += `<p class="dim">${t(c.lvl >= 4 ? 'map.cNext5' : c.lvl >= 2 ? 'map.cNext3' : 'map.cNext')}</p>`;
         const uc = E.courierUpCost();
-        h += uc ? this.btn('courierUp', '', `${t('map.raise')} · ◆ ${uc}`, m >= uc) : `<div class="row ok">${t('map.top')}</div>`;
+        h += uc ? this.btn('courierUp', '', `${t('map.raise')} · ${moneyHtml(uc)}`, m >= uc) : `<div class="row ok">${t('map.top')}</div>`;
       }
     } else if (this.sel === 'market') {
       h += `<h4>${t('map.market')}</h4><p>${t('map.marketDesc')}</p>`;
@@ -634,12 +635,12 @@ export class EstateMap {
       const d = E.def(this.sel)!, st = E.plots[this.sel];
       if (!st.owned) {
         h += `<h4>${t('plot.' + d.kind)}</h4><p>${t('plot.' + d.kind + '.desc')}</p>`;
-        h += g.flags.season2 ? this.btn('plot', d.id, `${t('map.buyPlot')} · ◆ ${d.price}`, m >= d.price) : `<p class="dim">${t('map.afterGate')}</p>`;
+        h += g.flags.season2 ? this.btn('plot', d.id, `${t('map.buyPlot')} · ${moneyHtml(d.price)}`, m >= d.price) : `<p class="dim">${t('map.afterGate')}</p>`;
       } else if (!st.shop) {
         h += `<h4>${t('plot.' + d.kind)}</h4><p>${t('plot.' + d.kind + '.desc')}</p><div class="row">${t('map.build')}:</div>`;
         for (const k of SHOP_ORDER) {
           const K = SHOP_KINDS[k];
-          h += `<div class="kind">${this.btn('build', k, `${t('shop.' + k)} · ◆ ${K.cost}`, m >= K.cost)}<p>${t('shop.' + k + '.desc')}</p></div>`;
+          h += `<div class="kind">${this.btn('build', k, `${t('shop.' + k)} · ${moneyHtml(K.cost)}`, m >= K.cost)}<p>${t('shop.' + k + '.desc')}</p></div>`;
         }
       } else {
         const s = st.shop;
@@ -651,9 +652,9 @@ export class EstateMap {
         h += `<p class="dim">${taught ? '' : t('map.untaught') + ' '}${t('map.teach', { parts: SHOP_KINDS[s.kind].parts.map((p) => t('part.' + p)).join(', ') })}</p>`;
         h += `<div class="row"><span>${t('map.makesL')}</span><b>${t('map.makes', { v: E.shopValue(s, g.repMul()), s: Math.round(E.shopCycle(this.sel, s)) })}</b></div>`;
         h += `<div class="row"><span>${t('map.store')}</span><b>${s.stock.length} / ${E.shopCap(s)}</b></div>`;
-        h += this.btn('sell', this.sel, `${t('map.sell')} · ◆ ${sum(s.stock)}`, s.stock.length > 0);
+        h += this.btn('sell', this.sel, `${t('map.sell')} · ${moneyHtml(sum(s.stock))}`, s.stock.length > 0);
         const uc = E.shopUpCost(s);
-        h += uc ? `<p class="dim">${t('map.next')}</p>` + this.btn('up', this.sel, `${t('map.raise')} · ◆ ${uc}`, m >= uc) : `<div class="row ok">${t('map.top')}</div>`;
+        h += uc ? `<p class="dim">${t('map.next')}</p>` + this.btn('up', this.sel, `${t('map.raise')} · ${moneyHtml(uc)}`, m >= uc) : `<div class="row ok">${t('map.top')}</div>`;
         h += `<div class="row dim"><span>${t('map.upkeepL')}</span><span>${t('map.per20', { n: SHOP_KINDS[s.kind].upkeep * s.lvl })}</span></div>`;
       }
     }

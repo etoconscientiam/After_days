@@ -10,7 +10,7 @@ export const ELECTRODES: ElectrodeTier[] = [
   {
     tier: 2,
     id: 'coated',
-    cost: 1,
+    cost: 100,
     pay: 1.5,
     opens: 'electrodeTier2',
     effects: { mul: { strikeMul: 0.55, spatterMul: 0.33, poreMul: 0.45, rodWild: 0.3 }, add: { stickL: -0.2 } },
@@ -20,7 +20,7 @@ export const ELECTRODES: ElectrodeTier[] = [
   {
     tier: 3,
     id: 'master',
-    cost: 3,
+    cost: 300,
     pay: 2.2,
     opens: 'electrodeTier3',
     effects: { mul: { strikeMul: 0.55, spatterMul: 0.33, poreMul: 0.45 * 0.5, rodWild: 0.3 }, add: { stickL: -0.2 } },

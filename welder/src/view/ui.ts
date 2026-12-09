@@ -2,6 +2,7 @@ import { setFrameUnit } from './frames';
 import type { Game } from '../sim/game';
 import type { Reason } from '../sim/stats';
 import type { GradeId } from '../data/types';
+import { moneyHtml, moneyText } from './money';
 import { t } from '../i18n';
 import type { Order } from '../sim/orders';
 import { jobSheet, payAtGrade, seamProgress, JobSheet } from '../sim/jobs';
@@ -197,7 +198,7 @@ export class UI {
 
   showMoney(v: number, bump = false): void {
     this.money.style.opacity = '1';
-    this.moneyVal.textContent = String(v);
+    this.moneyVal.innerHTML = moneyHtml(v);
     if (bump) {
       this.money.classList.remove('bump');
       void this.money.offsetWidth;
@@ -252,13 +253,10 @@ export class UI {
     return `<span class="on">${'★'.repeat(n)}</span><span class="off">${'★'.repeat(5 - n)}</span>`;
   }
 
-  private coins(v: number): string {
-    return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
-  }
 
   private reqText(o: Order): string[] {
     const req: string[] = [];
-    if (o.req.minGrade) req.push(t('req.minPay', { n: Math.ceil(payAtGrade(o.reward, o.req.minGrade)) }));
+    if (o.req.minGrade) req.push(t('req.minPay', { n: moneyText(Math.ceil(payAtGrade(o.reward, o.req.minGrade))) }));
     if (o.req.noHoles) req.push(t('req.noHoles'));
     return req;
   }
@@ -269,11 +267,11 @@ export class UI {
     const rows = s.stages
       .map((st, i) => {
         const what = st.kind === 'seam' ? `${t('job.seam')}: ${this.stageName(st.id)} · ${Math.round(st.len)} ${t('job.mm')}` : t('stage.' + st.kind);
-        return `<li><span>${i + 1}. ${what}</span>${st.kind === 'seam' ? `<em>${t('job.upTo')} ${this.coins(st.max)} ◆</em>` : ''}</li>`;
+        return `<li><span>${i + 1}. ${what}</span>${st.kind === 'seam' ? `<em>${t('job.upTo')} ${moneyHtml(st.max)}</em>` : ''}</li>`;
       })
       .join('');
     const req = this.reqText(o);
-    this.jobEl.innerHTML = `<div class="head"><b>${t('part.' + o.part)}</b><span class="pay">${t('job.upTo')} ${this.game.bestPay(o)} ◆</span></div>
+    this.jobEl.innerHTML = `<div class="head"><b>${t('part.' + o.part)}</b><span class="pay">${t('job.upTo')} ${moneyHtml(this.game.bestPay(o))}</span></div>
       <div class="who">${t('cust.' + o.customer)}${o.ret ? ` · <span class="ret">${t('req.back')}</span>` : ''}</div>
       <div class="said">«${bringLine(this.game, o)}»</div>
       <div class="row">${t('job.diff')} <span class="stars">${this.stars(s.stars)}</span></div>
@@ -390,7 +388,7 @@ export class UI {
     const qAll = closed.length ? closed.reduce((a, x) => a + x.quality, 0) / closed.length : 0;
     const rcp = b.stage === 'inspect' || b.stage === 'ready' ? this.game.receiptFor(b) : null;
     const coinsNow = rcp ? rcp.pay : Math.round(done ? payForSeams(b.seams, reward) : total);
-    const sum = closed.length ? `<div class="sum"><span>${t(done ? 'job.total' : 'job.sofar')}</span><span class="q">${this.rating(qAll)}</span><em>◆ ${coinsNow}</em></div>` : '';
+    const sum = closed.length ? `<div class="sum"><span>${t(done ? 'job.total' : 'job.sofar')}</span><span class="q">${this.rating(qAll)}</span><em>${moneyHtml(coinsNow)}</em></div>` : '';
     // «Next»: leave the rest of the seam in hand (or of the chipping) once two thirds of it are done.
     let next = '';
     const W = BALANCE.weld.fillMin;
@@ -422,7 +420,7 @@ export class UI {
       [3, t('dbg.l3')],
     ];
     this.dbgEl.innerHTML = `${CLOSE_X}<h3>${t('dbg.title')}</h3><div class="lvls">${lv.map(([n, s]) => `<span class="lvl" data-l="${n}"><b>${n}</b> ${s}</span>`).join('')}</div>
-      <h3>${t('dbg.money')}</h3><div class="lvls">${[10, 50, 200, 1000].map((n) => `<span class="lvl" data-m="${n}"><b>+${n}</b> ◆</span>`).join('')}</div>`;
+      <h3>${t('dbg.money')}</h3><div class="lvls">${[100, 1000, 10000, 100000].map((n) => `<span class="lvl" data-m="${n}"><b>${moneyHtml(n, true)}</b></span>`).join('')}</div>`;
     this.dbgEl.querySelectorAll<HTMLElement>('.lvl[data-m]').forEach((b) =>
       b.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
@@ -526,15 +524,15 @@ export class UI {
       const cards = visible.map((u) => {
         const owned = !!g.owned[u.id];
         const why = owned ? [] : g.whyNot(u.id).map((r) => this.reason(r));
-        const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ◆ ${u.cost}</div>`;
+        const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ${moneyHtml(u.cost)}</div>`;
         // What it opens on the board, read off the orders that need it.
         const parts = [...new Set(g.data.pools.board.filter((o) => o.req?.needs === u.id).map((o) => t('part.' + o.part)))];
         const opens = parts.length ? `<p class="opens">${t('craft.opens', { list: parts.join(', ') })}</p>` : '';
-        return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : '◆ ' + u.cost}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
+        return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : moneyHtml(u.cost)}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
       });
       return `<h4>${t('craft.' + group)}</h4><div class="items">${cards.join('')}</div>`;
     };
-    this.craftEl.innerHTML = `${CLOSE_X}<h3>${t('craft.title')}</h3><div class="money-line">◆ ${g.money}</div>${sec('craft')}${sec('tools')}${sec('shop')}<div class="close">${t('board.close')}</div>`;
+    this.craftEl.innerHTML = `${CLOSE_X}<h3>${t('craft.title')}</h3><div class="money-line">${moneyHtml(g.money)}</div>${sec('craft')}${sec('tools')}${sec('shop')}<div class="close">${t('board.close')}</div>`;
     this.craftEl.querySelectorAll<HTMLElement>('.buy').forEach((b) =>
       b.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
@@ -591,7 +589,7 @@ export class UI {
   /** A word or a sum that rises from a point on the work and fades (a chip's worth, a closed seam). */
   popup(text: string, x: number, y: number, cls = ''): void {
     const d = el('div', undefined, 'pop ' + cls);
-    d.textContent = text;
+    d.innerHTML = text;
     d.style.left = x + 'px';
     d.style.top = y + 'px';
     this.root.append(d);
@@ -678,7 +676,7 @@ export class UI {
       `<h4>${t('up.' + id + '.name')}</h4><p>${t('up.' + id + '.desc')}</p>` +
       (owned
         ? `<div class="ok">${t('why.owned')}</div>`
-        : `<div class="cost">◆ ${u.cost}</div>` + (reasons.length ? reasons.map((r) => `<div class="why">${r}</div>`).join('') : `<div class="ok">${t('buy')}</div>`));
+        : `<div class="cost">${moneyHtml(u.cost)}</div>` + (reasons.length ? reasons.map((r) => `<div class="why">${r}</div>`).join('') : `<div class="ok">${t('buy')}</div>`));
     this.tip.style.display = 'block';
     this.tip.style.left = x + 'px';
     this.tip.style.top = y + 'px';
@@ -706,7 +704,7 @@ export class UI {
   readyLine(): string {
     const b = this.game.player;
     const r = this.game.receiptFor(b);
-    return r ? `◆ ${r.pay}` : '';
+    return r ? moneyHtml(r.pay) : '';
   }
 
   refreshTip(): void {
@@ -722,7 +720,7 @@ export class UI {
   reason(r: Reason): string {
     switch (r.kind) {
       case 'coins':
-        return t('why.coins', { n: r.need });
+        return t('why.coins', { n: moneyText(r.need) });
       case 'owns':
         return t('why.owns', { name: t('up.' + r.id + '.name') });
       case 'orders':
@@ -737,13 +735,13 @@ export class UI {
   /** The receipt as one line: base × seam × rod × name (× terms) = pay. */
   receiptLine(r: Receipt): string {
     const parts = [
-      `${t('rc.base')} ${r.base}`,
+      `${t('rc.base')} ${moneyHtml(r.base)}`,
       `${t('rc.seam')} ${r.seam.toFixed(2)}`,
       `${t('rc.tier')} ×${r.tier.toFixed(1)}`,
       `${t('rc.rep')} ×${r.rep.toFixed(2)}`,
     ];
     if (r.req !== 1) parts.push(`${t('rc.req')} ×${r.req}`);
-    return `${parts.join(' × ')} = <b>${r.pay}</b>${r.floor ? ` (${t('rc.min')})` : ''}`;
+    return `${parts.join(' × ')} = <b>${moneyHtml(r.pay)}</b>${r.floor ? ` (${t('rc.min')})` : ''}`;
   }
 
   /**
@@ -765,7 +763,7 @@ export class UI {
 
   toast(text: string): void {
     const d = el('div', undefined, 'toast');
-    d.textContent = text;
+    d.innerHTML = text;
     this.toasts.append(d);
     setTimeout(() => d.remove(), 4100);
   }
@@ -821,7 +819,7 @@ export class UI {
       if (o.ret) req.unshift(`<span class="ret">${t('req.back')}</span>`);
       const why = ok.ok ? '' : ok.why === 'needs' ? t('lock.' + o.req.needs) : t('board.' + ok.why);
       return `<div class="card ${ok.ok ? '' : 'off'}${o.ret ? ' ret' : ''}" data-uid="${o.uid}">
-        <span class="pay">${t('job.upTo')} ${g.bestPay(o)} ◆</span>
+        <span class="pay">${t('job.upTo')} ${moneyHtml(g.bestPay(o))}</span>
         <b>${t('part.' + o.part)}</b><span class="who">${t('cust.' + o.customer)}</span>
         <ul>${req.map((r) => `<li>${r}</li>`).join('')}</ul>
         ${why ? `<div class="why">${why}</div>` : ''}

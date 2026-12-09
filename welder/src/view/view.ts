@@ -15,6 +15,7 @@ import { Tools } from './tools';
 import { CameraRig } from './camera';
 import { UI } from './ui';
 import { Rng } from '../core/rng';
+import { moneyHtml, moneyText } from './money';
 import { t, getLang } from '../i18n';
 import { seamPoint } from '../sim/seam';
 import { bringLine, replyLine } from './talk';
@@ -845,7 +846,7 @@ export class View {
       if (e.bench === 'player') {
         this.ui.clearStamp();
         this.flyCoins(e.pay);
-        this.ui.toast(`+${e.pay} ◆  ${t('part.' + e.part)}` + (e.reqMet ? '' : ' · ' + t('pay.reqFail')));
+        this.ui.toast(`${moneyHtml(e.pay, true)}  ${t('part.' + e.part)}` + (e.reqMet ? '' : ' · ' + t('pay.reqFail')));
         const o = g.player.order;
         if (o && !o.urgent) {
           this.ui.say(replyLine(o.customer, e.grade), 3.6, t('cust.' + o.customer));
@@ -886,7 +887,7 @@ export class View {
       const sp = this.toScreen(this.v3);
       if (sp && e.value >= 0.05) {
         const run = this.chipStreak >= 3 ? `  ×${this.chipStreak}` : '';
-        this.ui.popup(`+${e.value.toFixed(1)} ◆${run}`, sp[0], sp[1], (e.q >= 0.8 ? '' : e.q >= 0.55 ? 'mid' : 'low') + (run ? ' streak' : ''));
+        this.ui.popup(`${moneyHtml(Math.max(1, Math.round(e.value)), true)}${run}`, sp[0], sp[1], (e.q >= 0.8 ? '' : e.q >= 0.55 ? 'mid' : 'low') + (run ? ' streak' : ''));
       }
     });
     b.on('seamFilled', (e) => {
@@ -926,7 +927,7 @@ export class View {
     b.on('estate', () => this.ws.setStore(g.estate.home.length));
     b.on('sold', (e) => {
       this.onSfx('coin');
-      if (!this.ui.map.isOpen) this.ui.toast(`+${e.amount} ◆  ${t(e.by === 'courier' ? 'map.courier' : 'map.market')}`);
+      if (!this.ui.map.isOpen) this.ui.toast(`${moneyHtml(e.amount, true)}  ${t(e.by === 'courier' ? 'map.courier' : 'map.market')}`);
     });
     b.on('habitRecorded', () => {
       if (g.owned.apprentice) this.ui.toast(t('app.learned'));
@@ -946,7 +947,7 @@ export class View {
         [
           [t('end.gate'), `${t('grade.' + g.finaleGrade)} · ${pct(g.finaleQuality)}`],
           [t('end.jobs'), String(g.ordersDone)],
-          [t('end.earned'), '◆ ' + L.earned],
+          [t('end.earned'), moneyHtml(L.earned)],
           [t('end.avg'), pct(avg)],
           [t('end.best'), pct(L.best)],
           [t('end.holes'), String(L.holes)],
@@ -1115,7 +1116,7 @@ export class View {
     if (id.startsWith('pack:')) {
       const d = g.tierDef(+id.slice(5));
       const open = g.tierOpen(d.tier);
-      const lines = [d.cost ? t('tier.line', { pay: d.pay.toFixed(1), cost: d.cost }) : t('tier.free')];
+      const lines = [d.cost ? t('tier.line', { pay: d.pay.toFixed(1), cost: moneyText(d.cost) }) : t('tier.free')];
       lines.push(!open ? t('tier.shut') : g.tierPick === d.tier ? t('tier.on') : t('tier.pick'));
       return [t('tier.' + d.tier), lines];
     }
@@ -1133,13 +1134,13 @@ export class View {
         return [t('info.gauge'), [`${a} A${low ? ' · ' + t('info.gauge.low') : ''}`]];
       }
       case 'pile':
-        return g.pile ? [t('part.' + g.pile.part), [`${t('cust.' + g.pile.customer)}`, `◆ ${g.bestPay(g.pile)}`]] : null;
+        return g.pile ? [t('part.' + g.pile.part), [`${t('cust.' + g.pile.customer)}`, moneyHtml(g.bestPay(g.pile))]] : null;
       case 'board':
         return g.flags.board ? [t('info.boardT'), [t('info.board', { n: g.board.length })]] : null;
       case 'done':
         return [t('info.done'), [t('info.doneN', { n: g.ordersDone })]];
       case 'craft':
-        return g.flags.shelf ? [t('info.craftT'), [`◆ ${g.money}`]] : null;
+        return g.flags.shelf ? [t('info.craftT'), [moneyHtml(g.money)]] : null;
       case 'store':
         return g.owned.apprentice ? [t('up.apprentice.name'), [g.estate.home.length ? t('store.sell', { n: g.estate.home.length }) : t('store.empty')]] : null;
     }

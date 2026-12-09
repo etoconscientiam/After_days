@@ -21,10 +21,10 @@ export interface ShopKindDef {
 }
 
 export const SHOP_KINDS: Record<ShopKind, ShopKindDef> = {
-  wheel: { cost: 40, cycle: 14, base: 9, upkeep: 1, parts: ['wheel', 'spade'] },
-  pots: { cost: 80, cycle: 18, base: 15, upkeep: 2, parts: ['kettle', 'pan', 'bucket', 'cauldron'] },
-  arms: { cost: 150, cycle: 26, base: 28, upkeep: 3, parts: ['spear', 'helmet', 'grate'] },
-  relic: { cost: 260, cycle: 40, base: 52, upkeep: 4, parts: ['relic'] },
+  wheel: { cost: 4000, cycle: 14, base: 900, upkeep: 100, parts: ['wheel', 'spade'] },
+  pots: { cost: 8000, cycle: 18, base: 1500, upkeep: 200, parts: ['kettle', 'pan', 'bucket', 'cauldron'] },
+  arms: { cost: 15000, cycle: 26, base: 2800, upkeep: 300, parts: ['spear', 'helmet', 'grate'] },
+  relic: { cost: 26000, cycle: 40, base: 5200, upkeep: 400, parts: ['relic'] },
 };
 export const SHOP_ORDER: ShopKind[] = ['wheel', 'pots', 'arms', 'relic'];
 
@@ -53,13 +53,13 @@ export const ESTATE = {
   /** The bridge over the river (its y), for walking to the west bank. */
   bridgeY: 140,
   plots: [
-    { id: 'nw', x: 16, y: 18, w: 62, h: 46, kind: 'river', price: 50 },
-    { id: 'n', x: 146, y: 8, w: 62, h: 46, kind: 'plain', price: 35 },
-    { id: 'ne', x: 232, y: 24, w: 62, h: 46, kind: 'road', price: 60 },
-    { id: 'w', x: 16, y: 86, w: 62, h: 46, kind: 'river', price: 50 },
-    { id: 'e', x: 232, y: 148, w: 62, h: 46, kind: 'road', price: 60 },
-    { id: 'sw', x: 16, y: 156, w: 62, h: 46, kind: 'river', price: 50 },
-    { id: 's', x: 146, y: 164, w: 62, h: 46, kind: 'plain', price: 35 },
+    { id: 'nw', x: 16, y: 18, w: 62, h: 46, kind: 'river', price: 5000 },
+    { id: 'n', x: 146, y: 8, w: 62, h: 46, kind: 'plain', price: 3500 },
+    { id: 'ne', x: 232, y: 24, w: 62, h: 46, kind: 'road', price: 6000 },
+    { id: 'w', x: 16, y: 86, w: 62, h: 46, kind: 'river', price: 5000 },
+    { id: 'e', x: 232, y: 148, w: 62, h: 46, kind: 'road', price: 6000 },
+    { id: 'sw', x: 16, y: 156, w: 62, h: 46, kind: 'river', price: 5000 },
+    { id: 's', x: 146, y: 164, w: 62, h: 46, kind: 'plain', price: 3500 },
   ] as PlotDef[],
 };
 

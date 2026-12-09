@@ -1,4 +1,4 @@
-/** Every tuning number of the slice lives here. Units: mm, seconds, coins. Current I is relative (1 = nominal). */
+/** Every tuning number of the slice lives here. Units: mm, seconds, coppers (100 to a silver, 100 silvers to a gold). Current I is relative (1 = nominal). */
 export const BALANCE = {
   dt: 1 / 60,
 
@@ -124,7 +124,7 @@ export const BALANCE = {
     payMin: 0.4,
     payExp: 1,
     failedReqMul: 0.5,
-    minPay: 2,
+    minPay: 200,
   },
 
   mask: {
@@ -166,7 +166,7 @@ export const BALANCE = {
     roughChance: 0.2,
     after: [30, 55] as [number, number],
     payMul: 0.5,
-    minPay: 2,
+    minPay: 200,
     /** Nothing comes back until this many orders have been handed over (a beginner is not fined twice). */
     afterOrders: 6,
   },
@@ -211,10 +211,10 @@ export const BALANCE = {
     payEvery: 20,
     retry: 5,
     courier: {
-      cost: 35,
+      cost: 3500,
       /** Levels 2..5. */
-      upCost: [40, 90, 180, 360] as number[],
-      wage: 1,
+      upCost: [4000, 9000, 18000, 36000] as number[],
+      wage: 100,
       /** Plan pixels per second, and what one trip carries; more per level. */
       speed: 40,
       speedPer: 0.3,
