@@ -852,8 +852,9 @@ export class View {
         const a = (i / 5) * Math.PI * 2;
         this.fx.slag(BENCH.x + Math.cos(a) * 0.12, BENCH.y + 0.01, BENCH.z + Math.sin(a) * 0.09, 1.5);
       }
-      this.setCustomer(g.player.order?.customer ?? 'neighbour');
-      if (g.player.order && !this.showcase) this.ui.say(bringLine(g, g.player.order), 5, t('cust.' + g.player.order.customer));
+      if (g.player.order?.flip) this.ws.customer.visible = false;
+      else this.setCustomer(g.player.order?.customer ?? 'neighbour');
+      if (g.player.order && !g.player.order.flip && !this.showcase) this.ui.say(bringLine(g, g.player.order), 5, t('cust.' + g.player.order.customer));
       this.custLinger = 0;
       this.ui.closeBoard();
       this.syncWorld();
@@ -876,10 +877,27 @@ export class View {
       } else this.ui.toast(t('app.stored', { n: g.estate.home.length, cap: g.stats.homeCap }) + ` · ${t('grade.' + e.grade)}`);
       this.syncWorld();
     });
+    b.on('flipShelved', (e) => {
+      this.ui.clearStamp();
+      this.ui.toast(`${t('part.' + e.part)} · ${t('flip.shelved')} · ${moneyHtml(e.worth)}`);
+      this.onSfx('coin');
+      this.clearPart();
+      this.rig.station();
+      this.syncWorld();
+    });
+    b.on('flipSold', (e) => {
+      this.flyCoins(e.price);
+      this.ui.toast(`${moneyHtml(e.price, true)}  ${t('part.' + e.part)} · ${t('flip.sold')}`);
+      this.syncWorld();
+    });
+    b.on('market', () => {
+      this.ui.renderCraft();
+      this.syncWorld();
+    });
     b.on('revealed', (e) => {
       if (e.bench !== 'player') return;
       const line = [e.holes ? `${t('end.holes')}: ${e.holes}` : '', e.pores ? t('stamp.pores', { n: e.pores }) : ''].filter(Boolean).join(' · ');
-      this.ui.stamp(e.grade, line, g.receiptFor(g.player) ?? undefined);
+      this.ui.stamp(e.grade, line, g.receiptFor(g.player) ?? undefined, g.player.order?.flip ? g.flipWorth(g.player) : undefined);
       setTimeout(() => {
         this.onSfx('stamp', e.grade === 'clean' ? 1 : e.grade === 'fair' ? 0.6 : 0.2);
         if (!settings.soft) this.shakeT = Math.max(this.shakeT, 0.08);
@@ -1465,7 +1483,7 @@ export class View {
     setPose(this.ws.apprentice, ['setup', 'weld', 'swap', 'chip'].includes(g.appState) ? 'work' : 'stand');
     animatePeople(dt, performance.now() / 1000);
     this.custLinger = Math.max(0, this.custLinger - dt);
-    this.ws.customer.visible = b.stage !== 'empty' || this.custLinger > 0;
+    this.ws.customer.visible = (b.stage !== 'empty' && !b.order?.flip) || this.custLinger > 0;
     this.animateCustomer(dt);
 
     // The job, the hands and the arc.

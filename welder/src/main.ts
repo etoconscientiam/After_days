@@ -282,13 +282,16 @@ function boot(): void {
       auto = new Autopilot();
       autoBoost = 0;
     } else autoBoost = Math.min(2, autoBoost + 0.2);
-    return 1 + autoBoost;
+    return turbo();
   };
+  // The machine's own gear and the clicks together run up to six times the plain pace (past that the bead
+  // can't keep up with the hand).
+  const turbo = () => Math.min(1 + autoBoost, Math.max(1, 6 / game.playerStats.gear));
   const tickAuto = (dt: number) => {
     acc += dt;
     view.frameInput(dt);
     autoBoost = Math.max(0, autoBoost - dt * 0.35);
-    game.turbo = 1 + autoBoost;
+    game.turbo = turbo();
     while (acc >= STEP) {
       auto!.step(game, pilotTorch);
       game.step({ torch: pilotTorch });

@@ -14,6 +14,7 @@ import { computeGuide, Guide } from './guide';
 import { Estate, placeAt } from './estate';
 import { ESTATE, kindOfPart, SHOP_KINDS, ShopKind } from '../data/estate';
 import { rodDef } from '../data/electrodes';
+import { Market, emptyMarket, rollOffer, saleRate } from './flips';
 
 export type Command =
   | { type: 'start' }
@@ -41,6 +42,9 @@ export type Command =
   | { type: 'courierBuy' }
   | { type: 'courierUp' }
   /** Remember something outside the sim that belongs to this shift (a chapter of the story seen). */
+  | { type: 'flipBuy'; uid: number }
+  | { type: 'flipTake'; uid: number }
+  | { type: 'flipPrice'; uid: number; price: number }
   | { type: 'mark'; flag: string };
 
 export interface FrameInput {
@@ -80,6 +84,8 @@ export class Game {
   /** Rods on the shelf, by kind (bought in packs at the shop); the pack the holder takes the next rod from. */
   rods: Record<string, number> = { plain: 9 };
   rodPick = 'plain';
+  /** The buy-up: cards on offer, things bought and waiting, the window (sim/flips.ts). */
+  market: Market = emptyMarket();
 
   pile: Order | null = null;
   introIndex = 0;
@@ -431,6 +437,7 @@ export class Game {
       () => this.bus.emit('estate', {}),
     );
     this.stepOrders(dt);
+    this.stepMarket(dt);
     this.stepReturns();
     this.stepStory();
     this.stepFinale(dt);
@@ -527,6 +534,36 @@ export class Game {
           this.takeRod();
         }
         break;
+      case 'flipBuy': {
+        const m = this.market;
+        const o = m.offers.find((x) => x.uid === c.uid);
+        if (!o || !this.marketOpen() || m.stash.length >= BALANCE.flip.stash || this.money < o.cost) break;
+        m.offers.splice(m.offers.indexOf(o), 1);
+        m.stash.push(o);
+        if (m.nextOffer <= 0) m.nextOffer = BALANCE.flip.refill;
+        this.money -= o.cost;
+        this.bus.emit('money', { money: this.money, delta: -o.cost });
+        this.bus.emit('market', {});
+        this.bus.emit('save', {});
+        break;
+      }
+      case 'flipTake': {
+        const m = this.market;
+        const o = m.stash.find((x) => x.uid === c.uid);
+        if (!o || this.flipWhyNot() !== '') break;
+        m.stash.splice(m.stash.indexOf(o), 1);
+        this.load({ uid: o.uid, part: o.part, customer: '', reward: o.fair, base: o.fair, rep: 1, req: {}, simple: false, urgent: false, flip: o });
+        this.bus.emit('market', {});
+        break;
+      }
+      case 'flipPrice': {
+        const it = this.market.shelf.find((x) => x.uid === c.uid);
+        if (!it) break;
+        const [lo, hi] = BALANCE.flip.priceRange;
+        it.price = Math.round(Math.max(lo * it.worth, Math.min(hi * it.worth, c.price)));
+        this.bus.emit('market', {});
+        break;
+      }
       case 'handOver':
         this.handOver();
         break;
@@ -764,10 +801,74 @@ export class Game {
     this.bus.emit('save', {});
   }
 
+  /** The buy-up opens with the board (the town has started coming). */
+  marketOpen(): boolean {
+    return !!this.flags.board && !!this.owned.guild;
+  }
+
+  /** Why a bought thing can't go on the bench now: '' when it can. */
+  flipWhyNot(): string {
+    if (this.player.stage !== 'empty') return 'busy';
+    if (this.flags.finale && !this.flags.finaleDone) return 'urgent';
+    if (this.market.shelf.length >= this.stats.shelfSlots) return 'full';
+    return '';
+  }
+
+  /** What the thing on this bench will be worth as mended now (its quality, the rods, the paint). */
+  flipWorth(b: Bench): number {
+    const o = b.order;
+    if (!o?.flip) return 0;
+    const r = receipt({ base: o.flip.fair, rep: 1 }, b.quality, true, this.rodPay(b));
+    return Math.round(o.flip.fair * r.seam * r.tier * this.stats.flipWorth);
+  }
+
+  /** Cards come in, the oldest turns over now and then; things in the window find their buyers. */
+  private stepMarket(dt: number): void {
+    if (!this.marketOpen()) return;
+    const m = this.market;
+    const F = BALANCE.flip;
+    const roll = () => rollOffer(this.data, this.uid++, this.rng.get('market'), this.repMul(), this.ordersDone, this.owned, m.offers.map((x) => x.part));
+    let changed = false;
+    if (m.offers.length < F.offers) {
+      m.nextOffer -= dt;
+      if (m.nextOffer <= 0 || m.offers.length === 0) {
+        // The first time the whole row at once; after that one card at a time.
+        const want = m.offers.length === 0 && m.shelf.length + m.stash.length === 0 ? F.offers : m.offers.length + 1;
+        while (m.offers.length < want) m.offers.push(roll());
+        m.nextOffer = m.offers.length < F.offers ? F.refill : 0;
+        changed = true;
+      }
+    }
+    m.turnover -= dt;
+    if (m.turnover <= 0) {
+      m.turnover = F.turnover;
+      if (m.offers.length) {
+        m.offers.shift();
+        m.offers.push(roll());
+        changed = true;
+      }
+    }
+    for (let i = m.shelf.length - 1; i >= 0; i--) {
+      const it = m.shelf[i];
+      it.t += dt;
+      if (this.rng.get('market').next() < saleRate(it, this.stats.saleMul) * dt) {
+        m.shelf.splice(i, 1);
+        this.money += it.price;
+        this.log.earned += it.price;
+        this.bus.emit('flipSold', { uid: it.uid, part: it.part, price: it.price });
+        this.bus.emit('money', { money: this.money, delta: it.price });
+        this.bus.emit('shopChanged', {});
+        this.bus.emit('save', {});
+        changed = true;
+      }
+    }
+    if (changed) this.bus.emit('market', {});
+  }
+
   /** What a finished job on this bench pays, factor by factor (the receipt shown at the hand-over). */
   receiptFor(b: Bench): Receipt | null {
     const o = b.order;
-    if (!o) return null;
+    if (!o || o.flip) return null;
     let met = true;
     if (o.req.minGrade && gradeRank(b.grade) < gradeRank(o.req.minGrade)) met = false;
     if (o.req.noHoles && b.holes > 0) met = false;
@@ -786,6 +887,17 @@ export class Game {
     const b = this.player;
     if (b.stage !== 'ready' || !b.order) return;
     const o = b.order;
+    if (o.flip) {
+      // Mended for yourself: into the window, priced at what it is worth (the price is yours to change).
+      const worth = this.flipWorth(b);
+      this.market.shelf.push({ uid: o.uid, part: o.part, q: b.quality, worth, demand: o.flip.demand, price: worth, t: 0 });
+      this.bus.emit('flipShelved', { uid: o.uid, part: o.part, worth, grade: b.grade });
+      b.clear();
+      this.bus.emit('market', {});
+      this.refillPile();
+      this.bus.emit('save', {});
+      return;
+    }
     const { pay, met } = this.settle(o, b);
     this.money += pay;
     this.log.earned += pay;

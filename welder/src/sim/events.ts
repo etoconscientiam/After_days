@@ -41,6 +41,10 @@ export interface SimEvents {
   mask: { down: boolean };
   bought: { id: string };
   /** The pack of rods picked on the shelf; or, taking a job, too few coins for it (plain rods instead). */
+  /** The buy-up changed: a card, a purchase, the window. */
+  market: {};
+  flipShelved: { uid: number; part: string; worth: number; grade: GradeId };
+  flipSold: { uid: number; part: string; price: number };
   rodPicked: { id: string };
   rodsOut: { id: string };
   rodsChanged: Record<string, never>;

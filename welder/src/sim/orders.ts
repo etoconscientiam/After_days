@@ -1,5 +1,6 @@
 import type { GameData, OrderTemplate, Requirement } from '../data/types';
 import type { Rng } from '../core/rng';
+import type { FlipOffer } from './flips';
 
 export interface Order {
   uid: number;
@@ -17,6 +18,8 @@ export interface Order {
   /** Rods it is welded with, set when it is taken (data/electrodes.ts). */
   /** Brought back: the last time it came apart. */
   ret?: boolean;
+  /** Bought up to mend and sell (no customer, no pay: it goes to the window). */
+  flip?: FlipOffer;
 }
 
 export function makeOrder(data: GameData, t: OrderTemplate, uid: number, rng: Rng, urgent = false, mul = 1): Order {

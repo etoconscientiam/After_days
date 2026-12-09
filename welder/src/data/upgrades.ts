@@ -56,6 +56,10 @@ export const UPGRADES: UpgradeDef[] = [
     model: 'wheel',
   },
   { id: 'sign', group: 'shop', cost: 2400, requires: { owns: ['guild'], ordersDone: 6 }, effects: {}, slot: -1, model: 'sign' },
+  // The buy-up's own: a bigger window, a crier at the door, a pot of paint.
+  { id: 'window', group: 'flip', cost: 1500, requires: { owns: ['guild'] }, effects: { add: { shelfSlots: 2 } }, slot: -1, model: 'window' },
+  { id: 'crier', group: 'flip', cost: 2200, requires: { owns: ['guild'], ordersDone: 5 }, effects: { mul: { saleMul: 1.6 } }, slot: -1, model: 'crier' },
+  { id: 'paint', group: 'flip', cost: 1800, requires: { owns: ['guild'], ordersDone: 4 }, effects: { mul: { flipWorth: 1.2 } }, slot: -1, model: 'paint' },
 ];
 
 /** What the old craft book sold, at its prices: a save that owns any of them gets the coins back. */

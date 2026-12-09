@@ -16,6 +16,7 @@ const CLOSE_X = `<div class="x" title="Esc"><svg viewBox="0 0 7 7" aria-hidden="
 import { payForSeams, seamLosses, seamSides, Receipt } from '../sim/quality';
 import { SKIP_AT } from '../sim/weld';
 import { BALANCE } from '../data/balance';
+import { saleRate, type ShelfItem } from '../sim/flips';
 
 function el(tag: string, id?: string, cls?: string): HTMLElement {
   const e = document.createElement(tag);
@@ -521,21 +522,78 @@ export class UI {
    * tools, the workshop. Each entry: what it does, price, why not yet. Before the guild there is only the guild
    * (and rods).
    */
-  renderCraft(): void {
-    if (!this.craftOpen) return;
+  /** A price slider is being dragged: the shop holds still under the hand. */
+  private sliding = false;
+
+  /** How keen buyers are on a thing in the window: a meter (1 = plain) and the wait, roughly. */
+  private interest(it: ShelfItem): string {
+    const r = saleRate(it, this.game.stats.saleMul);
+    const k = r * BALANCE.flip.saleSec;
+    const w = Math.round(Math.min(1, k / 2) * 100);
+    const s = Math.max(1, Math.round(1 / Math.max(1e-4, r)));
+    const hot = k >= 1.2 ? 'hi' : k >= 0.5 ? '' : 'lo';
+    return `<i class="meter ${hot}"><i style="width:${w}%"></i></i><span class="eta">${t('flip.eta', { s: s > 999 ? '999+' : s })}</span>`;
+  }
+
+  /** The buy-up: cards for sale, things bought and waiting for the bench, the window with its prices. */
+  private flipTab(): string {
     const g = this.game;
-    const TABS = ['rods', 'machine', 'mask', 'tools', 'shop'];
+    const m = g.market;
+    const F = BALANCE.flip;
+    const dots = (d: number) => {
+      const n = d >= 1.2 ? 3 : d >= 0.85 ? 2 : 1;
+      return `<span class="dots">${'●'.repeat(n)}<s>${'●'.repeat(3 - n)}</s></span>`;
+    };
+    const offers = m.offers
+      .map((o) => {
+        const why = m.stash.length >= F.stash ? t('flip.no.stash') : g.money < o.cost ? t('why.coins', { n: moneyHtml(o.cost - g.money) }) : '';
+        const btn = why ? `<div class="no">${why}</div>` : `<div class="buy" data-flip="${o.uid}">${t('buy')} · ${moneyHtml(o.cost)}</div>`;
+        return `<div class="item flip ${why ? 'off' : 'can'}"><b>${t('part.' + o.part)}</b><span class="cost">${moneyHtml(o.cost)}</span><p class="dim">${t('flip.market')} ~${moneyHtml(o.fair)}</p><p class="dim">${t('flip.demand')} ${dots(o.demand)}</p>${btn}</div>`;
+      })
+      .join('');
+    const whyTake = g.flipWhyNot();
+    const stash = m.stash.length
+      ? m.stash
+          .map((o) => {
+            const btn = whyTake ? `<span class="no">${t('flip.no.' + whyTake)}</span>` : `<span class="buy alt" data-take="${o.uid}">${t('flip.take')}</span>`;
+            return `<div class="line"><b>${t('part.' + o.part)}</b><span class="dim">~${moneyHtml(o.fair)} ${dots(o.demand)}</span>${btn}</div>`;
+          })
+          .join('')
+      : `<div class="line dim">${t('flip.empty')}</div>`;
+    const [lo, hi] = F.priceRange;
+    const shelf = m.shelf.length
+      ? m.shelf
+          .map((it) => {
+            const step = Math.max(1, Math.round(it.worth / 100));
+            return `<div class="item shelf" data-uid="${it.uid}"><b>${t('part.' + it.part)}</b><span class="q">${this.rating(it.q)}</span><p class="dim">${t('flip.worth')} ${moneyHtml(it.worth)} · ${t('flip.demand')} ${dots(it.demand)}</p>
+<input type="range" class="price" data-price="${it.uid}" min="${Math.round(lo * it.worth)}" max="${Math.round(hi * it.worth)}" step="${step}" value="${it.price}">
+<div class="row"><span>${t('flip.price')}</span><b class="pv">${moneyHtml(it.price)}</b></div><div class="row int"><span>${t('flip.interest')}</span>${this.interest(it)}</div></div>`;
+          })
+          .join('')
+      : `<div class="line dim">${t('flip.empty')}</div>`;
+    const ups = g.data.upgrades.filter((u) => u.group === 'flip').map((u) => this.upCard(u)).join('');
+    return `<h4>${t('flip.offers')}</h4>${offers}<h4>${t('flip.stash')} <span class="dim">${m.stash.length}/${F.stash}</span></h4><div class="lines">${stash}</div><h4>${t('flip.shelf')} <span class="dim">${m.shelf.length}/${g.stats.shelfSlots}</span></h4>${shelf}<h4>${t('flip.ups')}</h4>${ups}`;
+  }
+
+  /** One thing the shop sells for keeps: what it does, price, why not yet. */
+  private upCard(u: Game['data']['upgrades'][number]): string {
+    const g = this.game;
+    const owned = !!g.owned[u.id];
+    const why = owned ? [] : g.whyNot(u.id).map((r) => this.reason(r));
+    const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ${moneyHtml(u.cost)}</div>`;
+    // What it opens on the board, read off the orders that need it.
+    const parts = [...new Set(g.data.pools.board.filter((o) => o.req?.needs === u.id).map((o) => t('part.' + o.part)))];
+    const opens = parts.length ? `<p class="opens">${t('craft.opens', { list: parts.join(', ') })}</p>` : '';
+    return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : moneyHtml(u.cost)}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
+  }
+
+  renderCraft(): void {
+    if (!this.craftOpen || this.sliding) return;
+    const g = this.game;
+    const TABS = ['rods', 'machine', 'mask', 'tools', 'shop', ...(g.marketOpen() ? ['flip'] : [])];
     if (!g.owned.guild) this.shopTab = this.shopTab === 'rods' ? 'rods' : 'shop';
     if (!TABS.includes(this.shopTab)) this.shopTab = 'machine';
-    const card = (u: (typeof g.data.upgrades)[number]) => {
-      const owned = !!g.owned[u.id];
-      const why = owned ? [] : g.whyNot(u.id).map((r) => this.reason(r));
-      const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ${moneyHtml(u.cost)}</div>`;
-      // What it opens on the board, read off the orders that need it.
-      const parts = [...new Set(g.data.pools.board.filter((o) => o.req?.needs === u.id).map((o) => t('part.' + o.part)))];
-      const opens = parts.length ? `<p class="opens">${t('craft.opens', { list: parts.join(', ') })}</p>` : '';
-      return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : moneyHtml(u.cost)}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
-    };
+    const card = (u: (typeof g.data.upgrades)[number]) => this.upCard(u);
     const ups = (group: string) => {
       const items = g.data.upgrades.filter((u) => u.group === group || (group === 'shop' && u.group === 'craft'));
       // Before the guild there is only the guild; after it, whatever its own prerequisites allow (one step
@@ -560,7 +618,7 @@ export class UI {
       const shut = !g.owned.guild && k !== 'rods' && k !== 'shop';
       return `<span class="tab ${k === this.shopTab ? 'on' : ''} ${shut ? 'shut' : ''}" data-tab="${k}">${t('craft.' + k)}</span>`;
     }).join('');
-    const body = this.shopTab === 'rods' ? rods() : ups(this.shopTab);
+    const body = this.shopTab === 'rods' ? rods() : this.shopTab === 'flip' ? this.flipTab() : ups(this.shopTab);
     this.craftEl.innerHTML = `${CLOSE_X}<h3>${t('craft.title')}</h3><div class="money-line">${moneyHtml(g.money)}</div><div class="tabs">${tabs}</div><div class="items">${body}</div><div class="close">${t('board.close')}</div>`;
     const on = (sel: string, f: (el: HTMLElement) => void) =>
       this.craftEl.querySelectorAll<HTMLElement>(sel).forEach((b) =>
@@ -572,6 +630,40 @@ export class UI {
     on('.buy[data-id]', (b) => this.onBuy(b.dataset.id!));
     on('.buy[data-rod]', (b) => g.queue({ type: 'rodBuy', id: b.dataset.rod! }));
     on('.buy[data-pick]', (b) => g.queue({ type: 'rodPick', id: b.dataset.pick! }));
+    on('.buy[data-flip]', (b) => g.queue({ type: 'flipBuy', uid: +b.dataset.flip! }));
+    on('.buy[data-take]', (b) => {
+      g.queue({ type: 'flipTake', uid: +b.dataset.take! });
+      this.closeCraft();
+    });
+    // The price: the label and the buyers' interest follow the slider; the price is set when it is let go.
+    this.craftEl.querySelectorAll<HTMLInputElement>('input.price').forEach((inp) => {
+      const it = g.market.shelf.find((x) => x.uid === +inp.dataset.price!);
+      if (!it) return;
+      const box = inp.closest('.item')!;
+      inp.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        this.sliding = true;
+        addEventListener(
+          'pointerup',
+          () =>
+            setTimeout(() => {
+              if (!this.sliding) return;
+              this.sliding = false;
+              this.renderCraft();
+            }, 60),
+          { once: true },
+        );
+      });
+      inp.addEventListener('input', () => {
+        const probe = { ...it, price: +inp.value };
+        box.querySelector('.pv')!.innerHTML = moneyHtml(probe.price);
+        box.querySelector('.row.int')!.innerHTML = `<span>${t('flip.interest')}</span>${this.interest(probe)}`;
+      });
+      inp.addEventListener('change', () => {
+        this.sliding = false;
+        g.queue({ type: 'flipPrice', uid: it.uid, price: +inp.value });
+      });
+    });
     on('.tab:not(.shut)', (b) => {
       this.shopTab = b.dataset.tab!;
       this.renderCraft();
@@ -779,13 +871,17 @@ export class UI {
    * The grade slams down big in the middle; after a moment it settles higher up with the receipt under it,
    * and stays there until the job is handed over.
    */
-  stamp(grade: GradeId, line: string, r?: Receipt): void {
-    const rc = r ? `<span class="rc">${this.receiptLine(r)}</span><span class="give">${t('stamp.give')}</span>` : '';
+  stamp(grade: GradeId, line: string, r?: Receipt, worth?: number): void {
+    const rc = r
+      ? `<span class="rc">${this.receiptLine(r)}</span><span class="give">${t('stamp.give')}</span>`
+      : worth !== undefined
+        ? `<span class="rc">${t('flip.worth')} ${moneyHtml(worth)}</span><span class="give">${t('flip.toShelf')}</span>`
+        : '';
     this.stampEl.innerHTML = `${t('grade.' + grade)}<small>${line}</small>${rc}`;
     this.stampEl.className = (grade === 'bad' || grade === 'rough' ? 'bad' : grade === 'clean' ? 'gold' : '') + ' slam big';
     this.stampEl.style.display = 'block';
     void this.stampEl.offsetWidth;
-    this.stampT = r ? 1e9 : 2.4;
+    this.stampT = r || worth !== undefined ? 1e9 : 2.4;
     clearTimeout(this.stampBig);
     this.stampBig = window.setTimeout(() => this.stampEl.classList.remove('big'), 1500);
   }

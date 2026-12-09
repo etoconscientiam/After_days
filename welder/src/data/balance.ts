@@ -115,6 +115,31 @@ export const BALANCE = {
     inspectTime: 1.7,
   },
 
+  /** The buy-up and the window (sim/flips.ts). */
+  flip: {
+    /** Cards on offer at a time; a new one after a purchase in this many seconds; the oldest turns over. */
+    offers: 3,
+    refill: 20,
+    turnover: 90,
+    /** Bought and not yet mended: how many can wait. */
+    stash: 2,
+    /** A mended thing is worth this many times what the board pays to mend one. */
+    worthMul: 1.4,
+    /** The seller asks this share of its mended worth. */
+    cost: [0.4, 0.6] as [number, number],
+    demand: [0.6, 1.5] as [number, number],
+    /** Seconds a thing at its worth, mended perfectly and wanted plainly (demand 1), waits for its buyer. */
+    saleSec: 40,
+    /** Quality: a rough mend still finds a buyer at this share of the pace. */
+    qBase: 0.25,
+    /** Under its worth it goes faster (up to this many times); over it, buyers fall away fast. */
+    cheapK: 2.5,
+    cheapMax: 3,
+    dearK: 4,
+    /** The price slider: from this share of the worth to that. */
+    priceRange: [0.5, 2] as [number, number],
+  },
+
   quality: {
     grades: [
       { id: 'clean', min: 0.82 },

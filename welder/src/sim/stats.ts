@@ -40,6 +40,9 @@ export function baseStats(): Stats {
     autoTurn: 0,
     homeCap: BALANCE.estate.homeCap,
     lampSteady: 0,
+    shelfSlots: 2,
+    saleMul: 1,
+    flipWorth: 1,
   };
 }
 

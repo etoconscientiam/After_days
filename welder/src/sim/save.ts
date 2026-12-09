@@ -3,6 +3,7 @@ import { RETIRED_UPGRADES } from '../data/upgrades';
 import type { Order } from './orders';
 import type { Habit } from './apprentice';
 import type { EstateSave } from './estate';
+import { emptyMarket, type Market } from './flips';
 
 /** Save format: a version, ids and numbers only. The bead in progress is not saved; its order goes back. */
 export const SAVE_VERSION = 4;
@@ -43,6 +44,8 @@ export interface SaveData {
   rods?: Record<string, number>;
   rodPick?: string;
   rod?: string;
+  /** The buy-up: cards, things bought, the window (older saves: none). */
+  market?: Market;
 }
 
 function row(o: Order): OrderRow {
@@ -74,7 +77,9 @@ export function serialize(g: Game): SaveData {
   let pile = g.pile ? row(g.pile) : null;
   // Jobs in progress go back where they came from.
   const po = g.player.order;
-  if (po) {
+  const market: Market = JSON.parse(JSON.stringify(g.market));
+  if (po?.flip) market.stash.unshift(po.flip);
+  else if (po) {
     if (po.urgent || !g.flags.board) pile = row(po);
     else board.unshift(row(po));
   }
@@ -105,6 +110,7 @@ export function serialize(g: Game): SaveData {
     rods: g.rods,
     rodPick: g.rodPick,
     rod: g.player.rod,
+    market,
     returns: g.returns.map((x) => [Math.round((x.at - g.t) * 10) / 10, row(x.o)]),
   };
 }
@@ -149,6 +155,7 @@ export function restore(g: Game, d: SaveData): boolean {
   g.rods = { ...(d.rods ?? { plain: 9 }) };
   g.rodPick = d.rodPick ?? 'plain';
   g.player.rod = d.rod ?? 'plain';
+  g.market = d.market ? { ...emptyMarket(), ...JSON.parse(JSON.stringify(d.market)) } : emptyMarket();
   g.recalc();
   g.dayStart = d.t - (d.day ?? d.t);
   g.estate.load(d.estate);

@@ -41,7 +41,7 @@ export class Autopilot {
         this.seam = b.seams.findIndex((sr) => sr.firstGap(fill) >= 0);
         if (this.seam < 0) return;
         const sr = b.seams[this.seam];
-        this.s = Math.max(0, sr.firstGap(fill) - 2);
+        this.s = Math.max(0, sr.firstGap(fill) - 5);
         if (!canReach(b, this.seam, this.s + 4)) {
           faceSeam(b, this.seam, Math.min(sr.len, this.s + 8));
           if (b.rotT) return;
@@ -72,9 +72,12 @@ export class Autopilot {
         if (this.turnT <= 0) {
           this.turnT = 0.12;
           const ahead = sr.closed ? (this.s + 10) % sr.len : Math.min(sr.len, this.s + 10);
-          if (sr.def.pts.length > 2) faceSeam(b, this.seam, ahead);
+          if (sr.def.pts.length > 2 && !canReach(b, this.seam, ahead)) faceSeam(b, this.seam, ahead);
         }
-        if (this.s >= sr.len + 0.5 || sr.filled || (!b.arc.lit && !b.arc.stuck)) {
+        // At the end of an open joint the hand stays a moment to fill the crater.
+        // (as long as the machine's gear lays a crater's worth: shorter the faster it runs).
+        const end = sr.closed ? sr.len + 0.5 : sr.len + (v * 0.35) / Math.max(1, g.playerStats.gear * g.turbo * (g.playerStats.autoTempo ? 0.3 : 1));
+        if (this.s >= end || (sr.filled && sr.closed) || (!b.arc.lit && !b.arc.stuck)) {
           this.phase = 'face';
           this.wait = 0.08;
           return;

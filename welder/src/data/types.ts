@@ -139,6 +139,12 @@ export type StatId =
   | 'chameleon'
   /** Basic rods come out of a drying oven: they lose their pores. */
   | 'dryRods'
+  /** Places in the window for mended things on sale. */
+  | 'shelfSlots'
+  /** How fast things in the window find buyers. */
+  | 'saleMul'
+  /** What a mended thing is worth (fresh paint). */
+  | 'flipWorth'
   /** How far the hammer reaches and how much slag one knock takes off (1 = the old light hammer). */
   | 'chipRadiusMul'
   /** How much of the hand's wandering off the joint reaches the rod (1 = all of it; an elbow rest steadies it). */
@@ -178,7 +184,7 @@ export interface RodDef {
 export interface UpgradeDef {
   id: string;
   /** Section of the craft book: what you know, what you work with, the workshop itself. */
-  group: 'craft' | 'machine' | 'mask' | 'tools' | 'shop';
+  group: 'craft' | 'machine' | 'mask' | 'tools' | 'shop' | 'flip';
   cost: number;
   /** All must hold to buy; anything missing is shown as the reason. */
   requires?: Cond;
