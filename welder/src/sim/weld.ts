@@ -46,6 +46,8 @@ export class Arc {
   s = 0;
   d = 0;
   v = 0;
+  /** Travel speed on a short clock (the evened tempo follows the hand this closely). */
+  vFast = 0;
   dir = 1;
   x = 0;
   y = 0;
@@ -56,6 +58,9 @@ export class Arc {
   lastZ = 0;
   hadPos = false;
   rip = 0;
+  /** The stretch of bead laid since the last beat: mm along the joint and ripples. */
+  runMm = 0;
+  runN = 0;
   onSeam = false;
   spatterRate = 0;
   /** 0..1, how much the current makes the arc sputter. */
@@ -412,8 +417,10 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
       a.s = proj.s;
       a.d = proj.d;
       a.v = 0;
+      a.vFast = 0;
       a.rip = 0;
       a.litTime = 0;
+      a.runMm = a.runN = 0;
       a.s0 = proj.s;
       ctx.bus.emit('arcStrike', { bench: b.id, x: inp.x, y: inp.y, z: inp.z });
     }
@@ -494,6 +501,7 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   if (Math.abs(ds) > 30) ds = 0; // jumped across a corner or onto another stretch
   const inst = Math.abs(ds) / dt;
   a.v += (inst - a.v) * (1 - Math.exp(-dt / W.speedTau));
+  a.vFast += (inst - a.vFast) * (1 - Math.exp(-dt / 0.05));
   if (Math.abs(ds) > 0.02) a.dir = ds > 0 ? 1 : -1;
 
   // Heat and filler.
@@ -505,7 +513,7 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   let gear = ctx.stats.gear;
   if (ctx.stats.autoTempo) {
     const vI = idealSpeed(part.thick, I) * ctx.stats.gear;
-    gear *= Math.max(0.3, Math.min(2.5, a.v / Math.max(0.1, vI)));
+    gear *= Math.max(0.3, Math.min(2.5, a.vFast / Math.max(0.1, vI)));
   }
   const heatRate = (W.heatGain * Math.pow(I, 1.2) * hL * gear) / part.thick;
   const depEff = 1 - 0.08 * Math.max(0, L - 3.4);
@@ -590,6 +598,20 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
     h = Math.min(4.2, Math.max(0.5, h));
     sr.addRipple(sRip, dRip, w, h, a.v, L, q, I, f);
     b.rev++;
+    a.runN++;
+  }
+  // A beat every so many mm of bead: how the stretch just behind the rod is coming out (for the feel; the
+  // pay is read at the chip).
+  a.runMm += Math.abs(ds);
+  if (a.runMm >= W.beatMm && a.runN > 0) {
+    let c0 = Math.floor((a.s - a.dir * (W.beatMm + 4)) / sr.cell), c1 = Math.floor((a.s - a.dir * 4) / sr.cell);
+    if (c0 > c1) [c0, c1] = [c1, c0];
+    if (!sr.closed) {
+      c0 = Math.max(0, c0);
+      c1 = Math.min(sr.n - 1, c1);
+    }
+    if (c1 >= c0) ctx.bus.emit('beadBeat', { bench: b.id, x: a.x, y: a.y, z: a.z, q: stretchScore(sr, c0, c1, part.thick) });
+    a.runMm = a.runN = 0;
   }
 
   if (ctx.spatter.chance(a.spatterRate * BALANCE.spatter.stickChance * dt)) {

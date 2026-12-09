@@ -28,6 +28,8 @@ export interface SimEvents {
   arcUnstick: { bench: BenchId };
   burnThrough: { bench: BenchId; seam: number; s: number; x: number; y: number; z: number };
   seamFilled: { bench: BenchId; seam: number; quality: number };
+  /** Every few mm of bead laid: how clean the stretch went (0..1). */
+  beadBeat: { bench: BenchId; x: number; y: number; z: number; q: number };
   weldDone: { bench: BenchId };
   slagChip: { bench: BenchId; seam: number; s0: number; s1: number; x: number; y: number; z: number; amount: number; q: number; value: number };
   hammerMiss: { bench: BenchId; x: number; y: number; z: number; onMetal: boolean };

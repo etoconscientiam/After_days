@@ -35,6 +35,8 @@ export const BALANCE = {
     fillMin: 0.55,
     /** Time between bead ripples (the arc's pulse). */
     rippleDt: 0.085,
+    /** mm of bead between beats of the feel (a ding for a clean stretch). */
+    beatMm: 14,
     speedTau: 0.16,
     rippleCap: 1400,
     spatterDotCap: 160,

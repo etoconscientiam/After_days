@@ -19,6 +19,8 @@ export class Autopilot {
   private pt = seamPoint();
   /** Welding direction at the rod tip (part-local), for drawing the holder. */
   readonly nrm = { x: 0, y: 1, z: 0 };
+  /** Travel at this many times the right speed (the auto-weld hurried along by clicks). */
+  speed = 1;
 
   step(g: Game, tr: TorchIn): void {
     const dt = BALANCE.dt;
@@ -62,7 +64,7 @@ export class Autopilot {
           g.queue({ type: 'mask', down: true });
         }
       } else {
-        const v = g.idealSpeed(b);
+        const v = g.idealSpeed(b) * this.speed;
         if (b.arc.lit) this.s += v * dt;
         tr.forceL = BALANCE.arc.idealL;
         // Round a ring the hands keep the work turning just ahead of the rod.

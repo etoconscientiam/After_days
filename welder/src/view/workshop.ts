@@ -871,20 +871,104 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     scene.add(ch);
     ownedItems.guild = ch;
   }
-  // The heavy hammer on a hook over the bench, right of the ammeter.
+  // The needle scaler on a hook over the bench, right of the ammeter: a steel barrel, a bundle of needles.
   {
-    const hm = new THREE.Group();
-    const hHandle = lambert({ map: tx.wood, color: '#f0d8b0', emissive: '#140c04' });
-    const hHead = lambert({ map: tx.iron, color: '#e0dcd8', emissive: '#0c0c0c' });
-    hm.add(boxAt(0.022, 0.3, 0.022, hHandle, 0, -0.15, 0, true));
-    hm.add(boxAt(0.14, 0.055, 0.055, hHead, 0, 0.0, 0, true));
-    hm.add(boxAt(0.02, 0.058, 0.058, dark, 0.07, 0.0, 0));
-    hm.add(boxAt(0.006, 0.04, 0.03, dark, 0, 0.05, -0.02));
-    hm.position.set(0.36, 1.2, BACK_Z + 0.05);
-    hm.rotation.z = 0.08;
-    tag(hm, 'own:hammer');
-    scene.add(hm);
-    ownedItems.hammer = hm;
+    const nd = new THREE.Group();
+    const steel = lambert({ map: tx.iron, color: '#d8d4d0', emissive: '#0e0e0e' });
+    nd.add(mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.2, 10), steel, 0, -0.1, 0, true));
+    nd.add(mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.06, 8), dark, 0, -0.23, 0));
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      nd.add(boxAt(0.003, 0.05, 0.003, iron, Math.cos(a) * 0.008, -0.285, Math.sin(a) * 0.008));
+    }
+    nd.add(boxAt(0.03, 0.07, 0.03, woodD, 0.03, -0.05, 0));
+    nd.add(boxAt(0.006, 0.04, 0.03, dark, 0, 0.02, -0.02));
+    nd.position.set(0.36, 1.24, BACK_Z + 0.05);
+    nd.rotation.z = 0.08;
+    tag(nd, 'own:needle');
+    scene.add(nd);
+    ownedItems.needle = nd;
+  }
+  // The machine's own lamps over the ammeter: one more lit for each step of power bought.
+  {
+    const glassOff = lambert({ color: '#3a3430' });
+    const lampAt = (x: number, color: string, id: string) => {
+      scene.add(mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 8), dark, x, 1.285, BACK_Z + 0.03).rotateX(Math.PI / 2));
+      scene.add(mesh(new THREE.SphereGeometry(0.012, 8, 6), glassOff, x, 1.285, BACK_Z + 0.042));
+      const on = mesh(new THREE.SphereGeometry(0.0125, 8, 6), new THREE.MeshBasicMaterial({ color }), x, 1.285, BACK_Z + 0.042);
+      on.visible = false;
+      scene.add(on);
+      ownedItems[id] = on;
+    };
+    lampAt(0.03, '#ff5a2a', 'hotstart');
+    lampAt(0.08, '#ffb030', 'boost2');
+    lampAt(0.13, '#ffd860', 'magnet');
+    lampAt(0.18, '#a8ff60', 'boost3');
+    lampAt(0.23, '#60d8ff', 'autotempo');
+  }
+  // The wire feeder: a spool of copper wire on a bracket at the back of the bench.
+  {
+    const sp = new THREE.Group();
+    const drum = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 16), copper, 0, 0, 0, true);
+    drum.rotation.z = Math.PI / 2;
+    sp.add(drum);
+    for (const x of [-0.03, 0.03]) {
+      const fl = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.006, 16), dark, x, 0, 0);
+      fl.rotation.z = Math.PI / 2;
+      sp.add(fl);
+    }
+    sp.add(boxAt(0.1, 0.012, 0.05, iron, 0, -0.08, 0));
+    for (const x of [-0.045, 0.045]) sp.add(boxAt(0.008, 0.08, 0.01, iron, x, -0.04, 0));
+    sp.position.set(-0.08, TABLE + 0.088, BACK_Z + 0.12);
+    tag(sp, 'own:semiauto');
+    scene.add(sp);
+    ownedItems.semiauto = sp;
+  }
+  // The auto-weld: a brass box with a geared arm on the shelf beside the ammeter.
+  {
+    const aw = new THREE.Group();
+    const brass = lambert({ color: '#a88048', emissive: '#0a0602' });
+    aw.add(boxAt(0.09, 0.07, 0.06, brass, 0, 0.035, 0, true));
+    const gear = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 10), dark, 0, 0.04, 0.035);
+    gear.rotation.x = Math.PI / 2;
+    aw.add(gear);
+    aw.add(boxAt(0.012, 0.09, 0.012, brass, 0.03, 0.11, 0));
+    aw.add(boxAt(0.06, 0.012, 0.012, brass, 0.0, 0.155, 0));
+    aw.add(mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff4020' }), -0.03, 0.08, 0.02));
+    aw.position.set(-0.25, TABLE + 0.006, BACK_Z + 0.13);
+    aw.scale.setScalar(0.85);
+    tag(aw, 'own:autoweld');
+    scene.add(aw);
+    ownedItems.autoweld = aw;
+  }
+  // The rod oven: a little iron cabinet on the floor by the bench, its lamp glowing red.
+  {
+    const ov = new THREE.Group();
+    ov.add(texBox(0.2, 0.28, 0.2, rustM, 0, 0.14, 0, 0.3));
+    ov.add(boxAt(0.16, 0.2, 0.006, iron, 0, 0.14, 0.102));
+    ov.add(boxAt(0.012, 0.06, 0.02, dark, 0.06, 0.14, 0.11));
+    ov.add(mesh(new THREE.SphereGeometry(0.01, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff3010' }), -0.06, 0.25, 0.106));
+    ov.add(boxAt(0.03, 0.06, 0.03, dark, 0, 0.31, 0));
+    ov.position.set(0.62, 0, -0.95);
+    ov.rotation.y = -0.4;
+    tag(ov, 'own:oven');
+    scene.add(ov);
+    ownedItems.oven = ov;
+  }
+  // On the mask: the head lamp, the gold lens, the cell of the auto-darkening glass.
+  {
+    const hl = new THREE.Group();
+    hl.add(mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.04, 10), dark, 0, 0, 0).rotateX(Math.PI / 2));
+    hl.add(mesh(new THREE.CircleGeometry(0.02, 10), new THREE.MeshBasicMaterial({ color: '#fff4c8' }), 0, 0, 0.021));
+    hl.position.set(0, 0.15, 0.03);
+    helmet.add(hl);
+    ownedItems.headlamp = hl;
+    const ln = mesh(new THREE.BoxGeometry(0.12, 0.045, 0.004), lambert({ color: '#c8a040', emissive: '#3a2a08' }), 0, 0.03, 0.09);
+    helmet.add(ln);
+    ownedItems.lens = ln;
+    const cell = mesh(new THREE.BoxGeometry(0.05, 0.014, 0.004), new THREE.MeshBasicMaterial({ color: '#203a70' }), 0, 0.075, 0.09);
+    helmet.add(cell);
+    ownedItems.autodark = cell;
   }
   // A wooden elbow rest on the near edge of the bench, under the welding arm; a pad of leather on top.
   {
@@ -895,6 +979,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     rs.position.set(0.17, TABLE + 0.006, -0.44);
     rs.rotation.y = -0.25;
     tag(rs, 'own:rest');
+    rs.visible = false;
     scene.add(rs);
     ownedItems.rest = rs;
   }

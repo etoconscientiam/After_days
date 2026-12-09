@@ -79,9 +79,13 @@ export class View {
   onMenu: () => void = () => {};
   onStep: () => void = () => {};
   /** One-shot sounds the view asks for (coins landing, the ding of a clean stretch, a closed seam). */
-  onSfx: (kind: 'coin' | 'ding' | 'seam' | 'stamp', v?: number, n?: number) => void = () => {};
+  /** A click on the job while the auto-weld is owned: start it, or hurry it on. */
+  onAuto: () => number = () => 0;
+  onSfx: (kind: 'coin' | 'ding' | 'seam' | 'stamp' | 'beat', v?: number, n?: number) => void = () => {};
   /** Clean chips in a row (each rings a step higher); a poor one breaks the run. */
   private chipStreak = 0;
+  /** Clean stretches of bead in a row (the beat climbs with it). */
+  private beadStreak = 0;
   /** A spark that runs along a seam the moment it closes. */
   private sweeps: { seam: number; t: number; q: number }[] = [];
   /** Hit-stop: the whole game holds for a few frames on a strong moment. */
@@ -626,6 +630,12 @@ export class View {
       return;
     }
     // On the job or the bench: weld, chip, or the simple one-click steps.
+    if (b.stage === 'weld' && g.stats.autoweld > 0 && this.part && !this.showcase) {
+      this.suppress = true;
+      const k = this.onAuto();
+      if (k > 1.01 && this.mouse.in) this.ui.popup(`×${k.toFixed(1)}`, this.mouse.x, this.mouse.y - 20, 'streak');
+      return;
+    }
     if (b.stage === 'weld' && b.electrode <= 0 && !b.arc.lit && b.swap <= 0) {
       g.queue({ type: 'newElectrode' });
       this.suppress = true;
@@ -875,6 +885,21 @@ export class View {
         if (!settings.soft) this.shakeT = Math.max(this.shakeT, 0.08);
       }, 140);
       this.inspect();
+    });
+    b.on('beadBeat', (e) => {
+      if (e.bench !== 'player' || this.showcase) return;
+      if (e.q < 0.75) {
+        this.beadStreak = 0;
+        return;
+      }
+      this.beadStreak++;
+      this.onSfx('beat', e.q, this.beadStreak);
+      this.p2w(e.x, e.y, e.z, this.v3);
+      this.fx.crown(this.v3.x, this.v3.y, this.v3.z, 4 + Math.min(10, this.beadStreak));
+      if (this.beadStreak % 5 === 0) {
+        const sp = this.toScreen(this.v3);
+        if (sp) this.ui.popup(`×${this.beadStreak}`, sp[0], sp[1] - 30, 'big streak');
+      }
     });
     b.on('slagChip', (e) => {
       if (e.bench !== 'player') return;

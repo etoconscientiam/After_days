@@ -389,8 +389,16 @@ export class Sound {
   }
 
   /** One-shots the view asks for: a coin landing in the pot, the ding of a clean stretch, a seam closed. */
-  sfx(kind: 'coin' | 'ding' | 'seam' | 'stamp', v = 0, n = 0): void {
+  sfx(kind: 'coin' | 'ding' | 'seam' | 'stamp' | 'beat', v = 0, n = 0): void {
     if (!this.ok) return;
+    if (kind === 'beat') {
+      // A clean stretch of bead: a soft pluck that climbs a pentatonic step for each one in a row.
+      const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+      const f = 784 * Math.pow(2, steps[Math.min(steps.length - 1, Math.max(0, n - 1))] / 12);
+      this.tone(f, 0.022 + 0.01 * v, 0.16, 'sine');
+      this.tone(f * 2, 0.008, 0.08, 'triangle', 0, 0.01);
+      return;
+    }
     if (kind === 'coin') {
       this.tone(2637 + this.rng.next() * 300, 0.05, 0.12, 'triangle');
       this.tone(3520, 0.025, 0.08, 'sine', 0, 0.03);

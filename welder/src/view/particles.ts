@@ -389,6 +389,15 @@ export class Effects {
     }
   }
 
+  /** A clean stretch of bead: a short crown of sparks thrown up off the pool. */
+  crown(x: number, y: number, z: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = this.rng.next() * Math.PI * 2;
+      const sp = 0.15 + this.rng.next() * 0.35;
+      this.sparks.spawn(x, y + 0.002, z, Math.cos(a) * sp, 1.1 + this.rng.next() * 0.9, Math.sin(a) * sp, 0.18 + this.rng.next() * 0.2);
+    }
+  }
+
   /** Burn-through: a gout of molten metal. */
   burst(x: number, y: number, z: number): void {
     for (let i = 0; i < 30; i++) {

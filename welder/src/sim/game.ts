@@ -148,6 +148,8 @@ export class Game {
   private lastCursor = { x: 0, y: 0, z: 0, has: false };
   private saveT = 0;
   private ctx: WeldCtx;
+  /** The auto-weld hurried on by clicks: the machine runs this many times its gear for a while. */
+  turbo = 1;
 
   constructor(data: GameData, seed = 1) {
     this.data = data;
@@ -403,7 +405,10 @@ export class Game {
     this.lastCursor.has = torch.has;
     const wasLit = this.player.arc.lit;
     this.ctx.stats = this.playerStats;
+    const gear0 = this.playerStats.gear;
+    this.playerStats.gear = gear0 * this.turbo;
     stepBench(this.player, torch, this.ctx);
+    this.playerStats.gear = gear0;
     this.ctx.stats = this.stats;
     // How long each kind of rod burnt on this job (the receipt pays by it).
     if (this.player.arc.lit) this.player.rodTime[this.player.rod] = (this.player.rodTime[this.player.rod] ?? 0) + dt;
@@ -481,7 +486,7 @@ export class Game {
   idealSpeed(b: Bench): number {
     const th = b.part ? b.part.thick : 1;
     // The machine's boost (and fast rods) lay the right bead that many times faster.
-    return idealSpeed(th, this.power.I) * (b === this.player ? this.playerStats.gear : 1);
+    return idealSpeed(th, this.power.I) * (b === this.player ? this.playerStats.gear * this.turbo : 1);
   }
 
   // ---------------------------------------------------------------- commands

@@ -273,7 +273,42 @@ function boot(): void {
   const prev = { x: 0, y: 0, z: 0, has: false };
   const input = { torch: view.frameInput(0) };
   let errors = 0;
+  // The auto-weld: a click on the job and the machine's own hand runs the seams; more clicks hurry it on
+  // (it eases back to the plain pace when the clicking stops).
+  let auto: Autopilot | null = null;
+  let autoBoost = 0;
+  view.onAuto = () => {
+    if (!auto) {
+      auto = new Autopilot();
+      autoBoost = 0;
+    } else autoBoost = Math.min(2, autoBoost + 0.2);
+    return 1 + autoBoost;
+  };
+  const tickAuto = (dt: number) => {
+    acc += dt;
+    view.frameInput(dt);
+    autoBoost = Math.max(0, autoBoost - dt * 0.35);
+    game.turbo = 1 + autoBoost;
+    while (acc >= STEP) {
+      auto!.step(game, pilotTorch);
+      game.step({ torch: pilotTorch });
+      view.consumeOneShot();
+      acc -= STEP;
+      if (game.player.stage !== 'weld') break;
+    }
+    view.showDrive(pilotTorch, auto!.nrm);
+    if (game.player.stage !== 'weld') {
+      auto = null;
+      game.turbo = 1;
+      game.queue({ type: 'mask', down: false });
+      acc = 0;
+      prev.has = false;
+    }
+    view.render(dt);
+    sound.update(game);
+  };
   const tick = (dt: number) => {
+    if (auto) return tickAuto(dt);
     acc += dt;
     const torch = view.frameInput(dt);
     // Spread the mouse motion of this frame over its sim steps so a slow frame doesn't bunch the bead up.
