@@ -124,6 +124,12 @@ export const BALANCE = {
    * through. Measured off the master's hand: right tempo keeps it near 0.5; slow, near 0.65; crawling, 0.85 (holes).
    */
   gauge: { heatLo: 0.46, heatHi: 0.7, burnAt: 0.8, offMM: 4 },
+  /**
+   * The pacer on the joint, in screen pixels of the low-res picture: how far it leads at the right tempo, how far
+   * it moves within the tempo band and per unit of log-speed outside it, its reach and its size. `ringMM` is the
+   * arc length that fills the arc-height ring.
+   */
+  pace: { lead: 24, inBand: 5, outK: 30, min: -14, max: 60, size: 9, ringMM: 6 },
   assist: {
     tempo: [0, 0.35, 0.6] as number[],
     /** The arc lengthens as the rod burns this much slower at full assist. */

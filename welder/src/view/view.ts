@@ -90,6 +90,8 @@ export class View {
   /** The tempo the gauge shows (smoothed share of the right speed). */
   private spShown = 1;
   private heatShown = 0;
+  /** How far ahead of the rod the pacer runs (mm along the joint). */
+  private paceOff = 10;
   /** The warning under the gauges: what's shown, what wants to be, and for how long it has. */
   private warnShown = '';
   private warnWant = '';
@@ -1686,13 +1688,11 @@ export class View {
     this.placeOverlay();
     this.updateTour();
     this.updateCoins(dt);
-    // Gauges by the holder: arc height, tempo and the heat of the puddle, always there; under them, what's wrong.
+    // While the arc burns: the pacer on the joint (tempo, coloured by heat), the arc-height ring by the rod, and under it what's wrong.
     if (lit && this.rig.mode !== 'walk' && this.part) {
       const A = BALANCE.arc, G = BALANCE.gauge;
-      // Arc length on 0..5 mm; tempo as a share of the right speed on a log scale ×¼..×4 (the middle is right).
-      const arcK = a.L / 5;
+      // Tempo as a share of the right speed.
       const vI = g.idealSpeed(b);
-      const lg = (r: number) => 0.5 + Math.log(Math.max(0.2, r)) / Math.log(16);
       const k = 1 - Math.exp(-dt * 6);
       this.spShown += (a.v / Math.max(0.1, vI) - this.spShown) * k;
       const [lo, hi] = g.tempoBand();
@@ -1740,21 +1740,35 @@ export class View {
       const urgent = want === 'off' || want === 'burn';
       if (want !== this.warnShown && (urgent || this.warnT > (want ? 0.25 : 0.5))) this.warnShown = want;
       const bad = this.warnShown === 'off' || this.warnShown === 'burn' || this.warnShown === 'edge';
-      // The gauges sit by the holder: at the cursor, or (the master's hand in the showcase) by the rod.
-      const gp = this.showcase ? this.toScreen(this.lastPartTip) : null;
+      // The pacer: chevrons on the joint ahead of the rod. Right tempo, they lead just outside the ring; too slow,
+      // they run off ahead; too fast, they fall back under the rod. Their colour is the puddle's heat.
+      const P = BALANCE.pace;
+      const x = Math.log(Math.max(0.05, this.spShown)), xl = Math.log(lo), xh = Math.log(hi);
+      const m = x < xl ? -P.inBand - P.outK * (xl - x) : x > xh ? P.inBand + P.outK * (x - xh) : -P.inBand + (2 * P.inBand * (x - xl)) / Math.max(1e-3, xh - xl);
+      const paceTo = Math.max(P.min, Math.min(P.max, P.lead - m));
+      this.paceOff += (paceTo - this.paceOff) * (1 - Math.exp(-dt * 5));
+      if (sr && settled) {
+        // Offsets are in screen pixels (of the low-res picture), so the pacer always stands clear of the ring.
+        const cam = this.rig.cam;
+        const pxMM = (cam.position.distanceTo(this.surfW) * 2 * Math.tan((cam.fov * Math.PI) / 360)) / this.lr.h / (0.001 * this.S);
+        let s = a.s + a.dir * this.paceOff * pxMM;
+        s = sr.closed ? ((s % sr.len) + sr.len) % sr.len : Math.max(0, Math.min(sr.len, s));
+        const col = hS >= G.burnAt ? '#ff3a20' : hS > G.heatHi ? '#ffa040' : hS < G.heatLo ? '#8ec8ff' : '#9cff7a';
+        this.bead.setPace(true, a.seam, s, a.dir, pxMM * P.size, col, hS >= G.burnAt, dt);
+      } else this.bead.setPace(false);
+      // The arc-height ring sits round the rod's tip (by hand that is the cursor; the machine's or the master's hand, the rod).
+      const gp = this.toScreen(this.lastPartTip);
       this.ui.setGauges(
-        {
-          arc: { v: arcK, lo: A.goodLo / 5, hi: A.goodHi / 5 },
-          speed: { v: lg(this.spShown), lo: lg(lo), hi: lg(hi) },
-          heat: { v: hS, lo: G.heatLo, hi: G.heatHi },
-        },
+        { v: a.L / P.ringMM, lo: A.goodLo / P.ringMM, hi: A.goodHi / P.ringMM },
         this.warnShown,
         bad,
-        gp ? gp[0] + 40 * this.scale : this.mouse.x,
+        gp ? gp[0] : this.mouse.x,
         gp ? gp[1] : this.mouse.y,
       );
     } else {
       this.ui.setGauges(null, '', false, 0, 0);
+      this.bead.setPace(false);
+      this.paceOff = BALANCE.pace.lead;
       this.heatShown = 0;
       this.warnShown = this.warnWant = '';
     }

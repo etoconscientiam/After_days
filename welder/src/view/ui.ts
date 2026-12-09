@@ -730,49 +730,40 @@ export class UI {
   }
 
   /** Gauges by the holder while the arc burns: arc length and travel speed, each with its green band. */
+  /** The arc-height ring by the rod: a band where the arc is right, and a live circle as long as the arc. */
   private gaugeEl = (() => {
     const g = el('div', 'gauges');
-    const bar = (k: string) => `<div class="g ${k}"><i class="zone"></i><i class="band"></i><i class="needle"></i><em></em><span></span></div>`;
-    g.innerHTML = bar('arc') + bar('spd') + bar('heat') + '<b class="warn"></b>';
+    g.innerHTML =
+      '<svg viewBox="-40 -40 80 80"><circle class="band" r="15" /><circle class="edge lo" r="10" /><circle class="edge hi" r="20" /><circle class="live" r="15" /></svg><em></em><b class="warn"></b>';
     return g;
   })();
   private warnKey = '';
   private gaugeMounted = false;
 
   /**
-   * The gauges by the holder: arc height, tempo and heat of the puddle, each a bar with its green band.
-   * `warn` is the one thing going wrong right now (an i18n key under 'warn.'), red when it spoils the work.
+   * By the rod: the arc-height ring (`arc` on 0..1 of the ring's reach, with its good band), and under it the
+   * one thing going wrong right now (an i18n key under 'warn.'), red when it spoils the work.
    */
-  setGauges(g: { arc: Gauge; speed: Gauge; heat: Gauge } | null, warn: string, bad: boolean, x: number, y: number): void {
+  setGauges(arc: Gauge | null, warn: string, bad: boolean, x: number, y: number): void {
     if (!this.gaugeMounted) {
       this.root.append(this.gaugeEl);
       this.gaugeMounted = true;
-      const [ga, gs, gh] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
-      ga.querySelector('span')!.textContent = t('gauge.arc');
-      gs.querySelector('span')!.textContent = t('gauge.speed');
-      gh.querySelector('span')!.textContent = t('gauge.heat');
     }
-    this.gaugeEl.style.display = g ? 'flex' : 'none';
-    if (!g) return;
+    this.gaugeEl.style.display = arc ? 'block' : 'none';
+    if (!arc) return;
     this.gaugeEl.style.left = x + 'px';
     this.gaugeEl.style.top = y + 'px';
-    const [ga, gs, gh] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
-    const pc = (v: number) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`;
-    const set = (el: HTMLElement, v: Gauge) => {
-      const band = el.querySelector<HTMLElement>('.band')!;
-      band.style.bottom = pc(v.lo);
-      band.style.height = pc(v.hi - v.lo);
-      el.querySelector<HTMLElement>('.needle')!.style.bottom = pc(v.v);
-      el.classList.toggle('off', v.v < v.lo || v.v > v.hi);
-    };
-    set(ga, g.arc);
-    // Height: an arrow by the needle, which way to roll the wheel to bring it back into the band.
-    const arrow = ga.querySelector<HTMLElement>('em')!;
-    arrow.textContent = g.arc.v > g.arc.hi ? '▼' : g.arc.v < g.arc.lo ? '▲' : '';
-    arrow.style.bottom = pc(g.arc.v);
-    set(gs, g.speed);
-    set(gh, g.heat);
-    gh.classList.toggle('burn', g.heat.v >= BALANCE.gauge.burnAt);
+    const R = 36;
+    const band = this.gaugeEl.querySelector<SVGCircleElement>('.band')!;
+    band.setAttribute('r', (((arc.lo + arc.hi) / 2) * R).toFixed(2));
+    band.style.strokeWidth = ((arc.hi - arc.lo) * R).toFixed(2);
+    this.gaugeEl.querySelector('.edge.lo')!.setAttribute('r', (arc.lo * R).toFixed(2));
+    this.gaugeEl.querySelector('.edge.hi')!.setAttribute('r', (arc.hi * R).toFixed(2));
+    this.gaugeEl.querySelector<SVGCircleElement>('.live')!.setAttribute('r', (Math.max(0.02, Math.min(1, arc.v)) * R).toFixed(2));
+    const off = arc.v < arc.lo || arc.v > arc.hi;
+    this.gaugeEl.classList.toggle('off', off);
+    // Which way to roll the wheel.
+    this.gaugeEl.querySelector('em')!.textContent = arc.v > arc.hi ? '▼' : arc.v < arc.lo ? '▲' : '';
     const w = this.gaugeEl.querySelector<HTMLElement>('.warn')!;
     if (warn !== this.warnKey) {
       this.warnKey = warn;
@@ -780,6 +771,7 @@ export class UI {
     }
     w.classList.toggle('bad', bad);
   }
+
 
 
   /** The rod in the holder: a bar of what's left, red when it's nearly gone; hidden with no job on the bench. */

@@ -117,6 +117,10 @@ export class BeadView {
   readonly pool: THREE.Mesh;
   readonly tail: THREE.Mesh;
   readonly mark: THREE.Group;
+  /** The pacer: chevrons on the joint running ahead of the rod at the right tempo. */
+  readonly pace: THREE.Group;
+  private paceMats: THREE.MeshBasicMaterial[] = [];
+  private paceT = 0;
   private markMat: THREE.MeshBasicMaterial;
   private markFill: THREE.Mesh;
   /** Chalk dashes either side of each joint, drawn when the job comes in. */
@@ -195,7 +199,49 @@ export class BeadView {
     this.mark.visible = false;
     this.glint = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.9, 0.7).multiplyScalar(3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.glint.visible = false;
-    this.group.add(this.pool, this.tail, this.mark, this.glint);
+    // Pacer: three chevrons pointing along the run, the front one brightest.
+    const chev = new THREE.Shape();
+    chev.moveTo(-0.5, -0.9);
+    chev.lineTo(0.15, 0);
+    chev.lineTo(-0.5, 0.9);
+    chev.lineTo(-0.05, 0.9);
+    chev.lineTo(0.6, 0);
+    chev.lineTo(-0.05, -0.9);
+    chev.closePath();
+    const chevG = new THREE.ShapeGeometry(chev);
+    chevG.rotateX(-Math.PI / 2);
+    this.pace = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+      this.paceMats.push(m);
+      const c = new THREE.Mesh(chevG, m);
+      c.renderOrder = 21;
+      this.pace.add(c);
+    }
+    this.pace.visible = false;
+    this.group.add(this.pool, this.tail, this.mark, this.glint, this.pace);
+  }
+
+  /**
+   * The pacer at `s` on the joint, pointing `dir`: chevrons that crawl forward as they glow. `size` is in mm,
+   * `color` says how hot the puddle is, `blink` pulses it (about to burn through).
+   */
+  setPace(on: boolean, seam = -1, s = 0, dir = 1, size = 6, color = '#9cff7a', blink = false, dt = 0): void {
+    this.pace.visible = on && this.at(seam, s);
+    if (!this.pace.visible) return;
+    const p = this.pt;
+    this.pace.position.set((p.x + p.nx * 1.2) * MM, (p.y + p.ny * 1.2) * MM, (p.z + p.nz * 1.2) * MM);
+    this.frame(dir, this.pace.quaternion);
+    this.pace.scale.setScalar(size * MM);
+    this.paceT = (this.paceT + dt * 2.2) % 1;
+    const pulse = blink ? (Math.floor(this.paceT * 8) % 2 ? 1 : 0.5) : 1;
+    this.pace.children.forEach((c, i) => {
+      // Back to front: each a step ahead, crawling so the row seems to move on.
+      c.position.set((i - 2 + this.paceT) * 1.1, 0, 0);
+      const m = this.paceMats[i];
+      m.color.set(color).multiplyScalar(3);
+      m.opacity = Math.min(1, 0.45 + 0.25 * (i + this.paceT)) * pulse;
+    });
   }
 
   /** Chalk: short dashes along both sides of the joint, laid onto the surface. */
@@ -327,7 +373,7 @@ export class BeadView {
     this.spBorn = src ? src.seams.map((sr) => new Float32Array(sr.spCap).fill(Number.NaN).fill(-1e9, 0, sr.spN)) : [];
     this.strayN0 = 0;
     this.drops.count = 0;
-    this.pool.visible = this.tail.visible = this.mark.visible = false;
+    this.pool.visible = this.tail.visible = this.mark.visible = this.pace.visible = false;
     this.holes.count = this.pores.count = 0;
     if (!src) return;
     for (const sr of src.seams) {
