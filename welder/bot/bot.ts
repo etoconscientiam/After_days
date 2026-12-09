@@ -22,14 +22,16 @@ interface Skill {
   aim: number;
   chipEvery: number;
   buys: string[];
+  /** Rod kinds it buys, worst to best (the best it can afford). */
+  rods: string[];
   /** Human thinking time around each job (looking, deciding). */
   think: number;
 }
 
 const SKILLS: Record<string, Skill> = {
-  good: { name: 'good', speedMul: 1.0, speedNoise: 0.12, lat: 1.0, Ltol: 0.7, reaction: 0.35, aim: 0.7, chipEvery: 0.28, buys: ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'], think: 1.2 },
-  average: { name: 'average', speedMul: 1.15, speedNoise: 0.3, lat: 2.4, Ltol: 1.1, reaction: 0.55, aim: 1.0, chipEvery: 0.36, buys: ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'], think: 2.6 },
-  poor: { name: 'poor', speedMul: 1.65, speedNoise: 0.5, lat: 4.5, Ltol: 1.8, reaction: 0.8, aim: 1.4, chipEvery: 0.45, buys: ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'], think: 3.5 },
+  good: { name: 'good', speedMul: 1.0, speedNoise: 0.12, lat: 1.0, Ltol: 0.7, reaction: 0.35, aim: 0.7, chipEvery: 0.28, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 1.2 },
+  average: { name: 'average', speedMul: 1.15, speedNoise: 0.3, lat: 2.4, Ltol: 1.1, reaction: 0.55, aim: 1.0, chipEvery: 0.36, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 2.6 },
+  poor: { name: 'poor', speedMul: 1.65, speedNoise: 0.5, lat: 4.5, Ltol: 1.8, reaction: 0.8, aim: 1.4, chipEvery: 0.45, buys: ['guild', 'hotstart', 'lens', 'boost2', 'jar', 'turntable', 'magnet', 'apprentice', 'boost3', 'wheel2', 'sign', 'autotempo', 'semiauto', 'autoweld'], rods: ['plain', 'rutile', 'master'], think: 3.5 },
 };
 
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -81,7 +83,12 @@ export function run(skill: Skill, seed: number, verbose: boolean, setup?: (g: Ga
     else if (b.stage === 'empty') {
       for (const id of skill.buys) if (!g.owned[id] && DATA.upgrades.some((u) => u.id === id) && !g.whyNot(id).length) { g.queue({ type: 'buy', id }); wait = skill.think; break; }
       // The best pack of rods there is (the shelf remembers it).
-      for (const tr of [3, 2]) if (g.tierOpen(tr)) { if (g.tierPick !== tr) g.queue({ type: 'tier', tier: tr }); break; }
+      // Rods: keep a pack of the best kind it can afford in hand; plain ones when short.
+      if (!(g.rods[g.rodPick] > 0) || g.rodPick === 'stub') {
+        const want = [...skill.rods].reverse().find((id) => { const d = g.data.rods.find((r) => r.id === id)!; return g.money >= d.pack + 200; }) ?? 'plain';
+        const d = g.data.rods.find((r) => r.id === want)!;
+        if (g.money >= d.pack) g.queue({ type: 'rodBuy', id: want });
+      }
       // The apprentice's jobs wait in the house: walk to the map on the wall and sell them.
       if (wait <= 0 && g.estate.home.length) { g.queue({ type: 'sell', at: 'home' }); wait = skill.think * 2; }
       if (wait <= 0) {
@@ -233,11 +240,9 @@ if (args.includes('--chips')) {
 
 if (args.includes('--pace')) {
   // The brief's pace table: every order handed over (time, pay, grade) and what was bought after it.
-  const PLAN = ['guild', 'hammer', 'rest', 'jar', 'coatedpack', 'longrod', 'turntable', 'apprentice', 'wheel2', 'sign', 'masterpack'];
   for (const n of which) {
     const sk = SKILLS[n];
-    const known = PLAN.filter((id) => DATA.upgrades.some((u) => u.id === id));
-    const buys = known.length >= 6 ? known : sk.buys;
+    const buys = sk.buys;
     const rows: { n: number; t: number; part: string; q: number; pay: number; rc: string; buy: string[] }[] = [];
     let lastBuy = 0, gap = 0, gapAt = 0;
     run({ ...sk, buys }, seed, false, (g) => {
@@ -245,7 +250,7 @@ if (args.includes('--pace')) {
         if (e.bench !== 'player') return;
         const b = g.player;
         const r = g.receiptFor(b);
-        rows.push({ n: g.ordersDone, t: g.t, part: e.part, q: b.quality, pay: e.pay, rc: r ? `${r.base}×${r.seam.toFixed(2)}×${r.tier}×${r.rep.toFixed(2)}${r.req !== 1 ? '×' + r.req : ''}${r.floor ? ' min' : ''}` : '', buy: [] });
+        rows.push({ n: g.ordersDone, t: g.t, part: e.part, q: b.quality, pay: e.pay, rc: r ? `${r.base}×${r.seam.toFixed(2)}×${r.tier.toFixed(2)}×${r.rep.toFixed(2)}${r.req !== 1 ? '×' + r.req : ''}${r.floor ? ' min' : ''}` : '', buy: [] });
       });
       g.bus.on('bought', (e) => {
         if (rows.length) rows[rows.length - 1].buy.push(e.id);

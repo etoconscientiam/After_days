@@ -145,6 +145,9 @@ export class Pool {
  * Fixed pool, no allocation after construction.
  */
 export class Streaks {
+  /** A colour laid over the sparks' own (how much: tintW, 0 = plain hot orange). */
+  readonly tint = new THREE.Color(1, 0.6, 0.2);
+  tintW = 0;
   readonly lines: THREE.LineSegments;
   readonly n: number;
   private pos: Float32Array;
@@ -217,9 +220,11 @@ export class Streaks {
       this.pos[k + 4] = this.p[j + 1] - this.vel[j + 1] * tl;
       this.pos[k + 5] = this.p[j + 2] - this.vel[j + 2] * tl;
       const e = t * t * 9 + t * 1.2;
-      this.col[k] = e;
-      this.col[k + 1] = e * (0.32 + 0.55 * t);
-      this.col[k + 2] = e * (0.06 + 0.35 * t * t);
+      // The rod's own spark colour, laid over the hot orange (the kind of rod burning).
+      const w = this.tintW, tn = this.tint;
+      this.col[k] = e * (1 + (tn.r * (0.6 + 0.4 * t) - 1) * w);
+      this.col[k + 1] = e * (0.32 + 0.55 * t + (tn.g * (0.6 + 0.4 * t) - 0.32 - 0.55 * t) * w);
+      this.col[k + 2] = e * (0.06 + 0.35 * t * t + (tn.b * (0.6 + 0.4 * t) - 0.06 - 0.35 * t * t) * w);
       this.col[k + 3] = e * 0.5;
       this.col[k + 4] = e * 0.5 * (0.2 + 0.3 * t);
       this.col[k + 5] = e * 0.05;

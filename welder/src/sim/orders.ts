@@ -15,7 +15,6 @@ export interface Order {
   urgent: boolean;
   minPay?: number;
   /** Rods it is welded with, set when it is taken (data/electrodes.ts). */
-  tier?: number;
   /** Brought back: the last time it came apart. */
   ret?: boolean;
 }

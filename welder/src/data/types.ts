@@ -123,9 +123,22 @@ export type StatId =
   | 'rodWild'
   /** How worn the mask's glass is: 1 the old scratched one, less on better glass. Looks only. */
   | 'maskWear'
-  /** Packs of better rods open on the shelf (0 closed). */
-  | 'electrodeTier2'
-  | 'electrodeTier3'
+  /** How many times faster the bead runs at the right heat (the machine's boost, fast rods). 1 = as at first. */
+  | 'gear'
+  /** The machine evens the filler to the travel: any speed lays the right bead. */
+  | 'autoTempo'
+  /** Wire from a spool: the rod in the holder never burns down (one rod's worth used per job). */
+  | 'semiauto'
+  /** A click on a joint and the machine runs the seam itself; clicks drive it faster. */
+  | 'autoweld'
+  /** The slag knocks itself off once the seams are laid (a needle scaler). */
+  | 'autoChip'
+  /** The lamp on the hood: how bright and wide its pool is (1 = the plain lamp). */
+  | 'torch'
+  /** The glass stays clear until the arc strikes (a self-darkening lens). */
+  | 'chameleon'
+  /** Basic rods come out of a drying oven: they lose their pores. */
+  | 'dryRods'
   /** How far the hammer reaches and how much slag one knock takes off (1 = the old light hammer). */
   | 'chipRadiusMul'
   /** How much of the hand's wandering off the joint reaches the rod (1 = all of it; an elbow rest steadies it). */
@@ -143,26 +156,29 @@ export interface Effects {
   set?: Partial<Record<StatId, number>>;
 }
 
-/** A pack of rods on the shelf over the bench (data/electrodes.ts). */
-export interface ElectrodeTier {
-  tier: number;
+/** A kind of rod, bought in packs at the shop (data/electrodes.ts). */
+export interface RodDef {
   id: string;
-  /** Coins per job, and what the job pays for it (a factor on the receipt). */
-  cost: number;
+  /** What a pack costs (coppers) and how many rods are in it (0: not sold, the stubs). */
+  pack: number;
+  count: number;
+  /** What a job welded with these pays for it (a factor on the receipt); on thick work or no-holes orders, payThick. */
   pay: number;
-  /** Stat that has to be above zero for the pack to be open (bought in the craft book); none = always. */
-  opens?: StatId;
-  /** On the player's bench while a job welded with these rods is on it. */
+  payThick?: number;
+  /** On the player's stats while one of these burns. */
   effects: Effects;
-  /** Colour of the rod in the holder and of the bare bead it lays. */
+  /** Colours: the rod in the holder, the bare bead it lays, its sparks and its arc; how much it smokes. */
   rod: string;
   bead: string;
+  spark: string;
+  arc: string;
+  smoke: number;
 }
 
 export interface UpgradeDef {
   id: string;
   /** Section of the craft book: what you know, what you work with, the workshop itself. */
-  group: 'craft' | 'tools' | 'shop';
+  group: 'craft' | 'machine' | 'mask' | 'tools' | 'shop';
   cost: number;
   /** All must hold to buy; anything missing is shown as the reason. */
   requires?: Cond;
@@ -185,6 +201,6 @@ export interface GameData {
   pools: { walkin: OrderTemplate[]; board: OrderTemplate[] };
   finale: OrderTemplate;
   upgrades: UpgradeDef[];
-  electrodes: ElectrodeTier[];
+  rods: RodDef[];
   story: StoryBeat[];
 }

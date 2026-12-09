@@ -29,6 +29,8 @@ uniform float uMaskPos;
 uniform float uMaskT;
 uniform float uMaskSee;
 uniform float uTorch;
+uniform float uTorchR;
+uniform float uClear;
 uniform vec2 uTorchUv;
 uniform float uMaskWindow;
 uniform float uMaskWear;
@@ -214,9 +216,12 @@ void main() {
   // A little lamp on the hood: a soft pool round where the rod points, so the joint can be found with the
   // glass down before the arc is struck (it fades while the arc burns: the arc lights the work then).
   vec2 dt2 = (vUv - uTorchUv) * vec2(aspect, 1.0);
-  float torch = uTorch * (exp(-dot(dt2, dt2) * 22.0) * 0.85 + exp(-dot(dt2, dt2) * 4.0) * 0.15);
-  vec3 torchSeen = c / (1.0 + 0.8 * cl) * torch * 0.55;
+  float tr2 = dot(dt2, dt2) / (uTorchR * uTorchR);
+  float torch = uTorch * (exp(-tr2 * 22.0) * 0.85 + exp(-tr2 * 4.0) * 0.15);
+  vec3 torchSeen = c / (1.0 + 0.8 * cl) * torch * 0.55 * sqrt(uTorchR);
   vec3 seen = (((c * pass + halo * 0.2) * uMaskT + dimmed * uMaskSee + torchSeen) * gv * (1.0 - 0.6 * dust) + haze * (1.0 - 0.5 * dust)) * uMaskTint;
+  // A self-darkening glass is clear until the arc strikes.
+  seen = mix(seen, c * 0.8 * uMaskTint, uClear);
   vec3 world = c + halo * (0.6 + 1.2 * uGlare);
   c = mix(world, mix(uShell + lip * vec3(0.05, 0.045, 0.04), seen, inWin), covered);
 
@@ -490,6 +495,8 @@ export class LowRes {
         uMaskT: { value: 0.02 },
         uMaskSee: { value: 0.2 },
         uTorch: { value: 0 },
+        uTorchR: { value: 1 },
+        uClear: { value: 0 },
         uTorchUv: { value: new THREE.Vector2(0.5, 0.5) },
         uMaskWindow: { value: 0.7 },
         uMaskWear: { value: 1 },

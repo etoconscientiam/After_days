@@ -125,7 +125,7 @@ export interface Workshop {
   setStore: (n: number) => void;
   setLongRods: (on: boolean) => void;
   /** The rod packs: which are open, which is in use (1..3). */
-  setPacks: (open: boolean[], picked: number) => void;
+  setPacks: (stock: number[], picked: string) => void;
   setOrders: (done: number, waiting: number) => void;
   setGauge: (I: number) => void;
   /** How many jobs wait in the heap and how many mended ones stand in the stack. */
@@ -960,51 +960,68 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
   const setStore = (n: number) => storeGoods.forEach((g, i) => (g.visible = i < n));
   // Long rods stand taller in the can.
   const setLongRods = (on: boolean) => rodFeet.forEach((f) => (f.scale.y = on ? 1.45 : 1));
-  // Rods on a shelf over the bench: three packs, plain, coated, master. The one in use stands forward over a
-  // lit strip; a pack not yet opened by the craft book is dark, with its price on a tag.
+  // Rods on a shelf over the bench: a pack of each kind bought at the shop, and a tin of stubs at the end.
+  // The pack in use stands forward over a lit strip; a tag on each says how many rods are left; an empty
+  // pack is dark.
   const packShelf = new THREE.Group();
-  packShelf.add(boxAt(0.25, 0.012, 0.07, woodD, 0, 0, 0, true));
-  for (const x of [-0.1, 0.1]) packShelf.add(boxAt(0.012, 0.05, 0.05, dark, x, -0.03, -0.01));
-  const packMark = mesh(new THREE.BoxGeometry(0.055, 0.004, 0.006), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc860').multiplyScalar(1.6) }), 0, 0.004, 0.036);
+  const PW = 0.054;
+  const nP = data.rods.length;
+  packShelf.add(boxAt(PW * nP + 0.03, 0.012, 0.07, woodD, 0, 0, 0, true));
+  for (const x of [-1, 1]) packShelf.add(boxAt(0.012, 0.05, 0.05, dark, x * (PW * nP * 0.5 - 0.01), -0.03, -0.01));
+  const packMark = mesh(new THREE.BoxGeometry(0.05, 0.004, 0.006), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc860').multiplyScalar(1.6) }), 0, 0.004, 0.036);
   packShelf.add(packMark);
-  const PACK = ['#77705f', '#9a5432', '#c8982e'];
-  const packs: { o: THREE.Group; tag: THREE.Object3D; mats: THREE.MeshLambertMaterial[]; base: THREE.Color[] }[] = [];
-  data.electrodes.forEach((d, i) => {
+  const packX = (i: number) => (i - (nP - 1) / 2) * PW;
+  const packs: { o: THREE.Group; tag: THREE.Mesh; n: number; mats: THREE.MeshLambertMaterial[]; base: THREE.Color[] }[] = [];
+  data.rods.forEach((d, i) => {
     const o = new THREE.Group();
-    o.add(boxAt(0.05, 0.068, 0.026, lambert({ color: PACK[i] ?? PACK[0] }), 0, 0.04, 0, true));
-    o.add(boxAt(0.0515, 0.014, 0.0275, lambert({ color: i === 2 ? '#f4dc8c' : '#d8cdb0' }), 0, 0.048, 0));
-    for (const x of [-0.012, 0, 0.012]) o.add(boxAt(0.003, 0.03, 0.003, lambert({ color: d.rod }), x, 0.084, -0.004));
-    const tg = new THREE.Group();
-    if (d.cost > 0) {
-      const t = mesh(new THREE.PlaneGeometry(0.05, 0.03), new THREE.MeshLambertMaterial({ map: priceTag(d.cost), color: '#e8dcc0' }), 0, -0.03, 0.037);
-      t.rotation.z = i % 2 ? 0.1 : -0.08;
-      tg.add(t);
+    const key = 'pack:' + d.id;
+    if (d.id === 'stub') {
+      // A tin of stubs: short ends of rods standing in it.
+      o.add(mesh(new THREE.CylinderGeometry(0.02, 0.018, 0.045, 8), lambert({ map: tx.iron, color: '#8a8278' }), 0, 0.0225, 0, true));
+      for (let k = 0; k < 6; k++) o.add(boxAt(0.003, 0.02 + (k % 3) * 0.008, 0.003, lambert({ color: d.rod }), Math.cos(k) * 0.009, 0.05, Math.sin(k) * 0.009));
+    } else {
+      const box = new THREE.Color(d.rod).multiplyScalar(0.8);
+      o.add(boxAt(0.042, 0.068, 0.026, lambert({ color: box }), 0, 0.04, 0, true));
+      o.add(boxAt(0.0435, 0.014, 0.0275, lambert({ color: d.id === 'master' ? '#f4dc8c' : '#d8cdb0' }), 0, 0.048, 0));
+      for (const x of [-0.011, 0, 0.011]) o.add(boxAt(0.003, 0.03, 0.003, lambert({ color: d.rod }), x, 0.084, -0.004));
     }
+    const tg = mesh(new THREE.PlaneGeometry(0.04, 0.024), new THREE.MeshLambertMaterial({ map: priceTag(0), color: '#e8dcc0' }), 0, -0.028, 0.037);
+    tg.rotation.z = i % 2 ? 0.08 : -0.06;
+    tg.visible = d.id !== 'stub';
     o.add(tg);
-    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.13, 0.06), new THREE.MeshBasicMaterial({ visible: false }));
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.13, 0.06), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.set(0, 0.04, 0.01);
-    hit.userData.pick = 'pack:' + d.tier;
+    hit.userData.pick = key;
     o.add(hit);
-    o.position.x = (i - 1) * 0.075;
-    tag(o, 'pack:' + d.tier);
+    o.position.x = packX(i);
+    tag(o, key);
     packShelf.add(o);
     pick.push(o);
-    glowable('pack:' + d.tier, o);
-    const mats = hiMats['pack:' + d.tier];
-    packs.push({ o, tag: tg, mats, base: mats.map((m) => m.color.clone()) });
+    glowable(key, o);
+    const mats = hiMats[key];
+    packs.push({ o, tag: tg, n: -1, mats, base: mats.map((m) => m.color.clone()) });
   });
-  packShelf.position.set(-0.3, 1.1, BACK_Z + 0.05);
+  packShelf.position.set(-0.34, 1.1, BACK_Z + 0.05);
   scene.add(packShelf);
-  const setPacks = (open: boolean[], picked: number) => {
+  /** How many rods are left in each pack (in data order), and which kind is in use. */
+  const setPacks = (stock: number[], picked: string) => {
     packs.forEach((p, i) => {
-      const on = open[i] ?? false;
+      const d = data.rods[i];
+      const n = stock[i] ?? 0;
+      const on = d.id === 'stub' || n > 0;
       p.mats.forEach((m, j) => m.color.copy(p.base[j]).multiplyScalar(on ? 1 : 0.3));
-      p.tag.visible = !on;
-      p.o.position.z = i + 1 === picked ? 0.018 : 0;
+      if (n !== p.n && d.id !== 'stub') {
+        const m = p.tag.material as THREE.MeshLambertMaterial;
+        m.map?.dispose();
+        m.map = priceTag(n);
+        m.needsUpdate = true;
+        p.n = n;
+      }
+      p.o.position.z = d.id === picked ? 0.018 : 0;
     });
-    packMark.position.x = (picked - 2) * 0.075;
+    packMark.position.x = packX(Math.max(0, data.rods.findIndex((d) => d.id === picked)));
   };
-  setPacks([true, false, false], 1);
+  setPacks([], 'plain');
 
   glowable('board', board);
   glowable('electrodes', ebox);
@@ -1456,7 +1473,7 @@ export function buildWorkshop(tx: Textures, data: GameData, signText: string): W
     board: new THREE.Vector3(-0.34, 1.32, BACK_Z),
     shelf: new THREE.Vector3(0.58, 1.3, BACK_Z),
     electrodes: new THREE.Vector3(-0.12, TABLE + 0.36, -1.06),
-    packs: new THREE.Vector3(-0.3, 1.24, BACK_Z + 0.08),
+    packs: new THREE.Vector3(-0.34, 1.24, BACK_Z + 0.08),
     store: new THREE.Vector3(RX - 0.32, 0.5, 1.45),
     door: new THREE.Vector3(0.6, TABLE + 0.3, -0.66),
     apprentice: new THREE.Vector3(-1.5, 1.62, 0.62),

@@ -7,7 +7,7 @@ import type { Stats } from './stats';
 import type { Order } from './orders';
 import { Q, qIdent, qEuler, qMul, qAxis, qRot, qNorm, qTurnToward, V3 } from '../core/quat';
 import { SeamRun, Proj, seamPoint, F_PORE, F_COLD, F_HOT, F_LONG, F_SHORT, F_OFF, F_BACK } from './seam';
-import { partQuality, gradeOf, countHoles, countPores, seamQuality, stretchScore, seamShare, payFor } from './quality';
+import { partQuality, gradeOf, countHoles, countPores, seamQuality, stretchScore, seamShare, payFor, idealSpeed } from './quality';
 
 const W = BALANCE.weld;
 const A = BALANCE.arc;
@@ -110,8 +110,9 @@ export class Bench {
   rotT: Q | null = null;
   /** The last press was refused because the joint faces away (one event per press). */
   reachWarned = false;
-  /** Rods this job is welded with (data/electrodes.ts): the bead's colour and the receipt. */
-  tier = 1;
+  /** The kind of rod in the holder (data/electrodes.ts), and how long each kind burnt on this job (the receipt). */
+  rod = 'plain';
+  rodTime: Record<string, number> = {};
 
   constructor(id: BenchId) {
     this.id = id;
@@ -120,7 +121,7 @@ export class Bench {
   load(order: Order, part: PartDef): void {
     this.order = order;
     this.part = part;
-    this.tier = order.tier ?? 1;
+    this.rodTime = {};
     this.seams = part.seams.map((s) => new SeamRun(s, W.cellMM, W.rippleCap, W.spatterDotCap));
     this.stage = 'weld';
     this.quality = 0;
@@ -303,7 +304,8 @@ export function stepBench(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
       stepWeld(b, inp, ctx);
       break;
     case 'chip':
-      if (inp.press && !b.prevPress) hammer(b, inp, ctx);
+      if (ctx.stats.autoChip > 0) autoChip(b, ctx);
+      else if (inp.press && !b.prevPress) hammer(b, inp, ctx);
       break;
     case 'inspect':
       b.timer -= dt;
@@ -447,7 +449,8 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
     return;
   }
 
-  b.electrode -= (dt / ctx.stats.electrodeSeconds) * (0.7 + 0.3 * I);
+  // Wire off a spool never burns down.
+  if (!ctx.stats.semiauto) b.electrode -= (dt / ctx.stats.electrodeSeconds) * (0.7 + 0.3 * I);
   if (b.electrode <= 0) {
     b.electrode = 0;
     extinguish(b, 'electrode', ctx);
@@ -497,9 +500,16 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   const Li = A.idealL;
   const hL = L < Li ? 0.72 + 0.28 * Math.min(1, Math.max(0, (L - ctx.stats.stickL) / (Li - ctx.stats.stickL))) : 1 - 0.05 * (L - Li);
   const sigma = W.heatSigma * (1 + 0.16 * Math.max(0, L - Li));
-  const heatRate = (W.heatGain * Math.pow(I, 1.2) * hL) / part.thick;
+  // The machine's boost lays filler and heat that many times faster (the right speed is that much faster);
+  // with the tempo evened, filler and heat follow the travel, so any speed lays the right bead.
+  let gear = ctx.stats.gear;
+  if (ctx.stats.autoTempo) {
+    const vI = idealSpeed(part.thick, I) * ctx.stats.gear;
+    gear *= Math.max(0.3, Math.min(2.5, a.v / Math.max(0.1, vI)));
+  }
+  const heatRate = (W.heatGain * Math.pow(I, 1.2) * hL * gear) / part.thick;
   const depEff = 1 - 0.08 * Math.max(0, L - 3.4);
-  const depRate = W.deposit * W.vIdeal * I * depEff;
+  const depRate = W.deposit * W.vIdeal * I * depEff * gear;
   const off = Math.exp(-(proj.d * proj.d) / (2 * W.lateralSigma * W.lateralSigma));
   const s1 = proj.s;
   const s0 = ds !== 0 ? s1 - ds : s1;
@@ -714,6 +724,26 @@ function hammer(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   for (const s of b.seams) left += s.slagTotal();
   b.slagLeft = left / b.slag0;
   if (b.slagLeft < 0.07) reveal(b, ctx);
+}
+
+const chipIn = emptyTorch();
+const chipPt = seamPoint();
+/** A needle scaler: knocks along the bead by itself, a piece of slag at each blow. */
+function autoChip(b: Bench, ctx: WeldCtx): void {
+  if (b.hammerCd > 0) return;
+  for (let i = 0; i < b.seams.length; i++) {
+    const sr = b.seams[i];
+    const c = sr.slag.findIndex((v) => v > 0);
+    if (c < 0) continue;
+    sr.pointAt(Math.min(sr.len, (c + 0.5) * sr.cell + 3), chipPt);
+    chipIn.has = chipIn.press = true;
+    chipIn.x = chipPt.x;
+    chipIn.y = chipPt.y;
+    chipIn.z = chipPt.z;
+    hammer(b, chipIn, ctx);
+    b.hammerCd = Math.min(b.hammerCd, 0.09);
+    return;
+  }
 }
 
 /** Knock every remaining crumb off and show the bead (also used by the apprentice). */

@@ -13,6 +13,7 @@ import type { SeamRun } from './seam';
 import { computeGuide, Guide } from './guide';
 import { Estate, placeAt } from './estate';
 import { ESTATE, kindOfPart, SHOP_KINDS, ShopKind } from '../data/estate';
+import { rodDef } from '../data/electrodes';
 
 export type Command =
   | { type: 'start' }
@@ -23,7 +24,8 @@ export type Command =
   | { type: 'mask'; down?: boolean }
   | { type: 'buy'; id: string }
   /** Pick a pack of rods on the shelf for the next jobs (paid for when a job is taken). */
-  | { type: 'tier'; tier: number }
+  | { type: 'rodPick'; id: string }
+  | { type: 'rodBuy'; id: string }
   | { type: 'dismissEnd' }
   /** Turn the part on the bench so the next unwelded joint faces you. */
   | { type: 'faceNext' }
@@ -73,10 +75,11 @@ export class Game {
   flags: Record<string, boolean> = {};
   ordersDone = 0;
   stats: Stats;
-  /** Stats on the player's bench: the craft's, with the rods of the job in hand. */
+  /** Stats on the player's bench: the craft's, with the rod burning in the holder. */
   playerStats: Stats;
-  /** The pack of rods picked on the shelf (remembered from job to job). */
-  tierPick = 1;
+  /** Rods on the shelf, by kind (bought in packs at the shop); the pack the holder takes the next rod from. */
+  rods: Record<string, number> = { plain: 9 };
+  rodPick = 'plain';
 
   pile: Order | null = null;
   introIndex = 0;
@@ -219,26 +222,53 @@ export class Game {
   /** Upgrades changed (bought, loaded): the stats again, and the player's with the rods in hand. */
   recalc(): void {
     this.stats = computeStats(this.data, this.owned);
-    const tr = this.tierDef(this.player.stage === 'empty' ? 1 : this.player.tier);
-    this.playerStats = tr.tier > 1 ? applyEffects({ ...this.stats }, [tr.effects]) : this.stats;
+    const rd = rodDef(this.player.rod);
+    const eff = [rd.effects];
+    // Basic rods out of the drying oven lose their pores.
+    if (rd.id === 'basic' && this.stats.dryRods > 0) eff.push({ mul: { poreMul: 0.3 } });
+    this.playerStats = applyEffects({ ...this.stats }, eff);
     this.ctx.stats = this.stats;
     this.autoTurn = this.autoTurnSetting || this.stats.autoTurn > 0;
   }
 
-  tierDef(n: number) {
-    return this.data.electrodes.find((e) => e.tier === n) ?? this.data.electrodes[0];
+  /** What a kind of rod adds to a job's pay (basic rods pay more on thick work and no-holes orders). */
+  rodMul(id: string, o: Order): number {
+    const d = rodDef(id);
+    const thick = (this.data.parts[o.part]?.thick ?? 1) >= 1.2 || !!o.req.noHoles;
+    return d.payThick && thick ? d.payThick : d.pay;
   }
 
-  /** The most a job pays: perfect seams, on the rods picked on the shelf. */
+  /** The rods a job was welded with, as a factor on its pay: each kind by how long it burnt on the job. */
+  rodPay(b: Bench): number {
+    if (!b.order) return 1;
+    if (b.id !== 'player') return 1;
+    let sum = 0, w = 0;
+    for (const [id, tt] of Object.entries(b.rodTime)) {
+      sum += tt * this.rodMul(id, b.order);
+      w += tt;
+    }
+    return Math.round((w > 0 ? sum / w : this.rodMul(b.rod, b.order)) * 100) / 100;
+  }
+
+  /** The rod the holder takes next: from the pack picked, or stubs when it is empty. */
+  nextRod(): string {
+    return this.rodPick !== 'stub' && (this.rods[this.rodPick] ?? 0) > 0 ? this.rodPick : 'stub';
+  }
+
+  /** The most a job pays: perfect seams, on the rods picked. */
   bestPay(o: Order): number {
-    const tier = this.tierOpen(this.tierPick) && this.tierDef(this.tierPick).cost <= this.money ? this.tierPick : 1;
-    return Math.round(o.base * this.tierDef(tier).pay * o.rep);
+    const id = this.player.order === o ? this.player.rod : this.nextRod();
+    return Math.round(o.base * this.rodMul(id, o) * o.rep);
   }
 
-  /** A pack is open once the craft has opened it (its stat above zero). */
-  tierOpen(n: number): boolean {
-    const d = this.data.electrodes.find((e) => e.tier === n);
-    return !!d && (!d.opens || this.stats[d.opens] > 0);
+  /** A fresh rod into the holder, off the pack picked (stubs once it is empty). */
+  takeRod(): void {
+    const id = this.nextRod();
+    if (id !== 'stub') this.rods[id]--;
+    else if (this.rodPick !== 'stub') this.bus.emit('rodsOut', { id: this.rodPick });
+    this.player.rod = id;
+    this.recalc();
+    this.bus.emit('rodsChanged', {});
   }
 
   milestone(id: string): void {
@@ -375,6 +405,8 @@ export class Game {
     this.ctx.stats = this.playerStats;
     stepBench(this.player, torch, this.ctx);
     this.ctx.stats = this.stats;
+    // How long each kind of rod burnt on this job (the receipt pays by it).
+    if (this.player.arc.lit) this.player.rodTime[this.player.rod] = (this.player.rodTime[this.player.rod] ?? 0) + dt;
     if (this.player.stage === 'weld' && this.player.order?.simple) this.recorder.sample(this.player, torch.press, cs, dt);
     if (!wasLit && this.player.arc.lit) this.milestone('firstStrike');
     if (this.player.stage === 'ready' && this.player.order?.urgent) this.handOver();
@@ -448,7 +480,8 @@ export class Game {
   /** Travel speed that gives a good bead on this bench's part with the current current. */
   idealSpeed(b: Bench): number {
     const th = b.part ? b.part.thick : 1;
-    return idealSpeed(th, this.power.I);
+    // The machine's boost (and fast rods) lay the right bead that many times faster.
+    return idealSpeed(th, this.power.I) * (b === this.player ? this.playerStats.gear : 1);
   }
 
   // ---------------------------------------------------------------- commands
@@ -484,7 +517,10 @@ export class Game {
         break;
       }
       case 'newElectrode':
-        if (this.player.stage === 'weld' && newElectrode(this.player, this.ctx, BALANCE.electrode.swapTime)) this.log.electrodes++;
+        if (this.player.stage === 'weld' && !this.stats.semiauto && newElectrode(this.player, this.ctx, BALANCE.electrode.swapTime)) {
+          this.log.electrodes++;
+          this.takeRod();
+        }
         break;
       case 'handOver':
         this.handOver();
@@ -495,13 +531,37 @@ export class Game {
       case 'buy':
         this.buy(c.id);
         break;
-      case 'tier':
-        if (this.tierOpen(c.tier) && this.tierPick !== c.tier) {
-          this.tierPick = c.tier;
-          this.bus.emit('tierPicked', { tier: c.tier });
-          this.bus.emit('save', {});
+      case 'rodPick': {
+        // A pack off the shelf: the next rod comes from it; picked between jobs, it goes in the holder now.
+        const d = this.data.rods.find((r) => r.id === c.id);
+        if (!d || (c.id !== 'stub' && !(this.rods[c.id] > 0))) break;
+        this.rodPick = c.id;
+        if (this.player.rod !== c.id) {
+          if (this.player.stage === 'empty' || this.stats.semiauto) this.takeRod();
+          else if (this.player.stage === 'weld' && newElectrode(this.player, this.ctx, BALANCE.electrode.swapTime)) this.takeRod();
         }
+        this.bus.emit('rodPicked', { id: c.id });
+        this.bus.emit('save', {});
         break;
+      }
+      case 'rodBuy': {
+        const d = this.data.rods.find((r) => r.id === c.id);
+        if (!d || !d.count || this.money < d.pack) break;
+        this.money -= d.pack;
+        this.rods[d.id] = (this.rods[d.id] ?? 0) + d.count;
+        this.bus.emit('money', { money: this.money, delta: -d.pack });
+        // Bought while on stubs: the new pack is picked.
+        if (this.rodPick === 'stub' || !(this.rods[this.rodPick] > 0) || this.player.rod === 'stub') {
+          this.rodPick = d.id;
+          if (this.player.stage === 'empty' || this.player.rod === 'stub') {
+            if (this.player.stage !== 'weld' || newElectrode(this.player, this.ctx, BALANCE.electrode.swapTime)) this.takeRod();
+          }
+          this.bus.emit('rodPicked', { id: d.id });
+        }
+        this.bus.emit('rodsChanged', {});
+        this.bus.emit('save', {});
+        break;
+      }
       case 'dismissEnd':
         this.showEnd = false;
         if (this.flags.finaleDone && !this.flags.season2) this.beginSeason2();
@@ -639,19 +699,10 @@ export class Game {
 
   private load(o: Order): void {
     this.faceIdx = -1;
-    // The rods for this job, paid for now; short of coins (or the pack shut), plain rods.
-    let tier = this.tierOpen(this.tierPick) ? this.tierPick : 1;
-    const cost = this.tierDef(tier).cost;
-    if (cost > this.money) {
-      this.bus.emit('tierShort', { tier });
-      tier = 1;
-    } else if (cost > 0) {
-      this.money -= cost;
-      this.bus.emit('money', { money: this.money, delta: -cost });
-    }
-    o.tier = tier;
     const part = this.data.parts[o.part];
     this.player.load(o, part);
+    // Wire off the spool: one rod's worth a job.
+    if (this.stats.semiauto) this.takeRod();
     this.recalc();
     this.autoFace(0.5);
     if (o.simple) this.recorder.begin();
@@ -718,7 +769,7 @@ export class Game {
     // Until the welder has joined the guild, a finished job always pays at least its fee: however rough
     // the first seam, the first step forward is always open.
     const guild = this.owned.guild ? 0 : (this.data.upgrades.find((u) => u.id === 'guild')?.cost ?? 0);
-    return receipt(o, b.quality, met, this.tierDef(b.tier).pay, guild);
+    return receipt(o, b.quality, met, this.rodPay(b), guild);
   }
 
   private settle(o: Order, b: Bench): { pay: number; met: boolean } {

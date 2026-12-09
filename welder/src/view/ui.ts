@@ -498,8 +498,12 @@ export class UI {
     };
   }
 
-  openCraft(): void {
+  /** The shop's tab open now (remembered while the game runs). */
+  private shopTab = '';
+
+  openCraft(tab?: string): void {
     this.craftOpen = true;
+    if (tab) this.shopTab = tab;
     this.hideTip();
     this.renderCraft();
     this.craftEl.style.display = 'block';
@@ -512,40 +516,67 @@ export class UI {
     this.onBoardClose();
   }
 
-  /** Sections of the book: what you know, what you work with, the workshop. Each entry: what it does, price, why not yet. */
+  /**
+   * The shop, in tabs: rods (bought in packs and burnt), the machine (the arc's powers one by one), the mask,
+   * tools, the workshop. Each entry: what it does, price, why not yet. Before the guild there is only the guild
+   * (and rods).
+   */
   renderCraft(): void {
     if (!this.craftOpen) return;
     const g = this.game;
-    const sec = (group: string) => {
-      const items = g.data.upgrades.filter((u) => u.group === group);
-      // Before the guild there is only the guild; after it, whatever its own prerequisites allow.
-      const visible = items.filter((u) => (u.id === 'guild' || g.owned.guild) && (g.owned[u.id] || !u.requires?.owns || u.requires.owns.every((o) => g.owned[o])));
-      if (!visible.length) return '';
-      const cards = visible.map((u) => {
-        const owned = !!g.owned[u.id];
-        const why = owned ? [] : g.whyNot(u.id).map((r) => this.reason(r));
-        const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ${moneyHtml(u.cost)}</div>`;
-        // What it opens on the board, read off the orders that need it.
-        const parts = [...new Set(g.data.pools.board.filter((o) => o.req?.needs === u.id).map((o) => t('part.' + o.part)))];
-        const opens = parts.length ? `<p class="opens">${t('craft.opens', { list: parts.join(', ') })}</p>` : '';
-        return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : moneyHtml(u.cost)}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
-      });
-      return `<h4>${t('craft.' + group)}</h4><div class="items">${cards.join('')}</div>`;
+    const TABS = ['rods', 'machine', 'mask', 'tools', 'shop'];
+    if (!g.owned.guild) this.shopTab = this.shopTab === 'rods' ? 'rods' : 'shop';
+    if (!TABS.includes(this.shopTab)) this.shopTab = 'machine';
+    const card = (u: (typeof g.data.upgrades)[number]) => {
+      const owned = !!g.owned[u.id];
+      const why = owned ? [] : g.whyNot(u.id).map((r) => this.reason(r));
+      const state = owned ? `<div class="own">✓ ${t('why.owned')}</div>` : why.length ? why.map((w) => `<div class="no">${w}</div>`).join('') : `<div class="buy" data-id="${u.id}">${t('buy')} · ${moneyHtml(u.cost)}</div>`;
+      // What it opens on the board, read off the orders that need it.
+      const parts = [...new Set(g.data.pools.board.filter((o) => o.req?.needs === u.id).map((o) => t('part.' + o.part)))];
+      const opens = parts.length ? `<p class="opens">${t('craft.opens', { list: parts.join(', ') })}</p>` : '';
+      return `<div class="item ${owned ? 'owned' : why.length ? 'off' : 'can'}"><b>${t('up.' + u.id + '.name')}</b><span class="cost">${owned ? '' : moneyHtml(u.cost)}</span><p>${t('up.' + u.id + '.desc')}</p>${opens}${state}</div>`;
     };
-    this.craftEl.innerHTML = `${CLOSE_X}<h3>${t('craft.title')}</h3><div class="money-line">${moneyHtml(g.money)}</div>${sec('craft')}${sec('tools')}${sec('shop')}<div class="close">${t('board.close')}</div>`;
-    this.craftEl.querySelectorAll<HTMLElement>('.buy').forEach((b) =>
-      b.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        this.onBuy(b.dataset.id!);
-      }),
-    );
-    this.craftEl.querySelectorAll('.close, .x').forEach((b) =>
-      b.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        this.closeCraft();
-      }),
-    );
-
+    const ups = (group: string) => {
+      const items = g.data.upgrades.filter((u) => u.group === group || (group === 'shop' && u.group === 'craft'));
+      // Before the guild there is only the guild; after it, whatever its own prerequisites allow (one step
+      // ahead in a line: the next power of the machine shows, the one after it not yet).
+      const visible = items.filter((u) => (u.id === 'guild' || g.owned.guild) && (g.owned[u.id] || !u.requires?.owns || u.requires.owns.every((o) => g.owned[o])));
+      return visible.map(card).join('');
+    };
+    const rods = () =>
+      g.data.rods
+        .map((d) => {
+          const n = g.rods[d.id] ?? 0;
+          const on = g.rodPick === d.id;
+          const stats = d.count ? `<p class="dim">${t('rods.pack', { n: d.count })} · ${t('rods.pay', { k: (d.payThick ? d.pay + '–' + d.payThick : d.pay).toString() })}</p>` : `<p class="dim">${t('rods.free')} · ${t('rods.pay', { k: String(d.pay) })}</p>`;
+          const have = d.count ? `<div class="row"><span>${t('rods.shelf')}</span><b>${n}</b></div>` : '';
+          const btns =
+            (d.count ? `<div class="buy" data-rod="${d.id}">${t('rods.buyPack')} · ${moneyHtml(d.pack)}</div>` : '') +
+            (on ? `<div class="own">✓ ${t('tier.on')}</div>` : d.id === 'stub' || n > 0 ? `<div class="buy alt" data-pick="${d.id}">${t('rods.take')}</div>` : '');
+          return `<div class="item rod ${on ? 'picked' : ''}"><b><i class="sw" style="background:${d.rod}"></i>${t('rod.' + d.id)}</b>${d.count ? `<span class="cost">${moneyHtml(d.pack)}</span>` : ''}<p>${t('rod.' + d.id + '.desc')}</p>${stats}${have}<div class="btns">${btns}</div></div>`;
+        })
+        .join('');
+    const tabs = TABS.map((k) => {
+      const shut = !g.owned.guild && k !== 'rods' && k !== 'shop';
+      return `<span class="tab ${k === this.shopTab ? 'on' : ''} ${shut ? 'shut' : ''}" data-tab="${k}">${t('craft.' + k)}</span>`;
+    }).join('');
+    const body = this.shopTab === 'rods' ? rods() : ups(this.shopTab);
+    this.craftEl.innerHTML = `${CLOSE_X}<h3>${t('craft.title')}</h3><div class="money-line">${moneyHtml(g.money)}</div><div class="tabs">${tabs}</div><div class="items">${body}</div><div class="close">${t('board.close')}</div>`;
+    const on = (sel: string, f: (el: HTMLElement) => void) =>
+      this.craftEl.querySelectorAll<HTMLElement>(sel).forEach((b) =>
+        b.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          f(b);
+        }),
+      );
+    on('.buy[data-id]', (b) => this.onBuy(b.dataset.id!));
+    on('.buy[data-rod]', (b) => g.queue({ type: 'rodBuy', id: b.dataset.rod! }));
+    on('.buy[data-pick]', (b) => g.queue({ type: 'rodPick', id: b.dataset.pick! }));
+    on('.tab:not(.shut)', (b) => {
+      this.shopTab = b.dataset.tab!;
+      this.renderCraft();
+    });
+    on('.close, .x', () => this.closeCraft());
   }
 
   /** One step of the workshop tour: a label at (x, y) with what this is and a "next" mark. */

@@ -413,6 +413,16 @@ html, body {
 #craft .no { color: #8a2a10; font-size: 1em; }
 #craft .own { color: #1e3a14; font-weight: 400; }
 #craft .close { margin-top: 0.8em; text-align: right; color: var(--dim); cursor: pointer; }
+#craft .tabs { display: flex; flex-wrap: wrap; gap: 0.3em 1.1em; margin: 0.2em 0 0.8em; border-bottom: var(--px) solid #5a4028; }
+#craft .tab { cursor: pointer; color: #c8a878; letter-spacing: 0.12em; text-transform: uppercase; padding-bottom: 0.25em; }
+#craft .tab.on { color: #f0e0b8; box-shadow: inset 0 calc(var(--px) * -2) 0 #e8c060; }
+#craft .tab.shut { opacity: 0.35; cursor: var(--cur); }
+#craft .item .btns { display: flex; flex-wrap: wrap; gap: 0.4em; margin-top: 0.3em; }
+#craft .buy.alt { background: #5a4630; }
+#craft .item.picked { box-shadow: inset 0 0 0 calc(var(--px) * 1.5) #e8c060; }
+#craft .item .row { display: flex; justify-content: space-between; }
+#craft .item .dim { opacity: 0.75; }
+#craft .sw { display: inline-block; width: 0.5em; height: 0.9em; margin-right: 0.45em; vertical-align: -0.1em; box-shadow: 0 0 0 calc(var(--px) * 0.6) rgba(0, 0, 0, 0.5); }
 #tour {
   display: none;
   max-width: max(calc(var(--px) * 110), 15em);

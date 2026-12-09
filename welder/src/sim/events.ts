@@ -39,8 +39,9 @@ export interface SimEvents {
   mask: { down: boolean };
   bought: { id: string };
   /** The pack of rods picked on the shelf; or, taking a job, too few coins for it (plain rods instead). */
-  tierPicked: { tier: number };
-  tierShort: { tier: number };
+  rodPicked: { id: string };
+  rodsOut: { id: string };
+  rodsChanged: Record<string, never>;
   shopChanged: Record<string, never>;
   beat: { id: string };
   focus: { target: string; hint: string };

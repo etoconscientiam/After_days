@@ -39,8 +39,10 @@ export interface SaveData {
   day?: number;
   /** The estate (older saves have none). */
   estate?: EstateSave;
-  /** The pack of rods picked on the shelf. */
-  tier?: number;
+  /** Rods on the shelf by kind, the pack picked and the kind in the holder (older saves: a new pack of plain). */
+  rods?: Record<string, number>;
+  rodPick?: string;
+  rod?: string;
 }
 
 function row(o: Order): OrderRow {
@@ -100,7 +102,9 @@ export function serialize(g: Game): SaveData {
     lastGrade: g.lastGrade,
     day: Math.round((g.t - g.dayStart) * 10) / 10,
     estate: g.estate.save(),
-    tier: g.tierPick,
+    rods: g.rods,
+    rodPick: g.rodPick,
+    rod: g.player.rod,
     returns: g.returns.map((x) => [Math.round((x.at - g.t) * 10) / 10, row(x.o)]),
   };
 }
@@ -142,7 +146,9 @@ export function restore(g: Game, d: SaveData): boolean {
   g.visits = { ...(d.visits ?? {}) };
   g.lastGrade = { ...(d.lastGrade ?? {}) } as Game['lastGrade'];
   g.returns = (d.returns ?? []).map(([dt, r]) => ({ at: d.t + dt, o: unrow(r, k) })).filter((x) => known(x.o));
-  g.tierPick = d.tier ?? 1;
+  g.rods = { ...(d.rods ?? { plain: 9 }) };
+  g.rodPick = d.rodPick ?? 'plain';
+  g.player.rod = d.rod ?? 'plain';
   g.recalc();
   g.dayStart = d.t - (d.day ?? d.t);
   g.estate.load(d.estate);

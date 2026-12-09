@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ELECTRODES } from '../data/electrodes';
+import { rodDef } from '../data/electrodes';
 import { lambert } from './ps1';
 import { SKIN } from '../skin/default';
 import { photo, type Textures } from './textures';
@@ -66,10 +66,11 @@ export class Tools {
   private tmp = new THREE.Vector3();
   private q = new THREE.Quaternion();
 
-  /** The rod in the jaws takes the colour of the pack it came from. */
-  setTier(tier: number): void {
-    const d = ELECTRODES.find((e) => e.tier === tier) ?? ELECTRODES[0];
+  /** The rod in the jaws takes the colour of the pack it came from; the arc's glow its colour. */
+  setRod(id: string): void {
+    const d = rodDef(id);
     (this.rod.material as THREE.MeshLambertMaterial).color.set(d.rod);
+    (this.arcGlow.material as THREE.MeshBasicMaterial).color.set(d.arc).multiplyScalar(60);
   }
 
   constructor(tx: Textures) {
@@ -77,7 +78,7 @@ export class Tools {
     // The holder, in its own frame: the jaws at the origin, the insulated handle running along +y across
     // the palm, the forearm leaving the fist along +x. The rod is clamped in the jaws at an angle and points
     // down into the work (set each frame).
-    this.rod = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert({ color: ELECTRODES[0].rod }));
+    this.rod = new THREE.Mesh(new THREE.BoxGeometry(0.004, 1, 0.004), lambert({ color: rodDef('plain').rod }));
     this.rod.castShadow = true;
     this.holder.add(this.rod);
     // The holder: sprung jaws on a long insulated handle.

@@ -1,16 +1,31 @@
 import type { UpgradeDef } from './types';
 
 /**
- * The craft book. Every purchase either takes away a pain the hand feels right now (slag that won't come
- * off, a hand that wanders, a rod that burns out mid-seam, a job that has to be turned by hand) or opens a
- * dearer class of orders (orders name the upgrade they need in `req.needs`). Each one shows up in the
+ * What the shop sells for good (rods are bought apart, data/electrodes.ts). The machine's line gives the arc
+ * new powers one by one (a sure strike, a faster bead, a rod held on the joint, the bead evened to any
+ * speed, wire that never burns down, a machine that runs the seam); the mask, the tools and the workshop take
+ * away a pain or open a dearer class of orders (orders name the upgrade they need in `req.needs`). Each one shows up in the
  * workshop as a thing (`model`, placed by the view). `requires` is checked as a whole and every unmet piece
  * is shown as the reason. Effects modify stats in sim/stats.ts (set, then add, then mul).
  */
 export const UPGRADES: UpgradeDef[] = [
   { id: 'guild', group: 'craft', cost: 300, effects: {}, slot: -1, model: 'charter' },
-  { id: 'hammer', group: 'tools', cost: 600, requires: { owns: ['guild'] }, effects: { mul: { chipRadiusMul: 2.4 } }, slot: -1, model: 'hammer' },
-  { id: 'rest', group: 'tools', cost: 800, requires: { owns: ['guild'] }, effects: { mul: { handSteady: 0.6 } }, slot: -1, model: 'rest' },
+  // The machine: each step is a new power of the arc, up to a machine that runs the seam by itself.
+  { id: 'hotstart', group: 'machine', cost: 400, requires: { owns: ['guild'] }, effects: { mul: { strikeMul: 0.3 }, add: { stickL: -0.5 } }, slot: -1, model: 'lamp' },
+  { id: 'boost2', group: 'machine', cost: 1000, requires: { owns: ['hotstart'], ordersDone: 2 }, effects: { mul: { gear: 2 } }, slot: -1, model: 'lamp' },
+  { id: 'magnet', group: 'machine', cost: 1600, requires: { owns: ['boost2'], ordersDone: 4 }, effects: { mul: { handSteady: 0.25 } }, slot: -1, model: 'lamp' },
+  { id: 'boost3', group: 'machine', cost: 2600, requires: { owns: ['magnet'], ordersDone: 5 }, effects: { mul: { gear: 1.5 } }, slot: -1, model: 'lamp' },
+  { id: 'autotempo', group: 'machine', cost: 3600, requires: { owns: ['boost3'], ordersDone: 6 }, effects: { set: { autoTempo: 1 } }, slot: -1, model: 'lamp' },
+  { id: 'semiauto', group: 'machine', cost: 5000, requires: { owns: ['autotempo'], ordersDone: 7 }, effects: { set: { semiauto: 1 } }, slot: -1, model: 'spool' },
+  { id: 'autoweld', group: 'machine', cost: 9000, requires: { owns: ['semiauto'], ordersDone: 8 }, effects: { set: { autoweld: 1 } }, slot: -1, model: 'lamp' },
+  // The mask.
+  { id: 'lens', group: 'mask', cost: 400, requires: { owns: ['guild'] }, effects: { mul: { maskSee: 1.6, maskWear: 0.4 }, add: { maskWindow: 0.1 } }, slot: -1, model: 'lens' },
+  { id: 'headlamp', group: 'mask', cost: 700, requires: { owns: ['guild'] }, effects: { mul: { torch: 1.8 } }, slot: -1, model: 'headlamp' },
+  { id: 'autodark', group: 'mask', cost: 2000, requires: { owns: ['lens'], ordersDone: 4 }, effects: { set: { chameleon: 1 } }, slot: -1, model: 'lens' },
+  // Tools.
+  { id: 'longrod', group: 'tools', cost: 800, requires: { owns: ['guild'] }, effects: { add: { electrodeSeconds: 10 } }, slot: -1, model: 'longrod' },
+  { id: 'needle', group: 'tools', cost: 2800, requires: { owns: ['guild'], ordersDone: 5 }, effects: { set: { autoChip: 1 } }, slot: -1, model: 'needle' },
+  // The workshop: each opens dearer orders (`req.needs`) or a new hand.
   {
     id: 'jar',
     group: 'shop',
@@ -20,8 +35,7 @@ export const UPGRADES: UpgradeDef[] = [
     slot: -1,
     model: 'jar',
   },
-  { id: 'coatedpack', group: 'tools', cost: 1200, requires: { owns: ['guild'] }, effects: { set: { electrodeTier2: 1 } }, slot: -1, model: 'pack' },
-  { id: 'longrod', group: 'tools', cost: 1000, requires: { owns: ['guild'] }, effects: { add: { electrodeSeconds: 15 } }, slot: -1, model: 'longrod' },
+  { id: 'oven', group: 'shop', cost: 1200, requires: { owns: ['guild'] }, effects: { set: { dryRods: 1 } }, slot: -1, model: 'oven' },
   { id: 'turntable', group: 'shop', cost: 1400, requires: { owns: ['guild'], ordersDone: 3 }, effects: { set: { autoTurn: 1 } }, slot: -1, model: 'turntable' },
   {
     id: 'apprentice',
@@ -42,16 +56,7 @@ export const UPGRADES: UpgradeDef[] = [
     model: 'wheel',
   },
   { id: 'sign', group: 'shop', cost: 2400, requires: { owns: ['guild'], ordersDone: 6 }, effects: {}, slot: -1, model: 'sign' },
-  {
-    id: 'masterpack',
-    group: 'tools',
-    cost: 2600,
-    requires: { owns: ['coatedpack'], ordersDone: 7 },
-    effects: { set: { electrodeTier3: 1 } },
-    slot: -1,
-    model: 'pack',
-  },
 ];
 
 /** What the old craft book sold, at its prices: a save that owns any of them gets the coins back. */
-export const RETIRED_UPGRADES: Record<string, number> = { tempo: 600, ear: 700, fusion: 900, hand: 900, tack: 800, coated: 500, glass: 600, chameleon: 1800, cable: 1500 };
+export const RETIRED_UPGRADES: Record<string, number> = { tempo: 600, ear: 700, fusion: 900, hand: 900, tack: 800, coated: 500, glass: 600, chameleon: 1800, cable: 1500, hammer: 600, rest: 800, coatedpack: 1200, masterpack: 2600 };

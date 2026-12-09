@@ -16,6 +16,7 @@ import { CameraRig } from './camera';
 import { UI } from './ui';
 import { Rng } from '../core/rng';
 import { moneyHtml, moneyText } from './money';
+import { rodDef } from '../data/electrodes';
 import { t, getLang } from '../i18n';
 import { seamPoint } from '../sim/seam';
 import { bringLine, replyLine } from './talk';
@@ -397,7 +398,7 @@ export class View {
       this.unlockPointer();
       this.ui.openBoard();
     } else if (id.startsWith('shelf:') || id === 'craft') this.openCraft();
-    else if (id.startsWith('pack:')) this.pickPack(+id.slice(5));
+    else if (id.startsWith('pack:')) this.pickPack(id.slice(5));
     else if (id === 'store') g.queue({ type: 'sell', at: 'home' });
     else if (id === 'map') this.openMap();
     else if (id === 'door') g.queue({ type: 'handOver' });
@@ -617,7 +618,7 @@ export class View {
         this.ui.openBoard();
         this.ui.hideTip();
       } else if (id.startsWith('shelf:') || id === 'craft') this.openCraft();
-      else if (id.startsWith('pack:')) this.pickPack(+id.slice(5));
+      else if (id.startsWith('pack:')) this.pickPack(id.slice(5));
       else if (id === 'store') g.queue({ type: 'sell', at: 'home' });
       else if (id === 'map') this.openMap();
       else if (id === 'electrodes') g.queue({ type: 'newElectrode' });
@@ -814,20 +815,25 @@ export class View {
       this.ui.beat(t('beat.' + e.id));
     });
     b.on('electrodeNew', () => this.ws.setRods(12 - (g.log.electrodes % 12)));
-    b.on('tierPicked', () => {
+    b.on('rodPicked', () => {
       this.syncWorld();
+      this.applyRod();
       this.onSfx('ding', 0.4, 0);
     });
-    b.on('tierShort', (e) => {
+    b.on('rodsChanged', () => {
+      this.syncWorld();
+      this.applyRod();
+    });
+    b.on('rodsOut', (e) => {
       const sp = this.toScreen(this.ws.anchors.packs);
-      const text = t('tier.short.' + e.tier);
+      const text = t('rods.out', { kind: t('rod.' + e.id) });
       if (sp) this.ui.popup(text, sp[0], sp[1], 'warn');
       else this.ui.toast(text);
     });
     b.on('orderTaken', (e) => {
       if (e.bench !== 'player') return;
       this.setPart(e.part);
-      this.tools.setTier(g.player.tier);
+      this.applyRod();
       this.bead.attach(g.player, this.snapToPart);
       this.chipStreak = 0;
       this.sweeps.length = 0;
@@ -1097,28 +1103,42 @@ export class View {
   }
   private maskX = 0;
   private torchK = 1;
+  private clearK = 0;
   private maskV = 0;
   private maskHit = false;
 
-  /** A pack of rods clicked on the shelf: picked for the next jobs, or (shut) a word on what opens it. */
-  private pickPack(tier: number): void {
+  /** A pack of rods clicked on the shelf: the next rods come from it; an empty one opens the shop on rods. */
+  private pickPack(id: string): void {
     const g = this.game;
-    if (g.tierOpen(tier)) g.queue({ type: 'tier', tier });
+    if (id === 'stub' || g.rods[id] > 0) g.queue({ type: 'rodPick', id });
     else {
-      const sp = this.toScreen(this.ws.anchors.packs);
-      if (sp) this.ui.popup(t('tier.shut'), sp[0], sp[1], 'warn');
+      this.unlockPointer();
+      this.ui.openCraft('rods');
     }
   }
+
+  /** The rod in the holder: its colour, the arc's, the sparks' and the smoke's. */
+  private applyRod(): void {
+    const d = rodDef(this.game.player.rod);
+    this.tools.setRod(d.id);
+    this.fx.sparks.tint.set(d.spark);
+    this.fx.sparks.tintW = 0.7;
+    this.rodArc.set(d.arc);
+    this.rodSmoke = d.smoke;
+  }
+  private rodArc = new THREE.Color('#d0e0ff');
+  private rodSmoke = 1;
 
   /** Title and lines for the note on a thing at the bench, or null for things that have none. */
   private infoFor(id: string): [string, string[]] | null {
     const g = this.game, b = g.player;
     if (id.startsWith('pack:')) {
-      const d = g.tierDef(+id.slice(5));
-      const open = g.tierOpen(d.tier);
-      const lines = [d.cost ? t('tier.line', { pay: d.pay.toFixed(1), cost: moneyText(d.cost) }) : t('tier.free')];
-      lines.push(!open ? t('tier.shut') : g.tierPick === d.tier ? t('tier.on') : t('tier.pick'));
-      return [t('tier.' + d.tier), lines];
+      const d = rodDef(id.slice(5));
+      const n = g.rods[d.id] ?? 0;
+      const lines = [t('rod.' + d.id + '.desc')];
+      lines.push(d.id === 'stub' ? t('rods.free') : t('rods.left', { n }));
+      lines.push(g.rodPick === d.id ? t('tier.on') : d.id === 'stub' || n > 0 ? t('tier.pick') : t('rods.buy'));
+      return [t('rod.' + d.id), lines];
     }
     switch (id) {
       case 'part': {
@@ -1127,7 +1147,7 @@ export class View {
         return null;
       }
       case 'electrodes':
-        return [t('tier.' + (b.stage === 'empty' ? g.tierPick : b.tier)), [`${t('rod.label')} ${Math.round(b.electrode * 100)}%`]];
+        return [t('rod.' + b.rod), [`${t('rod.label')} ${Math.round(b.electrode * 100)}%`]];
       case 'gauge': {
         const a = Math.round(g.power.I * 110);
         const low = g.power.I < g.stats.stableI;
@@ -1255,7 +1275,7 @@ export class View {
   /** World objects that mirror sim state: shelf, owned things, tally, piles, apprentice, second wheel. */
   syncWorld(): void {
     const g = this.game;
-    this.ws.setPacks(g.data.electrodes.map((d) => g.tierOpen(d.tier)), g.tierPick);
+    this.ws.setPacks(g.data.rods.map((d) => g.rods[d.id] ?? 0), g.rodPick);
     // The craft button glows when there is something new to do in it: the guild at first, the first new bench after the gate.
     this.ui.setCraftButton(!!g.flags.shelf, (!!g.flags.shelf && !g.owned.guild));
     for (const u of g.data.upgrades) {
@@ -1514,7 +1534,7 @@ export class View {
         this.tools.pool.quaternion.setFromUnitVectors(Y_UP, this.normW);
         this.tools.pool.scale.set(ps, 1, ps * 0.8);
       }
-      if (a.onSeam) this.fx.fumes(surf.x, surf.y, surf.z, dt, 10);
+      if (a.onSeam) this.fx.fumes(surf.x, surf.y, surf.z, dt, 10 * this.rodSmoke);
       this.sparkAcc += a.spatterRate * dt * 2.2;
       const n = Math.min(16, Math.floor(this.sparkAcc));
       this.sparkAcc -= n;
@@ -1529,7 +1549,7 @@ export class View {
     if (!lit && hot > 0.5 && this.part) {
       arcLight.intensity = Math.min(0.12, (hot - 0.5) * 0.08);
       arcLight.color.setRGB(1, 0.45, 0.15);
-    } else arcLight.color.set(L.arc.color);
+    } else arcLight.color.set(L.arc.color).lerp(this.rodArc, 0.5);
 
     // Apprentice corner, with the bar over his bench.
     this.ws.appFill.scale.x = Math.max(0.001, g.appProgress());
@@ -1560,6 +1580,11 @@ export class View {
     // The hood's lamp: on where the rod points, dimmed while the arc burns.
     this.torchK += ((arcOn > 0 ? 0.15 : 1) - this.torchK) * Math.min(1, dt * 6);
     u.uTorch.value = this.torchK;
+    u.uTorchR.value = Math.sqrt(g.stats.torch);
+    // A self-darkening glass: clear until the arc strikes, dark at once when it does.
+    const clearT = g.stats.chameleon > 0 && arcOn <= 0 ? 1 : 0;
+    this.clearK = clearT > this.clearK ? Math.min(1, this.clearK + dt * 3) : clearT;
+    u.uClear.value = this.clearK;
     if (this.part && b.stage === 'weld') {
       this.v3.copy(tip).project(this.rig.cam);
       const tu = u.uTorchUv.value;

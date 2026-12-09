@@ -1,30 +1,86 @@
-import type { ElectrodeTier } from './types';
+import type { RodDef } from './types';
 
 /**
- * Rods, chosen before a job from three packs on the shelf over the bench: dearer rods lay a cleaner bead and
- * the customer pays more for it. A pack past the first is opened by a craft purchase (`opens`: a stat that
- * must be above zero). The cost is paid when the job is taken; short of coins, plain rods are used.
+ * Rods are bought in packs at the shop and burnt one by one: each fresh rod clamped in the holder comes off
+ * the pack in use. With the pack empty the holder takes stubs from the bucket (free and endless, but they run
+ * worst of all). Each kind welds its own way (effects on the player's stats while it burns), pays its own way
+ * (a factor on the receipt, by how long each kind burnt on the job) and looks its own way: the rod, the bead,
+ * the sparks, the arc and the smoke.
  */
-export const ELECTRODES: ElectrodeTier[] = [
-  { tier: 1, id: 'plain', cost: 0, pay: 1, effects: {}, rod: '#6e6c68', bead: '#2c2d30' },
+export const RODS: RodDef[] = [
   {
-    tier: 2,
-    id: 'coated',
-    cost: 100,
-    pay: 1.5,
-    opens: 'electrodeTier2',
-    effects: { mul: { strikeMul: 0.55, spatterMul: 0.33, poreMul: 0.45, rodWild: 0.3 }, add: { stickL: -0.2 } },
-    rod: '#a8724a',
-    bead: '#7a3c1e',
+    id: 'stub',
+    pack: 0,
+    count: 0,
+    pay: 0.8,
+    effects: { mul: { spatterMul: 1.7, strikeMul: 1.3, poreMul: 1.3 }, set: { rodWild: 1 } },
+    rod: '#5a5854',
+    bead: '#26272a',
+    spark: '#ff9a40',
+    arc: '#c8d8ff',
+    smoke: 1,
   },
   {
-    tier: 3,
+    id: 'plain',
+    pack: 60,
+    count: 10,
+    pay: 1,
+    effects: { mul: { spatterMul: 0.8, strikeMul: 0.8 }, set: { rodWild: 0.55 } },
+    rod: '#7a7468',
+    bead: '#3a3836',
+    spark: '#ffb050',
+    arc: '#d0e0ff',
+    smoke: 1,
+  },
+  {
+    id: 'rutile',
+    pack: 180,
+    count: 10,
+    pay: 1.15,
+    effects: { mul: { spatterMul: 0.35, strikeMul: 0.45, poreMul: 0.6, chipRadiusMul: 1.6 }, set: { rodWild: 0.2 }, add: { stickL: -0.2 } },
+    rod: '#b07a50',
+    bead: '#7a3c1e',
+    spark: '#fff0c0',
+    arc: '#e8f0ff',
+    smoke: 0.7,
+  },
+  {
+    id: 'basic',
+    pack: 320,
+    count: 10,
+    pay: 1,
+    payThick: 1.45,
+    effects: { mul: { spatterMul: 0.45, strikeMul: 1.1, poreMul: 1.4 }, set: { rodWild: 0.3 } },
+    rod: '#4a6a9a',
+    bead: '#33465e',
+    spark: '#a8c8ff',
+    arc: '#a0b8ff',
+    smoke: 0.8,
+  },
+  {
+    id: 'fast',
+    pack: 260,
+    count: 10,
+    pay: 1,
+    effects: { mul: { spatterMul: 0.9, strikeMul: 0.6, gear: 1.5 }, set: { rodWild: 0.65 } },
+    rod: '#8a9a5a',
+    bead: '#4a4a30',
+    spark: '#ffd060',
+    arc: '#f0f4ff',
+    smoke: 2.6,
+  },
+  {
     id: 'master',
-    cost: 300,
-    pay: 2.2,
-    opens: 'electrodeTier3',
-    effects: { mul: { strikeMul: 0.55, spatterMul: 0.33, poreMul: 0.45 * 0.5, rodWild: 0.3 }, add: { stickL: -0.2 } },
+    pack: 700,
+    count: 5,
+    pay: 1.4,
+    effects: { mul: { spatterMul: 0.12, strikeMul: 0.3, poreMul: 0.3, chipRadiusMul: 2, gear: 1.3 }, set: { rodWild: 0.08 }, add: { stickL: -0.3 } },
     rod: '#e0b860',
     bead: '#a88a48',
+    spark: '#ffd84a',
+    arc: '#fff4d0',
+    smoke: 0.5,
   },
 ];
+
+export const rodDef = (id: string): RodDef => RODS.find((r) => r.id === id) ?? RODS[0];
