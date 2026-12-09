@@ -22,6 +22,7 @@ import { seamPoint } from '../sim/seam';
 import { bringLine, replyLine } from './talk';
 import { animatePeople, setPose } from './people';
 import { settings } from '../settings';
+import { speak } from './voice';
 
 /** Part-local units are millimetres; inside partRoot one unit of geometry is a metre. */
 const MM = 0.001;
@@ -81,11 +82,28 @@ export class View {
   /** One-shot sounds the view asks for (coins landing, the ding of a clean stretch, a closed seam). */
   /** A click on the job while the auto-weld is owned: start it, or hurry it on. */
   onAuto: () => number = () => 0;
-  onSfx: (kind: 'coin' | 'ding' | 'seam' | 'stamp' | 'beat', v?: number, n?: number) => void = () => {};
+  onSfx: (kind: 'coin' | 'ding' | 'seam' | 'stamp' | 'beat' | 'murmur', v?: number, n?: number) => void = () => {};
   /** Clean chips in a row (each rings a step higher); a poor one breaks the run. */
   private chipStreak = 0;
   /** Clean stretches of bead in a row (the beat climbs with it). */
   private beadStreak = 0;
+  /** The tempo the gauge shows (smoothed share of the right speed). */
+  private spShown = 1;
+  /** Seconds of arc in the very first job (the father speaks up if nothing else made him). */
+  private fatherT = 0;
+
+  /** The father, off screen, in the first weld: one of his lines, aloud and in subtitles, once. */
+  private fatherSay(): void {
+    const g = this.game;
+    if (this.showcase || g.ordersDone > 0 || g.flags['v:first']) return;
+    g.flags['v:first'] = true;
+    g.queue({ type: 'mark', flag: 'v:first' });
+    const line = t('voice.first.' + (Math.random() < 0.5 ? 1 : 2));
+    setTimeout(() => {
+      this.ui.subtitle(t('voice.father'), line, 4.5);
+      if (!speak(line, getLang())) this.onSfx('murmur', Math.min(2.4, 0.07 * line.length));
+    }, 600);
+  }
   /** A spark that runs along a seam the moment it closes. */
   private sweeps: { seam: number; t: number; q: number }[] = [];
   /** Hit-stop: the whole game holds for a few frames on a strong moment. */
@@ -904,8 +922,12 @@ export class View {
       }, 140);
       this.inspect();
     });
+    b.on('arcOut', (e) => {
+      if (e.bench === 'player' && e.reason === 'long') this.fatherSay();
+    });
     b.on('beadBeat', (e) => {
       if (e.bench !== 'player' || this.showcase) return;
+      if (e.q < 0.5) this.fatherSay();
       if (e.q < 0.75) {
         this.beadStreak = 0;
         return;
@@ -1515,6 +1537,10 @@ export class View {
     else this.tools.placeLeft(this.restLeft, this.rig.cam);
 
     const lit = a.lit && !!this.part && stage === 'weld';
+    if (lit && g.ordersDone === 0 && !g.flags['v:first']) {
+      this.fatherT += dt;
+      if (this.fatherT > 7) this.fatherSay();
+    }
     this.tools.arcGlow.visible = lit;
     this.tools.arcStar.visible = lit;
     this.tools.bolt.visible = lit;
@@ -1658,12 +1684,21 @@ export class View {
     // Gauges by the holder: arc length and tempo, always there.
     if (lit && this.rig.mode !== 'walk') {
       const A = BALANCE.arc;
-      const arcK = 0.33 + ((a.L - A.goodLo) / (A.goodHi - A.goodLo)) * 0.34;
+      // Arc length on 0..5 mm; tempo as a share of the right speed on a log scale ×¼..×4 (the middle is right).
+      const arcK = a.L / 5;
       const vI = g.idealSpeed(b);
-      const spK = 0.33 + ((a.v / Math.max(0.1, vI) - 0.75) / 0.55) * 0.34;
+      const lg = (r: number) => 0.5 + Math.log(Math.max(0.2, r)) / Math.log(16);
+      const k = 1 - Math.exp(-dt * 6);
+      this.spShown += (a.v / Math.max(0.1, vI) - this.spShown) * k;
+      const [lo, hi] = g.tempoBand();
       // The gauges sit by the holder: at the cursor, or (the master's hand in the showcase) by the rod.
       const gp = this.showcase ? this.toScreen(this.lastPartTip) : null;
-      this.ui.setGauges(arcK, spK, gp ? gp[0] + 40 * this.scale : this.mouse.x, gp ? gp[1] : this.mouse.y);
+      this.ui.setGauges(
+        { v: arcK, lo: A.goodLo / 5, hi: A.goodHi / 5 },
+        { v: lg(this.spShown), lo: lg(lo), hi: lg(hi) },
+        gp ? gp[0] + 40 * this.scale : this.mouse.x,
+        gp ? gp[1] : this.mouse.y,
+      );
     } else this.ui.setGauges(null, null, 0, 0);
     this.stagesT -= dt;
     if (this.stagesT <= 0) {

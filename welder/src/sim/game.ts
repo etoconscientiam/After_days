@@ -230,6 +230,9 @@ export class Game {
   /** Upgrades changed (bought, loaded): the stats again, and the player's with the rods in hand. */
   recalc(): void {
     this.stats = computeStats(this.data, this.owned);
+    const As = BALANCE.assist.tempo;
+    this.stats.tempoAssist = Math.max(this.stats.tempoAssist, As[Math.min(this.ordersDone, As.length - 1)]);
+    if (this.stats.autoTempo) this.stats.tempoAssist = 1;
     const rd = rodDef(this.player.rod);
     const eff = [rd.effects];
     // Basic rods out of the drying oven lose their pores.
@@ -237,6 +240,15 @@ export class Game {
     this.playerStats = applyEffects({ ...this.stats }, eff);
     this.ctx.stats = this.stats;
     this.autoTurn = this.autoTurnSetting || this.stats.autoTurn > 0;
+  }
+
+  /** The tempo's green band on the player's bench: travel speed as a share of the right one, low and high. */
+  tempoBand(): [number, number] {
+    const k = this.playerStats.tempoAssist;
+    const A = BALANCE.assist;
+    if (k >= 0.95) return [0.3, 2.5];
+    const e = 1 / (k - 1);
+    return [Math.max(0.3, Math.pow(A.fillHi, e)), Math.min(2.5, Math.pow(A.fillLo, e))];
   }
 
   /** What a kind of rod adds to a job's pay (basic rods pay more on thick work and no-holes orders). */

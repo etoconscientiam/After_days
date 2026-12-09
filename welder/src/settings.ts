@@ -8,12 +8,14 @@ export interface Settings {
   fastText: boolean;
   /** The work turns to its next joint by itself. */
   autoTurn: boolean;
+  /** The father's voice speaks his lines aloud (subtitles are always shown). */
+  voice: boolean;
   /** Version of the defaults the stored settings were made with. */
   v?: number;
 }
 
 const KEY = 'welder.settings';
-const DEFAULTS: Settings = { volume: 0.8, soft: false, fastText: false, autoTurn: false, v: 2 };
+const DEFAULTS: Settings = { volume: 0.8, soft: false, fastText: false, autoTurn: false, voice: true, v: 2 };
 
 function load(): Settings {
   try {

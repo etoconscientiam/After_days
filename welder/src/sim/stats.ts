@@ -43,6 +43,7 @@ export function baseStats(): Stats {
     shelfSlots: 2,
     saleMul: 1,
     flipWorth: 1,
+    tempoAssist: 0,
   };
 }
 

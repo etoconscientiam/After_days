@@ -389,8 +389,19 @@ export class Sound {
   }
 
   /** One-shots the view asks for: a coin landing in the pot, the ding of a clean stretch, a seam closed. */
-  sfx(kind: 'coin' | 'ding' | 'seam' | 'stamp' | 'beat', v = 0, n = 0): void {
+  sfx(kind: 'coin' | 'ding' | 'seam' | 'stamp' | 'beat' | 'murmur', v = 0, n = 0): void {
     if (!this.ok) return;
+    if (kind === 'murmur') {
+      // A low voice through a wall: syllables of a man's murmur for v seconds (no words, the subtitles say them).
+      let t = 0;
+      while (t < v) {
+        const d = 0.09 + this.rng.next() * 0.12;
+        this.tone(95 + this.rng.next() * 45, 0.05, d, 'triangle', 0.85 + this.rng.next() * 0.3, t);
+        this.tone(190 + this.rng.next() * 80, 0.012, d * 0.8, 'sine', 1, t);
+        t += d + (this.rng.chance(0.2) ? 0.18 : 0.03);
+      }
+      return;
+    }
     if (kind === 'beat') {
       // A clean stretch of bead: a soft pluck that climbs a pentatonic step for each one in a row.
       const steps = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];

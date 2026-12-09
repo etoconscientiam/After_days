@@ -431,7 +431,7 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   a.litTime += dt;
   const I = ctx.I;
   if (Number.isFinite(inp.forceL)) a.L = inp.forceL;
-  else a.L += inp.dL + A.drift * I * dt;
+  else a.L += inp.dL + A.drift * I * dt * (1 - BALANCE.assist.drift * ctx.stats.tempoAssist);
   if (a.L < 0) a.L = 0;
   if (a.L > 12) a.L = 12;
 
@@ -510,10 +510,12 @@ function stepWeld(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
   const sigma = W.heatSigma * (1 + 0.16 * Math.max(0, L - Li));
   // The machine's boost lays filler and heat that many times faster (the right speed is that much faster);
   // with the tempo evened, filler and heat follow the travel, so any speed lays the right bead.
+  // A set hand (and fully, the machine's evened tempo): filler and heat partly follow the travel.
   let gear = ctx.stats.gear;
-  if (ctx.stats.autoTempo) {
+  const ta = ctx.stats.tempoAssist;
+  if (ta > 0) {
     const vI = idealSpeed(part.thick, I) * ctx.stats.gear;
-    gear *= Math.max(0.3, Math.min(2.5, a.vFast / Math.max(0.1, vI)));
+    gear *= Math.pow(Math.max(0.3, Math.min(2.5, a.vFast / Math.max(0.1, vI))), ta);
   }
   const heatRate = (W.heatGain * Math.pow(I, 1.2) * hL * gear) / part.thick;
   const depEff = 1 - 0.08 * Math.max(0, L - 3.4);

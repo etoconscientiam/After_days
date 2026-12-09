@@ -115,6 +115,19 @@ export const BALANCE = {
     inspectTime: 1.7,
   },
 
+  /**
+   * The hand gets set with the jobs: the first weld is hard, by the third the tempo forgives noticeably
+   * (filler and heat partly follow the travel; 1 = the evened tempo of the machine). By orders done.
+   */
+  assist: {
+    tempo: [0, 0.35, 0.6] as number[],
+    /** The arc lengthens as the rod burns this much slower at full assist. */
+    drift: 0.5,
+    /** Bead per mm stays full between these shares of the right filler (the tempo's green band). */
+    fillLo: 0.85,
+    fillHi: 1.35,
+  },
+
   /** The buy-up and the window (sim/flips.ts). */
   flip: {
     /** Cards on offer at a time; a new one after a purchase in this many seconds; the oldest turns over. */

@@ -145,6 +145,8 @@ export type StatId =
   | 'saleMul'
   /** What a mended thing is worth (fresh paint). */
   | 'flipWorth'
+  /** How much the tempo forgives: filler and heat follow the travel this far (0..1; the hand gets set with jobs). */
+  | 'tempoAssist'
   /** How far the hammer reaches and how much slag one knock takes off (1 = the old light hammer). */
   | 'chipRadiusMul'
   /** How much of the hand's wandering off the joint reaches the rod (1 = all of it; an elbow rest steadies it). */

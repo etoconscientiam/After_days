@@ -470,15 +470,37 @@ html, body {
 #gauges {
   position: absolute;
   display: none;
-  gap: max(calc(var(--px) * 9), 2.8em);
+  gap: max(calc(var(--px) * 12), 3.4em);
   pointer-events: none;
-  transform: translate(calc(var(--px) * 10), -50%);
+  transform: translate(calc(var(--px) * 16), -50%);
 }
-#gauges .g { position: relative; width: calc(var(--px) * 3); height: calc(var(--px) * 22); background: rgba(20, 14, 8, 0.75); border: var(--px) solid #6a5a44; }
-#gauges .band { position: absolute; left: 0; right: 0; bottom: 33%; height: 34%; background: rgba(120, 200, 90, 0.55); }
-#gauges .needle { position: absolute; left: calc(var(--px) * -1.5); right: calc(var(--px) * -1.5); height: var(--px); background: #fff0c0; box-shadow: 0 0 calc(var(--px) * 2) #ffd070; }
-#gauges .g.off .needle { background: #ff7a50; box-shadow: 0 0 calc(var(--px) * 2) #ff5030; }
-#gauges span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: var(--px); font-size: 1em; color: #c8b898; text-shadow: 0 0 var(--px) #000; }
+/* Arc and tempo by the holder: tall bars, the green band is where the bead comes out right, the middle mark is just right. */
+#gauges .g { position: relative; width: calc(var(--px) * 7); height: calc(var(--px) * 50); background: rgba(20, 14, 8, 0.8); border: var(--px) solid #8a7454; box-shadow: 0 0 0 var(--px) rgba(0, 0, 0, 0.6); }
+#gauges .g::after { content: ''; position: absolute; left: 0; right: 0; bottom: 50%; height: var(--px); background: rgba(240, 255, 220, 0.55); }
+#gauges .band { position: absolute; left: 0; right: 0; bottom: 33%; height: 34%; background: rgba(110, 210, 80, 0.6); transition: bottom 0.4s, height 0.4s; }
+#gauges .needle { position: absolute; left: calc(var(--px) * -3); right: calc(var(--px) * -3); height: calc(var(--px) * 2); margin-bottom: calc(var(--px) * -1); background: #d8ffb0; box-shadow: 0 0 calc(var(--px) * 3) #a0ff70; }
+#gauges .g.off .needle { background: #ff7a50; box-shadow: 0 0 calc(var(--px) * 3) #ff5030; }
+#gauges .g.off { border-color: #c86a40; }
+#gauges span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: calc(var(--px) * 2); font-size: 1em; color: #e8d8b8; text-shadow: 0 0 var(--px) #000, 0 0 calc(var(--px) * 2) #000; white-space: nowrap; }
+
+#sub {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--px) * 30);
+  transform: translateX(-50%);
+  max-width: min(70%, 40em);
+  padding: calc(var(--px) * 2) calc(var(--px) * 6);
+  background: rgba(10, 8, 6, 0.72);
+  color: #f2e8d2;
+  text-align: center;
+  text-shadow: 0 0 var(--px) #000;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.6s;
+  z-index: 5;
+}
+#sub b { color: #e8c070; font-weight: 400; margin-right: 0.5em; }
+#sub.gone { opacity: 0; }
 
 #lang-btn {
   position: absolute;

@@ -18,6 +18,13 @@ import { SKIP_AT } from '../sim/weld';
 import { BALANCE } from '../data/balance';
 import { saleRate, type ShelfItem } from '../sim/flips';
 
+/** A gauge by the holder: the needle and its green band, each 0..1 up the scale. */
+export interface Gauge {
+  v: number;
+  lo: number;
+  hi: number;
+}
+
 function el(tag: string, id?: string, cls?: string): HTMLElement {
   const e = document.createElement(tag);
   if (id) e.id = id;
@@ -136,6 +143,7 @@ export class UI {
       else if (k === 'soft') setSettings({ soft: v === '1' });
       else if (k === 'fast') setSettings({ fastText: v === '1' });
       else if (k === 'turn') setSettings({ autoTurn: v === '1' });
+      else if (k === 'voice') setSettings({ voice: v === '1' });
       else if (k === 'lang' && v !== getLang()) this.onLang();
       this.renderSettings();
     });
@@ -476,6 +484,7 @@ export class UI {
       ${pair('soft', t('set.flash'), ['0', t('set.flash.full')], ['1', t('set.flash.soft')], settings.soft ? '1' : '0')}
       ${pair('fast', t('set.text'), ['0', t('set.text.normal')], ['1', t('set.text.fast')], settings.fastText ? '1' : '0')}
       ${pair('turn', t('set.turn'), ['1', t('set.on')], ['0', t('set.off')], settings.autoTurn ? '1' : '0')}
+      ${pair('voice', t('set.voice'), ['1', t('set.on')], ['0', t('set.off')], settings.voice ? '1' : '0')}
       ${pair('lang', t('set.lang'), ['ru', 'Русский'], ['en', 'English'], getLang())}
       <div class="close">${t('board.close')}</div>`;
   }
@@ -727,7 +736,7 @@ export class UI {
   })();
   private gaugeMounted = false;
 
-  setGauges(arc: number | null, speed: number | null, x: number, y: number): void {
+  setGauges(arc: Gauge | null, speed: Gauge | null, x: number, y: number): void {
     if (!this.gaugeMounted) {
       this.root.append(this.gaugeEl);
       this.gaugeMounted = true;
@@ -741,12 +750,15 @@ export class UI {
     this.gaugeEl.style.left = x + 'px';
     this.gaugeEl.style.top = y + 'px';
     const [ga, gs] = this.gaugeEl.querySelectorAll<HTMLElement>('.g');
-    const set = (g: HTMLElement, v: number | null) => {
+    const pc = (v: number) => `${(Math.max(0, Math.min(1, v)) * 100).toFixed(1)}%`;
+    const set = (g: HTMLElement, v: Gauge | null) => {
       g.style.display = v === null ? 'none' : 'block';
       if (v === null) return;
-      const n = g.querySelector<HTMLElement>('.needle')!;
-      n.style.bottom = `${Math.max(0, Math.min(1, v)) * 100}%`;
-      g.classList.toggle('off', v < 0.33 || v > 0.67);
+      const band = g.querySelector<HTMLElement>('.band')!;
+      band.style.bottom = pc(v.lo);
+      band.style.height = pc(v.hi - v.lo);
+      g.querySelector<HTMLElement>('.needle')!.style.bottom = pc(v.v);
+      g.classList.toggle('off', v.v < v.lo || v.v > v.hi);
     };
     set(ga, arc);
     set(gs, speed);
@@ -887,6 +899,25 @@ export class UI {
   }
 
   private stampBig = 0;
+
+  /** Words from off screen, at the bottom: who speaks and what (the father's voice). */
+  private subEl: HTMLElement | null = null;
+  private subTimer = 0;
+  subtitle(who: string, text: string, sec: number): void {
+    if (!this.subEl) {
+      this.subEl = el('div', 'sub');
+      this.root.append(this.subEl);
+    }
+    const d = this.subEl;
+    d.innerHTML = `<b>${who}</b> ${text}`;
+    d.classList.remove('gone');
+    d.style.display = 'block';
+    clearTimeout(this.subTimer);
+    this.subTimer = window.setTimeout(() => {
+      d.classList.add('gone');
+      this.subTimer = window.setTimeout(() => (d.style.display = 'none'), 600);
+    }, sec * 1000);
+  }
 
   toast(text: string): void {
     const d = el('div', undefined, 'toast');
