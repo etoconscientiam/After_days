@@ -167,7 +167,8 @@ export class UI {
     // A new rod is shown where it is needed, when it is needed.
     // Turning by hand is shown while the work doesn't turn by itself.
     const turn = this.game.autoTurn ? '' : `<span class="k">A/D</span><span class="k">W/S</span><span class="k">TAB</span><span>${t('ctrl.turn')}</span>`;
-    this.ctrl.innerHTML = `<span class="k">◉</span>${mask}<span>${maskDown ? '▲' : '▼'}</span><span class="k">SPACE</span>${turn}<span class="k">E</span><span>${t('ctrl.leave')}</span>`;
+    const wheel = `<span class="k">${t('ctrl.wheel')}</span><span>${t('ctrl.height')}</span>`;
+    this.ctrl.innerHTML = `<span class="k">◉</span>${mask}<span>${maskDown ? '▲' : '▼'}</span><span class="k">SPACE</span>${wheel}${turn}<span class="k">E</span><span>${t('ctrl.leave')}</span>`;
   }
 
   get promptShown(): boolean {
@@ -731,7 +732,7 @@ export class UI {
   /** Gauges by the holder while the arc burns: arc length and travel speed, each with its green band. */
   private gaugeEl = (() => {
     const g = el('div', 'gauges');
-    const bar = (k: string) => `<div class="g ${k}"><i class="zone"></i><i class="band"></i><i class="needle"></i><span></span></div>`;
+    const bar = (k: string) => `<div class="g ${k}"><i class="zone"></i><i class="band"></i><i class="needle"></i><em></em><span></span></div>`;
     g.innerHTML = bar('arc') + bar('spd') + bar('heat') + '<b class="warn"></b>';
     return g;
   })();
@@ -765,6 +766,10 @@ export class UI {
       el.classList.toggle('off', v.v < v.lo || v.v > v.hi);
     };
     set(ga, g.arc);
+    // Height: an arrow by the needle, which way to roll the wheel to bring it back into the band.
+    const arrow = ga.querySelector<HTMLElement>('em')!;
+    arrow.textContent = g.arc.v > g.arc.hi ? '▼' : g.arc.v < g.arc.lo ? '▲' : '';
+    arrow.style.bottom = pc(g.arc.v);
     set(gs, g.speed);
     set(gh, g.heat);
     gh.classList.toggle('burn', g.heat.v >= BALANCE.gauge.burnAt);

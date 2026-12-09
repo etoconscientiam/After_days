@@ -281,6 +281,8 @@ export const ru: Strings = {
   'warn.short': 'слишком близко · колесо вверх',
   'warn.slow': 'медленно',
   'warn.fast': 'быстро',
+  'ctrl.wheel': 'колесо',
+  'ctrl.height': 'высота дуги',
   'rc.base': 'база',
   'rc.seam': 'шов',
   'rc.tier': 'электрод',

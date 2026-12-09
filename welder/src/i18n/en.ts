@@ -279,6 +279,8 @@ export const en = {
   'warn.short': 'too close · wheel up',
   'warn.slow': 'too slow',
   'warn.fast': 'too fast',
+  'ctrl.wheel': 'wheel',
+  'ctrl.height': 'arc height',
   'rc.base': 'base',
   'rc.seam': 'seam',
   'rc.tier': 'rod',
