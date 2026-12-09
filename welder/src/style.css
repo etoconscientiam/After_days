@@ -135,10 +135,11 @@ html, body {
   border: calc(var(--px) * 2) solid transparent;
   border-top-color: var(--line);
 }
-#hint { display: none; color: #f0e0b8; }
+#hint { display: none; color: #f0e0b8; z-index: 1; }
 #hint.top::after { display: none; }
 #tip {
   display: none;
+  z-index: 3;
   width: min(94%, max(calc(var(--px) * 120), 15em));
   white-space: normal;
   transform: translate(-50%, 0);
@@ -394,10 +395,7 @@ html, body {
 /* Money as coins: a small round coin of the metal before each figure (copper, silver, gold). */
 .mn { display: inline-flex; gap: 0.45em; align-items: baseline; white-space: nowrap; }
 .cn { display: inline-flex; align-items: baseline; gap: 0.18em; }
-.cn i { display: inline-block; width: 0.62em; height: 0.62em; border-radius: 50%; align-self: center; box-shadow: inset -0.08em -0.08em 0 rgba(0, 0, 0, 0.35), inset 0.08em 0.08em 0 rgba(255, 255, 255, 0.45), 0 0 0 0.06em rgba(30, 20, 10, 0.7); }
-.cn.c i { background: #b86a34; }
-.cn.s i { background: #c4c8cc; }
-.cn.g i { background: #e8b830; }
+.cn i { display: inline-block; width: 0.8em; height: 0.8em; align-self: center; background: center / 100% 100% no-repeat; image-rendering: pixelated; }
 #money > i { display: none; }
 #craft .money-line { color: #e8c878; margin: calc(var(--px) * 1) 0 calc(var(--px) * 3); }
 #craft h4 { margin: calc(var(--px) * 4) 0 calc(var(--px) * 2); color: #c8a878; letter-spacing: 0.15em; text-transform: uppercase; font-size: 1em; }
@@ -609,6 +607,8 @@ body.ui-modal #game { cursor: var(--cur); }
 /* Left column: everything stacks, nothing overlaps. */
 #hudl {
   position: absolute;
+  /* Over the hover label from the scene (a label never covers a button). */
+  z-index: 2;
   left: calc(var(--px) * 4);
   top: calc(var(--px) * 4);
   display: flex;

@@ -32,7 +32,37 @@ export function moneyText(v: number, sign = false): string {
   return pre + pieces(v).map(([k, n]) => `${n}${t('cur.' + k)}`).join(' ');
 }
 
-/** As coins: a small round coin of the metal before each figure. */
+/** The coins as pixel sprites (8×8, drawn once and scaled without smoothing, like the rest of the UI). */
+const COIN = ['..OOOO..', '.OHHMMO.', 'OHHMMMDO', 'OHMMMMDO', 'OMMMMMDO', 'OMMMMDDO', '.ODDDDO.', '..OOOO..'];
+const METALS: Record<'g' | 's' | 'c', Record<string, string>> = {
+  g: { O: '#3a2206', H: '#fff2a8', M: '#e8b830', D: '#a06a0c' },
+  s: { O: '#24252a', H: '#ffffff', M: '#c4c8cc', D: '#7c828a' },
+  c: { O: '#341606', H: '#f4ac7c', M: '#c06a34', D: '#7c3a16' },
+};
+function coinSprites(): void {
+  if (typeof document === 'undefined') return;
+  const css: string[] = [];
+  for (const k of ['g', 's', 'c'] as const) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 8;
+    const x = cv.getContext('2d');
+    if (!x) return;
+    COIN.forEach((row, y) =>
+      [...row].forEach((ch, i) => {
+        if (ch === '.') return;
+        x.fillStyle = METALS[k][ch];
+        x.fillRect(i, y, 1, 1);
+      }),
+    );
+    css.push(`.cn.${k} i{background-image:url(${cv.toDataURL()})}`);
+  }
+  const st = document.createElement('style');
+  st.textContent = css.join('\n');
+  document.head.append(st);
+}
+coinSprites();
+
+/** As coins: a small pixel coin of the metal before each figure. */
 export function moneyHtml(v: number, sign = false): string {
   const pre = v < 0 ? '−' : sign ? '+' : '';
   return `<span class="mn">${pre}${pieces(v)
