@@ -1095,6 +1095,7 @@ export class View {
     return this.maskX;
   }
   private maskX = 0;
+  private torchK = 1;
   private maskV = 0;
   private maskHit = false;
 
@@ -1555,6 +1556,15 @@ export class View {
     // Hot metal reads through the glass as it cools from orange to dark.
     this.bead.glowK.value = SKIN.glow.k * (1 + 2.5 * Math.min(1, this.maskX));
     u.uMaskWindow.value = g.stats.maskWindow;
+    // The hood's lamp: on where the rod points, dimmed while the arc burns.
+    this.torchK += ((arcOn > 0 ? 0.15 : 1) - this.torchK) * Math.min(1, dt * 6);
+    u.uTorch.value = this.torchK;
+    if (this.part && b.stage === 'weld') {
+      this.v3.copy(tip).project(this.rig.cam);
+      const tu = u.uTorchUv.value;
+      tu.x += (this.v3.x * 0.5 + 0.5 - tu.x) * Math.min(1, dt * 12);
+      tu.y += (this.v3.y * 0.5 + 0.5 - tu.y) * Math.min(1, dt * 12);
+    } else u.uTorchUv.value.set(0.5, 0.5);
     u.uMaskWear.value = g.stats.maskWear;
     // Softer flashes: the glare and the shake kept low (the settings).
     u.uGlare.value = g.glare * (settings.soft ? 0.4 : 1);

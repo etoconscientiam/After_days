@@ -28,6 +28,8 @@ uniform float uExposure;
 uniform float uMaskPos;
 uniform float uMaskT;
 uniform float uMaskSee;
+uniform float uTorch;
+uniform vec2 uTorchUv;
 uniform float uMaskWindow;
 uniform float uMaskWear;
 uniform vec3 uMaskTint;
@@ -209,7 +211,12 @@ void main() {
   // Only what is really bright gets through at all (the arc, the pool, hot metal, the glowing chalk); a
   // surface the lamp lights stays black behind the glass.
   float pass = smoothstep(1.2, 3.5, cl);
-  vec3 seen = (((c * pass + halo * 0.2) * uMaskT + dimmed * uMaskSee) * gv * (1.0 - 0.6 * dust) + haze * (1.0 - 0.5 * dust)) * uMaskTint;
+  // A little lamp on the hood: a soft pool round where the rod points, so the joint can be found with the
+  // glass down before the arc is struck (it fades while the arc burns: the arc lights the work then).
+  vec2 dt2 = (vUv - uTorchUv) * vec2(aspect, 1.0);
+  float torch = uTorch * (exp(-dot(dt2, dt2) * 22.0) * 0.85 + exp(-dot(dt2, dt2) * 4.0) * 0.15);
+  vec3 torchSeen = c / (1.0 + 0.8 * cl) * torch * 0.55;
+  vec3 seen = (((c * pass + halo * 0.2) * uMaskT + dimmed * uMaskSee + torchSeen) * gv * (1.0 - 0.6 * dust) + haze * (1.0 - 0.5 * dust)) * uMaskTint;
   vec3 world = c + halo * (0.6 + 1.2 * uGlare);
   c = mix(world, mix(uShell + lip * vec3(0.05, 0.045, 0.04), seen, inWin), covered);
 
@@ -482,6 +489,8 @@ export class LowRes {
         uMaskPos: { value: 0 },
         uMaskT: { value: 0.02 },
         uMaskSee: { value: 0.2 },
+        uTorch: { value: 0 },
+        uTorchUv: { value: new THREE.Vector2(0.5, 0.5) },
         uMaskWindow: { value: 0.7 },
         uMaskWear: { value: 1 },
         uMaskTint: { value: new THREE.Vector3(...SKIN.mask.tint) },
