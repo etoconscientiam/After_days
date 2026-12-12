@@ -1462,7 +1462,10 @@ let src = null;
    Конвейер остаётся прежним и читает один холст src. Перед каждым кадром анимации
    в этот холст подкладывается нужный кадр ролика: перемоткой видео или из раскодированного GIF. */
 var CLIP = null;
-const CLIP_MAX_FRAMES = 600, CLIP_SIDE = 1280, CLIP_CACHE = 320 * 1048576, GIF_BUDGET = 480 * 1048576;
+// телефоны (сенсорный экран): iOS даёт всем холстам страницы около 300–400 МБ — кэш кадров и GIF держим скромнее
+const COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const CLIP_MAX_FRAMES = 600, CLIP_SIDE = COARSE ? 960 : 1280, CLIP_CACHE = (COARSE ? 64 : 320) * 1048576, GIF_BUDGET = (COARSE ? 128 : 480) * 1048576;
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const clipOn = () => !!CLIP && S.mode === 'image';
 const clipLen = () => CLIP ? Math.max(0.05, CLIP.end - CLIP.start) : 0;
 const clipFrames = () => clamp(Math.round(clipLen() * S.anim.fps), 2, CLIP_MAX_FRAMES);
@@ -1590,7 +1593,7 @@ async function clipDrawNow(C, i) {
     await seekVideo(C.video, Math.min(clipTime(i) + 0.001, C.dur));
     if (CLIP !== C) return;
     x.drawImage(C.video, 0, 0, w, h);
-    if (C.bytes + w * h * 4 <= CLIP_CACHE) { const k = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').drawImage(C.cv, 0, 0); C.cache.set(key, k); C.bytes += w * h * 4; }
+    if (C.bytes + w * h * 4 <= CLIP_CACHE) { const k = document.createElement('canvas'); k.width = w; k.height = h; const kx = k.getContext('2d'); if (kx) { kx.drawImage(C.cv, 0, 0); C.cache.set(key, k); C.bytes += w * h * 4; } else C.bytes = CLIP_CACHE; }
   }
   C.curKey = key;
 }
@@ -1633,6 +1636,70 @@ async function startClip(c, name) {
   $('#srcName').textContent = `${name} · ${c.w}×${c.h} · ${secTxt(c.dur)}`;
   applyTimeline(0); syncUI(); setMode('image'); drawCrop(); renderTimeline(); renderKeyUI(); clipUI(); invalidate('A');
 }
+// Кодек ролика по байтам файла (ищем метку дорожки в начале и в конце — у iPhone описание ролика часто в конце)
+async function sniffCodec(file) {
+  try {
+    const part = async (a, b) => new Uint8Array(await file.slice(a, b).arrayBuffer());
+    const n = file.size, bufs = [await part(0, Math.min(n, 4 << 20))];
+    if (n > 4 << 20) bufs.push(await part(Math.max(4 << 20, n - (4 << 20)), n));
+    const has = tag => bufs.some(b => { const t = [...tag].map(ch => ch.charCodeAt(0)), L = t.length; outer: for (let i = 0; i + L <= b.length; i++) { for (let j = 0; j < L; j++) if (b[i + j] !== t[j]) continue outer; return true; } return false; });
+    const b0 = bufs[0];
+    if (b0[0] === 0x1a && b0[1] === 0x45 && b0[2] === 0xdf && b0[3] === 0xa3) return has('V_VP9') ? 'VP9' : has('V_AV1') ? 'AV1' : has('V_VP8') ? 'VP8' : has('V_MPEG4/ISO/AVC') ? 'H.264' : '';   // WebM/MKV
+    if (has('dvh1') || has('dvhe')) return 'HEVC (Dolby Vision HDR)';
+    if (has('hvc1') || has('hev1')) return 'HEVC';
+    if (has('avc1')) return 'H.264';
+    if (has('vp09')) return 'VP9';
+    if (has('av01')) return 'AV1';
+  } catch (e) { /* не прочли — не страшно */ }
+  return '';
+}
+// Открыть ролик в <video> так, чтобы первый кадр был готов к рисованию.
+// iOS не грузит кадры, пока ролик не запущен: ждём только описание (loadedmetadata), затем перематываем —
+// перемотка заставляет раскодировать кадр; если и это не помогло — коротко запускаем без звука.
+async function openVideo(file) {
+  const qt = /quicktime/.test(file.type) || /\.mov$/i.test(file.name || '');
+  const probe = document.createElement('video');
+  const native = !!file.type && !!probe.canPlayType(file.type);
+  // .mov с H.264/HEVC — это тот же формат, что MP4: если браузер не берёт .mov как есть, называем его mp4
+  const tries = qt ? (native ? [file, new Blob([file], { type: 'video/mp4' })] : [new Blob([file], { type: 'video/mp4' }), file]) : [file];
+  let last;
+  for (const blob of tries) {
+    const url = URL.createObjectURL(blob), v = document.createElement('video');
+    v.muted = true; v.defaultMuted = true; v.setAttribute('muted', ''); v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.preload = 'auto'; v.className = 'clipvid'; v.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(v);
+    try {
+      await new Promise((ok, fail) => {
+        const to = setTimeout(() => fail(new Error('видео не открылось за 20 секунд')), 20000);
+        v.onloadedmetadata = () => { clearTimeout(to); ok(); };
+        v.onerror = () => { clearTimeout(to); fail(new Error('браузер не умеет читать этот ролик')); };
+        v.src = url;
+      });
+      let dur = v.duration;
+      if (!isFinite(dur)) { await seekVideo(v, 1e7).catch(() => {}); dur = v.duration; }
+      if (!isFinite(dur) || dur <= 0) throw new Error('не удалось узнать длину ролика');
+      if (v.readyState < 2) await seekVideo(v, Math.min(0.001, dur / 2)).catch(() => {});
+      if (v.readyState < 2) {
+        try { await v.play(); } catch (e) { /* автозапуск запрещён — попробуем дождаться так */ }
+        v.pause();
+        if (v.readyState < 2) await new Promise((ok, fail) => { const to = setTimeout(() => fail(new Error('браузер не отдал кадры ролика')), 8000); v.onloadeddata = v.oncanplay = () => { clearTimeout(to); ok(); }; });
+      }
+      if (!v.videoWidth || !v.videoHeight) throw new Error('в файле нет видеодорожки или браузер не умеет её показать');
+      v.onloadeddata = v.oncanplay = v.onerror = v.onloadedmetadata = null;
+      return { kind: 'video', video: v, url, w: v.videoWidth, h: v.videoHeight, dur, fps: 12 };
+    } catch (e) { v.remove(); URL.revokeObjectURL(url); last = e; }
+  }
+  throw last;
+}
+// Понятное объяснение, почему ролик не открылся, с учётом кодека и браузера
+async function videoFailText(file, e) {
+  const codec = await sniffCodec(file), hevc = /HEVC/.test(codec);
+  let tip;
+  if (hevc && !IS_IOS) tip = 'Это формат iPhone по умолчанию. Его читают Safari на Mac и iPhone и Chrome/Edge на Windows с поддержкой HEVC (кодек из Microsoft Store). Проще всего — переслать ролик себе в Telegram или WhatsApp (они пересжимают его в H.264) или на iPhone включить «Настройки → Камера → Форматы → Наиболее совместимый».';
+  else if (IS_IOS) tip = 'Попробуйте ещё раз; если ролик длинный или 4K — обрежьте его в «Фото» до нескольких секунд. Ролики, снятые в «Наиболее совместимом» формате (H.264), открываются надёжнее.';
+  else tip = 'Подойдут MP4 (H.264), WebM и MOV с H.264.';
+  return `Видео не открылось: ${e.message}${codec ? ` (кодек ${codec})` : ''}. ${tip}`;
+}
 async function loadClipFile(file) {
   const kind = isGifFile(file) ? 'gif' : 'video';
   try {
@@ -1643,24 +1710,7 @@ async function loadClipFile(file) {
       const ds = g.frames.map(f => f.d).sort((a, b) => a - b), med = ds[ds.length >> 1];
       c = { kind, w: g.w, h: g.h, dur: g.dur, frames: g.frames, fps: clamp(Math.round(1 / med), 2, 30), nat: g.frames.length };
     } else {
-      // .mov с H.264 браузер играет, если назвать его mp4
-      const blob = /quicktime/.test(file.type) || /\.mov$/i.test(file.name) ? new Blob([file], { type: 'video/mp4' }) : file;
-      const url = URL.createObjectURL(blob), v = document.createElement('video');
-      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.className = 'clipvid'; v.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(v);
-      try {
-        await new Promise((ok, fail) => {
-          const to = setTimeout(() => fail(new Error('видео не открылось за 20 секунд')), 20000);
-          v.onloadeddata = () => { clearTimeout(to); ok(); };
-          v.onerror = () => { clearTimeout(to); fail(new Error('браузер не умеет читать этот ролик')); };
-          v.src = url;
-        });
-        if (!v.videoWidth || !v.videoHeight) throw new Error('в файле нет видеодорожки');
-        let dur = v.duration;
-        if (!isFinite(dur)) { await seekVideo(v, 1e7).catch(() => {}); dur = v.duration; }
-        if (!isFinite(dur) || dur <= 0) throw new Error('не удалось узнать длину ролика');
-        c = { kind, video: v, url, w: v.videoWidth, h: v.videoHeight, dur, fps: 12 };
-      } catch (e) { v.remove(); URL.revokeObjectURL(url); throw e; }
+      c = await openVideo(file);
     }
     await new Promise(res => whenIdle(() => res(), 'Ролик получен'));
     await startClip(c, file.name);
@@ -1668,7 +1718,7 @@ async function loadClipFile(file) {
     return true;
   } catch (e) {
     if (kind === 'gif') return false;   // GIF, который не разобрал свой раскодировщик, браузер откроет как картинку
-    toast(`Видео не открылось: ${e.message}. Видео с iPhone (HEVC) Chrome на Windows часто не читает — сохраните его в MP4 (H.264).`, true);
+    toast(await videoFailText(file, e), true);
     return true;
   }
 }
@@ -2900,7 +2950,6 @@ function fitK() {
 }
 // Предел холста показа. iOS (Safari и приложения на его движке) не создаёт холст больше 16,7 Мп (4096×4096) и ограничивает
 // общую память холстов: больше — и getContext возвращает null, картинка не рисуется. На телефонах берём 8 Мп с запасом.
-const COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 const CANVAS_MAX = COARSE ? 8e6 : 16e6;
 function maxK(W, H) { let k = 48; while (k > 1 && (W * k > 8192 || H * k > 8192 || W * H * k * k > CANVAS_MAX)) k--; return k; }
 function positionFrame() {

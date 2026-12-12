@@ -53,6 +53,8 @@ async function open(browser, opt = {}) {
   const p = await ctx.newPage();
   p.errors = [];
   // Как на iOS: холст больше 16,7 Мп не создаётся — getContext возвращает null
+  // Как на iOS: ролик не отдаёт кадры (loadeddata/canplay), пока его не перемотают или не запустят — события «первый кадр готов» не приходят вовсе
+  if (opt.iosVideo) await p.addInitScript(() => { for (const ev of ['loadeddata', 'canplay', 'canplaythrough']) window.addEventListener(ev, e => e.stopImmediatePropagation(), true); });
   if (opt.iosCanvas) await p.addInitScript(() => { window.__bigCanvas = []; const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { if (this.width * this.height > 16777216) { window.__bigCanvas.push(this.width + '×' + this.height + (this.id ? ' #' + this.id : '')); return null; } return g.apply(this, a); }; });
   p.on('pageerror', e => p.errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|Failed to load resource/.test(m.text())) p.errors.push('console: ' + m.text()); });
@@ -163,6 +165,7 @@ async function makeFixtures(browser) {
     ff(['-i', 'clip.mp4', '-c:v', 'libvpx-vp9', '-b:v', '300k', 'clip.webm']);
     ff(['-i', 'clip.mp4', '-c:v', 'copy', 'clip.mov']);
     ff(['-f', 'lavfi', '-i', 'testsrc=s=64x48:d=25:r=10', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', 'long.mp4']);
+    try { ff(['-i', 'clip.mp4', '-c:v', 'libx265', '-tag:v', 'hvc1', '-x265-params', 'log-level=error', 'hevc.mov']); } catch (e) { /* нет libx265 */ }
     ff(['-f', 'lavfi', '-i', 'testsrc2=s=5712x4284', '-frames:v', '1', '-q:v', '5', 'photo24mp.jpg']);   // как фото iPhone 15 (24 Мп)
     HAVE.ffmpeg = true;
   } catch (e) { /* нет ffmpeg — проверки видео пропустим */ }
@@ -338,6 +341,33 @@ async function makeFixtures(browser) {
     await check('битое видео — понятное сообщение, прежний источник остаётся', async () => {
       needVid(); const was = await p.textContent('#srcName'); await p.setInputFiles('#fileIn', FIXP('broken.mp4'));
       await p.waitForFunction(() => /Видео не открылось/.test($('#toast').textContent), null, { timeout: 30000 }); eq(await p.textContent('#srcName'), was); ok(await p.evaluate(() => !!CLIP));
+    });
+    await check('кодек ролика определяется по байтам файла (H.264 в .mov и .mp4, VP9 в .webm, HEVC)', async () => {
+      needVid(); const r = {};
+      for (const f of ['clip.mov', 'clip.mp4', 'clip.webm', 'hevc.mov']) { if (!fs.existsSync(FIXP(f))) continue; r[f] = await p.evaluate(async b64 => sniffCodec(new Blob([Uint8Array.from(atob(b64), ch => ch.charCodeAt(0))])), fs.readFileSync(FIXP(f)).toString('base64')); }
+      eq([r['clip.mov'], r['clip.mp4'], r['clip.webm']], ['H.264', 'H.264', 'VP9']); if (r['hevc.mov']) eq(r['hevc.mov'], 'HEVC');
+      return JSON.stringify(r);
+    });
+    await check('ролик HEVC (как с iPhone): открывается, а если браузер не умеет — сообщение с кодеком и подсказкой', async () => {
+      needVid(); if (!fs.existsSync(FIXP('hevc.mov'))) throw new Skip('ffmpeg без libx265');
+      await p.evaluate(() => { $('#toast').textContent = ''; });
+      await p.setInputFiles('#fileIn', { name: 'IMG_0420.MOV', mimeType: 'video/quicktime', buffer: fs.readFileSync(FIXP('hevc.mov')) });
+      await p.waitForFunction(() => $('#srcName').textContent.startsWith('IMG_0420') || /Видео не открылось/.test($('#toast').textContent), null, { timeout: 40000 });
+      const t = await p.textContent('#toast');
+      if (/Видео не открылось/.test(t)) { ok(/кодек HEVC/.test(t) && /Telegram/.test(t), t); return 'этот браузер HEVC не читает — сообщение понятное'; }
+      return 'открылся';
+    });
+    await check('iPhone: кадры ролика грузятся, только когда его перематывают — .MOV из медиатеки всё равно открывается, кадры верные', async () => {
+      needVid();
+      const r = await open(browser, { device: 'iPhone 13', iosVideo: true, iosCanvas: true });
+      const t0 = Date.now();
+      await r.setInputFiles('#fileIn', { name: 'IMG_0421.MOV', mimeType: 'video/quicktime', buffer: fs.readFileSync(FIXP('clip.mov')) });
+      await r.waitForFunction(() => $('#srcName').textContent.startsWith('IMG_0421') || /Видео не открылось/.test($('#toast').textContent), null, { timeout: 40000 });
+      ok(!/не открылось/.test(await r.textContent('#toast')), await r.textContent('#toast'));
+      const col = await r.evaluate(async () => { const out = []; for (const i of [0, 12, 24]) { await clipDraw(CLIP, i); const d = CLIP.ctx.getImageData(10, 10, 1, 1).data; out.push(d[0] > 200 ? 'r' : d[1] > 200 ? 'g' : d[2] > 200 ? 'b' : '?'); } return out.join(''); });
+      eq(col, 'rgb'); ok(Date.now() - t0 < 15000, 'открывался ' + (Date.now() - t0) + ' мс');
+      eq(await r.evaluate(() => window.__bigCanvas), []); await noErrors(r); await r.context().close();
+      return (Date.now() - t0) + ' мс';
     });
     await check('видео, брошенное в окно во время сборки GIF, открывается после сборки', async () => {
       needVid(); const b64 = fs.readFileSync(FIXP('clip.webm')).toString('base64');
