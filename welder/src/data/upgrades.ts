@@ -17,7 +17,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'boost3', group: 'machine', cost: 2600, requires: { owns: ['magnet'], ordersDone: 5 }, effects: { mul: { gear: 1.5 } }, slot: -1, model: 'lamp' },
   { id: 'autotempo', group: 'machine', cost: 3600, requires: { owns: ['boost3'], ordersDone: 6 }, effects: { set: { autoTempo: 1 } }, slot: -1, model: 'lamp' },
   { id: 'semiauto', group: 'machine', cost: 5000, requires: { owns: ['autotempo'], ordersDone: 7 }, effects: { set: { semiauto: 1 } }, slot: -1, model: 'spool' },
-  { id: 'autoweld', group: 'machine', cost: 9000, requires: { owns: ['semiauto'], ordersDone: 8 }, effects: { set: { autoweld: 1 } }, slot: -1, model: 'lamp' },
+  { id: 'autoweld', group: 'machine', cost: 7000, requires: { owns: ['semiauto'], ordersDone: 8 }, effects: { set: { autoweld: 1 } }, slot: -1, model: 'lamp' },
   // The mask.
   { id: 'lens', group: 'mask', cost: 400, requires: { owns: ['guild'] }, effects: { mul: { maskSee: 1.6, maskWear: 0.4 }, add: { maskWindow: 0.1 } }, slot: -1, model: 'lens' },
   { id: 'headlamp', group: 'mask', cost: 700, requires: { owns: ['guild'] }, effects: { mul: { torch: 1.8 } }, slot: -1, model: 'headlamp' },
@@ -59,7 +59,7 @@ export const UPGRADES: UpgradeDef[] = [
   // The buy-up's own: a bigger window, a crier at the door, a pot of paint.
   { id: 'window', group: 'flip', cost: 1500, requires: { owns: ['guild'] }, effects: { add: { shelfSlots: 2 } }, slot: -1, model: 'window' },
   { id: 'crier', group: 'flip', cost: 2200, requires: { owns: ['guild'], ordersDone: 5 }, effects: { mul: { saleMul: 1.6 } }, slot: -1, model: 'crier' },
-  { id: 'paint', group: 'flip', cost: 1800, requires: { owns: ['guild'], ordersDone: 4 }, effects: { mul: { flipWorth: 1.2 } }, slot: -1, model: 'paint' },
+  { id: 'paint', group: 'flip', cost: 1200, requires: { owns: ['guild'], ordersDone: 4 }, effects: { mul: { flipWorth: 1.25 } }, slot: -1, model: 'paint' },
 ];
 
 /** What the old craft book sold, at its prices: a save that owns any of them gets the coins back. */

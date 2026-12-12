@@ -1753,8 +1753,11 @@ export class View {
         const pxMM = (cam.position.distanceTo(this.surfW) * 2 * Math.tan((cam.fov * Math.PI) / 360)) / this.lr.h / (0.001 * this.S);
         let s = a.s + a.dir * this.paceOff * pxMM;
         s = sr.closed ? ((s % sr.len) + sr.len) % sr.len : Math.max(0, Math.min(sr.len, s));
+        // Run up against the end of an open joint (a short one, or the last of a long one) it would sit on the
+        // ring and tell nothing: it goes.
+        const room = sr.closed || Math.abs(s - a.s) >= Math.abs(this.paceOff * pxMM) * 0.6 || this.paceOff < 0;
         const col = hS >= G.burnAt ? '#ff3a20' : hS > G.heatHi ? '#ffa040' : hS < G.heatLo ? '#8ec8ff' : '#9cff7a';
-        this.bead.setPace(true, a.seam, s, a.dir, pxMM * P.size, col, hS >= G.burnAt, dt);
+        this.bead.setPace(room, a.seam, s, a.dir, pxMM * P.size, col, hS >= G.burnAt, dt);
       } else this.bead.setPace(false);
       // The arc-height ring sits round the rod's tip (by hand that is the cursor; the machine's or the master's hand, the rod).
       const gp = this.toScreen(this.lastPartTip);

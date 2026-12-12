@@ -286,7 +286,7 @@ export const en = {
   'rc.min': 'minimum',
   'stamp.give': 'hand over — click or E',
   'stamp.pores': '{n} pores',
-  'pay.reqFail': 'condition not met, half pay',
+  'pay.reqFail': 'condition not met, pay cut',
 
   'beat.shelf': 'The shop is open · U',
   'beat.board': 'people pin orders on the board now',

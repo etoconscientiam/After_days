@@ -174,7 +174,7 @@ export const BALANCE = {
     /** pay = base × (payMin + (1 − payMin)·q^payExp) × electrode tier × reputation, at least minPay. */
     payMin: 0.4,
     payExp: 1,
-    failedReqMul: 0.5,
+    failedReqMul: 0.7,
     minPay: 200,
   },
 
