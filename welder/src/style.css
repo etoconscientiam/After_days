@@ -779,6 +779,36 @@ body.ui-modal #game { cursor: var(--cur); }
 #intro .intro-skip.on { opacity: 1; pointer-events: auto; }
 #intro .intro-skip:hover { color: #ffe6a8; border-color: #c89a50; }
 #intro .intro-white { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+/* "Next" with a thin ring running down the time the line has left. */
+#intro .intro-next {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-family: 'Strata Pixel', monospace;
+  color: #a8987c;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s, color 0.2s;
+}
+#intro .intro-next.on { opacity: 1; pointer-events: auto; }
+#intro .intro-next svg { width: 2.2em; height: 2.2em; overflow: visible; }
+#intro .intro-next circle { fill: rgba(12, 9, 7, 0.55); stroke-width: 1.2; }
+#intro .intro-next .track { stroke: rgba(200, 184, 152, 0.18); }
+#intro .intro-next .left {
+  fill: none;
+  stroke: #e0b870;
+  stroke-dasharray: 100;
+  stroke-linecap: round;
+  transform: rotate(90deg) scaleX(-1);
+  filter: drop-shadow(0 0 2px rgba(255, 170, 70, 0.55));
+  transition: stroke 0.3s, opacity 0.3s;
+}
+#intro .intro-next path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+#intro .intro-next.typing .left { opacity: 0.25; }
+#intro .intro-next:hover { color: #ffe6a8; }
+#intro .intro-next:hover .left { stroke: #ffd890; }
 /* Intro words: a fresh letter comes out hot and cools (--h 1 → 0); marked words keep their manner. */
 #intro .intro-text .h {
   color: color-mix(in srgb, #ffe7a0 calc(var(--h) * 100%), currentColor);

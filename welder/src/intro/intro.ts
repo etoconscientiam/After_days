@@ -17,7 +17,10 @@ export const INTRO_DITHER = true;
 const DITHER_BITS = 5;
 
 const CPS = 35; // typed characters per second
-const LINE_PAUSE = 1.5; // after a line is typed
+/** A typed line stays this long before the next (time to read it, and a breath): base plus per letter. */
+const HOLD_BASE = 4.5;
+const HOLD_PER = 0.06;
+const hold = (p: Parsed): number => HOLD_BASE + p.text.length * HOLD_PER;
 const FRAME_EXTRA = 1; // a frame lasts its lines plus this
 const FRAME_MIN = 5;
 const XFADE = 0.8; // cross-fade within an act
@@ -212,6 +215,11 @@ export class Intro {
   private band = document.createElement('div');
   private textEl = document.createElement('div');
   private skipEl = document.createElement('div');
+  /** "Next" in the corner, ringed by the time this line has left. */
+  private nextEl = document.createElement('div');
+  private nextRing!: SVGCircleElement;
+  /** Seconds the typed line holds before moving on (set when it is typed). */
+  private holdFor = 0;
   private white = document.createElement('div');
   private shots: Shot[] = [];
   /** Every frame of the script (the text size is the one at which all of them fit, whatever is played). */
@@ -275,7 +283,10 @@ export class Intro {
         const url = IMAGES[`../../assets/intro/${f.image}.webp`];
         if (url) img.src = url;
         let d = 0;
-        for (const l of f.lines) d += lineTime(parse(a.style, l)) / this.speed + LINE_PAUSE + (l.wait ?? 0);
+        for (const l of f.lines) {
+          const p = parse(a.style, l);
+          d += lineTime(p) / this.speed + hold(p) + (l.wait ?? 0);
+        }
         this.allShots.push({ act: ai, style: a.style, def: f, img, dur: Math.max(FRAME_MIN, d + FRAME_EXTRA), parts: [], spawn: (f.fx ?? []).map(() => 0) });
       }),
     );
@@ -296,7 +307,10 @@ export class Intro {
     this.skipEl.className = 'intro-skip';
     this.skipEl.textContent = 'Пропустить ▸';
     this.white.className = 'intro-white';
-    this.root.append(this.screen, this.band, this.skipEl, this.white);
+    this.nextEl.className = 'intro-next';
+    this.nextEl.innerHTML = `<span>далее</span><svg viewBox="-12 -12 24 24"><circle class="track" r="10" /><circle class="left" r="10" pathLength="100" /><path d="M-2.5 -4 L3 0 L-2.5 4" /></svg>`;
+    this.nextRing = this.nextEl.querySelector('.left')!;
+    this.root.append(this.screen, this.band, this.skipEl, this.nextEl, this.white);
   }
 
   /** Put the intro over the page and run it. */
@@ -326,6 +340,7 @@ export class Intro {
     if (e.type === 'pointerdown') {
       this.wakeAudio();
       if (this.skipEl.classList.contains('on') && (e.target as HTMLElement)?.closest?.('.intro-skip')) this.skip();
+      else if ((e.target as HTMLElement)?.closest?.('.intro-next')) this.advance(true);
       else this.advance();
       return;
     }
@@ -339,17 +354,19 @@ export class Intro {
     }
   };
 
-  /** A click: finish the line being typed, else the next line (or the next picture). */
-  private advance(): void {
+  /** A click: finish the line being typed, else the next line (or the next picture). "Next" itself also
+   *  moves on from a picture with no words. */
+  private advance(button = false): void {
     if (this.phase !== 'play' || this.inTransition()) return;
     const s = this.shots[this.cur];
     const l = s.def.lines[this.li];
+    if (!l && button) return this.nextShot();
     if (!l || !this.lineStarted) return;
     const len = shown(s.style, l).length;
     if (this.typed < len) {
       for (let i = Math.floor(this.typed); i < len; i++) this.letterAt[i] = this.clock - 0.3;
       this.typed = len;
-      this.doneAt = this.clock;
+      this.lineDone(s);
     } else if (this.li < s.def.lines.length - 1) this.nextLine();
     else this.nextShot();
   }
@@ -467,12 +484,36 @@ export class Intro {
         this.cueAhead(p, this.typed);
       }
       if (this.typed > before && /\S/.test(text.slice(before, this.typed))) this.typeClick();
-      if (this.typed >= text.length) this.doneAt = this.clock;
-    } else if (this.clock - this.doneAt >= LINE_PAUSE) {
+      if (this.typed >= text.length) this.lineDone(s);
+    } else if (this.clock - this.doneAt >= hold(p)) {
       if (this.li < s.def.lines.length - 1) this.nextLine();
       else if (ft - this.tIn() >= s.dur) this.nextShot();
     }
     if (this.clock > SKIP_AFTER) this.skipEl.classList.add('on');
+  }
+
+  /** The line is all typed: from now its hold runs (the last of a picture holds until the picture is done). */
+  private lineDone(s: Shot): void {
+    this.doneAt = this.clock;
+    const l = s.def.lines[this.li];
+    let h = hold(parse(s.style, l));
+    if (this.li === s.def.lines.length - 1) h = Math.max(h, s.dur - (this.clock - this.curStart - this.tIn()));
+    this.holdFor = h;
+  }
+
+  /** The ring round "next": whole while the words come, then running down to the next line. */
+  private drawNext(): void {
+    const on = this.phase === 'play';
+    this.nextEl.classList.toggle('on', on);
+    if (!on) return;
+    const s = this.shots[this.cur];
+    const l = s.def.lines[this.li];
+    let left = 1;
+    if (!l) left = 1 - (this.clock - this.curStart - this.tIn()) / Math.max(0.1, s.dur);
+    else if (this.lineStarted && this.doneAt >= 0) left = 1 - (this.clock - this.doneAt) / Math.max(0.1, this.holdFor);
+    left = Math.max(0, Math.min(1, left));
+    this.nextEl.classList.toggle('typing', !!l && this.doneAt < 0);
+    this.nextRing.style.strokeDashoffset = String(100 * (1 - left));
   }
 
   /** The picture's sound: set when it changes, then the layers follow the arc and the fades. */
@@ -571,6 +612,11 @@ export class Intro {
     this.band.style.fontSize = fs + 'px';
     this.words.layout(w, bh, fs);
     this.skipEl.style.fontSize = (fs >= 48 ? 32 : 16) + 'px';
+    // "Next" bottom right: in the dark beside the picture when there is room, else just over the words.
+    const nfs = fs >= 48 ? 32 : 16;
+    this.nextEl.style.fontSize = nfs + 'px';
+    const side = x >= nfs * 7;
+    Object.assign(this.nextEl.style, side ? { right: '24px', bottom: y + 20 + 'px' } : { right: x + 20 + 'px', bottom: y + bh + 10 + 'px' });
     this.band.style.lineHeight = fs * 1.25 + 'px';
   };
 
@@ -605,6 +651,7 @@ export class Intro {
     this.dtNow = dt;
     this.last = now;
     this.update(dt);
+    this.drawNext();
     if (this.phase === 'play' || this.phase === 'flash') {
       this.draw(dt);
       this.drawText();
