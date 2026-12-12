@@ -1225,6 +1225,147 @@ async function makeFixtures(browser) {
     });
   }
 
+  if (want('элемент')) {
+    section('16б. Анимированные элементы');
+    const fh = (i, n = 16) => p.evaluate(([i, n]) => { ANIM_CTX = { i, n, fps: 10 }; try { applyEffects(); } finally { ANIM_CTX = null; } let a = 2166136261; for (let k = 0; k < G.out.length; k += 3) a = Math.imul(a ^ G.out[k], 16777619); return a >>> 0; }, [i, n]);
+    const quiet = { fx: { ca: 0, shift: 0, bands: 0, blocks: 0, sort: 0, vhs: 0, dead: 0, grain: 0, toPalette: false }, parts: { on: false }, cycle: { on: false }, anim: { mode: 'still', frames: 16 } };
+    await setP(p, quiet, 'C');
+    await tab(p, 'fx');
+    await check('галерея: 18 живых плиток в четырёх группах, крутятся только на вкладке «Эффекты»', async () => {
+      eq(await p.$$eval('#elsGallery .elpick', x => x.length), 18); eq(await p.$$eval('#elsGallery .elcat', x => x.length), 4);
+      const shot = () => p.evaluate(() => [...document.querySelectorAll('#elsGallery canvas')].map(c => c.toDataURL().length + ':' + c.toDataURL().slice(-40)).join('|'));
+      const a = await shot(); await p.waitForTimeout(350); ok(a !== await shot(), 'плитки стоят');
+      const blank = await p.evaluate(() => [...document.querySelectorAll('#elsGallery .elpick')].filter(b => { const d = b.querySelector('canvas').getContext('2d').getImageData(0, 0, 32, 32).data; for (let i = 0; i < d.length; i += 4) if (d[i] !== 11 || d[i + 1] !== 15 || d[i + 2] !== 17) return false; return true; }).map(b => b.dataset.el));
+      // молния мигает — плитка может попасть в просвет; пустой считаем плитку, пустую на трёх снимках подряд
+      let still = blank; for (let k = 0; k < 2 && still.length; k++) { await p.waitForTimeout(130); const now = await p.evaluate(() => [...document.querySelectorAll('#elsGallery .elpick')].filter(b => { const d = b.querySelector('canvas').getContext('2d').getImageData(0, 0, 32, 32).data; for (let i = 0; i < d.length; i += 4) if (d[i] !== 11 || d[i + 1] !== 15 || d[i + 2] !== 17) return false; return true; }).map(b => b.dataset.el)); still = still.filter(t => now.includes(t)); }
+      eq(still, [], 'пустые плитки');
+      await tab(p, 'pix'); ok(await p.evaluate(() => !elPrev.timer), 'превью крутятся на другой вкладке'); await tab(p, 'fx'); ok(await p.evaluate(() => !!elPrev.timer));
+    });
+    await check('каждый из 18 видов рисуется, движется и замыкает цикл (темп ×1 и ×3, отражение)', async () => {
+      const bad = await p.evaluate(() => {
+        const out = [], W = 108, H = 192, base = new Uint8ClampedArray(W * H * 4).fill(30);
+        const run = (el, i, n) => { const px = base.slice(); drawElement(px, W, H, el, { i, n }); let a = 2166136261; for (let k = 0; k < px.length; k++) a = Math.imul(a ^ px[k], 16777619); return a >>> 0; };
+        const empty = run({ type: 'twinkle', x: 5, y: 5, size: 2 }, 0, 16);
+        for (const t of Object.keys(EL_TYPES)) {
+          for (const sp of [1, 3]) {
+            const el = { type: t, x: 0.5, y: 0.5, size: EL_TYPES[t].size, color: EL_TYPES[t].color, speed: sp, phase: 0.1, on: true, seed: 5 };
+            const hs = Array.from({ length: 16 }, (_, i) => run(el, i, 16));
+            if (hs.every(h => h === empty)) out.push(t + ': не рисуется');
+            if (new Set(hs).size < 4) out.push(t + ' ×' + sp + ': мало разных кадров ' + new Set(hs).size);
+            if (run(el, 16, 16) !== hs[0]) out.push(t + ' ×' + sp + ': цикл не замкнут');
+          }
+          const el = { type: t, x: 0.5, y: 0.5, size: EL_TYPES[t].size, color: EL_TYPES[t].color, speed: 1, phase: EL_TYPES[t].pose, seed: 5 };
+          if (!['twinkle', 'flare', 'glow', 'ripple', 'circle', 'portal'].includes(t) && run(el, 0, 16) === run({ ...el, flip: true }, 0, 16)) out.push(t + ': отражение ничего не меняет');
+        }
+        return out;
+      });
+      eq(bad, []);
+    });
+    await check('элемент у края и огромный элемент не ломают кадр', async () => {
+      const r = await p.evaluate(() => { const px = new Uint8ClampedArray(64 * 64 * 4); for (const t of Object.keys(EL_TYPES)) for (const [x, y] of [[0, 0], [1, 1], [0.99, 0.02]]) drawElement(px, 64, 64, { type: t, x, y, size: EL_TYPES[t].max, color: '#ffffff', speed: 2, phase: 0.5, flip: true }, { i: 3, n: 16 }); return px.length; });
+      eq(r, 64 * 64 * 4);
+    });
+    await check('плитка добавляет элемент: строка в списке, рамка выбора на картинке, точка на вкладке', async () => {
+      await setS(p, s => { s.els.list = []; }, 'E'); await p.evaluate(() => renderEls());
+      const h0 = await hash(p);
+      await p.click('.elpick[data-el="circle"]'); await settle(p);
+      eq(await p.evaluate(() => [S.els.list.length, S.els.list[0].type, elSelI]), [1, 'circle', 0]);
+      eq(await p.$$eval('#elsList .elrow', x => x.length), 1); ok(await p.isVisible('#elSel'), 'нет рамки выбора');
+      ok((await hash(p)).g !== h0.g, 'кадр не изменился'); ok(await p.$('.ptabs button[data-tab="fx"] .dot'), 'нет точки на вкладке');
+      ok(/«Магический круг»/.test(await p.textContent('#toast')));
+      await tab(p, 'light'); ok(!await p.isVisible('#elSel'), 'рамка видна на другой вкладке'); await tab(p, 'fx');
+    });
+    await check('новый элемент на текущем кадре в «хорошей позе» (молния видна сразу)', async () => {
+      await p.evaluate(() => setPlayhead(7)); await settle(p);
+      const h0 = await hash(p); await p.click('.elpick[data-el="lightning"]'); await settle(p);
+      ok((await hash(p)).g !== h0.g, 'молния не видна на текущем кадре');
+      await p.evaluate(() => setPlayhead(0)); await settle(p);
+    });
+    await check('перетаскивание мышью двигает элемент, аннотации Shore не трогаются, двойной щелчок не создаёт аннотацию', async () => {
+      const notes0 = await p.evaluate(() => JSON.stringify(S.shore.notes));
+      const st = await p.evaluate(() => { const e = S.els.list[elSelI], r = afterCv.getBoundingClientRect(); return { x: r.left + e.x * r.width, y: r.top + e.y * r.height, ex: e.x, ey: e.y }; });
+      await p.mouse.move(st.x, st.y); await p.mouse.down(); await p.mouse.move(st.x - 50, st.y + 70, { steps: 5 }); await p.mouse.up(); await settle(p);
+      const e = await p.evaluate(() => S.els.list[elSelI]); ok(e.x < st.ex && e.y > st.ey, JSON.stringify([st.ex, st.ey, e.x, e.y]));
+      const b = await p.locator('#elSel').boundingBox(); await p.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2); await settle(p);
+      eq(await p.evaluate(() => JSON.stringify(S.shore.notes)), notes0); eq(await p.evaluate(() => activeTab), 'fx');
+    });
+    await check('стрелки двигают на 1 пиксель (Shift — на 5), Delete удаляет, Ctrl+Z возвращает', async () => {
+      await p.focus('#elSel'); const g = () => p.evaluate(() => { const e = S.els.list[elSelI]; return [Math.round(e.x * G.W), Math.round(e.y * G.H)]; });
+      const [x0, y0] = await g(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Shift+ArrowUp'); await settle(p);
+      eq(await g(), [x0 + 1, y0 - 5]);
+      await p.waitForTimeout(500); const n0 = await p.evaluate(() => S.els.list.length);
+      await p.keyboard.press('Delete'); await settle(p); eq(await p.evaluate(() => S.els.list.length), n0 - 1);
+      await p.waitForTimeout(500); await p.keyboard.press('Control+z'); await settle(p); eq(await p.evaluate(() => S.els.list.length), n0);
+      eq(await p.$$eval('#elsList .elrow', x => x.length), n0, 'список не обновился после отмены');
+    });
+    await check('строка элемента: размер, сдвиг, темп, цвет, отражение, вид, копия, удаление, выключение', async () => {
+      await setS(p, s => { s.els.list = [{ type: 'twinkle', x: 0.5, y: 0.4, size: 5, color: '#fff1a8', speed: 1, phase: 0.5, flip: false, on: true, seed: 3 }]; }, 'E'); await p.evaluate(() => { elSelI = 0; renderEls(); });
+      const row = '#elsList .elrow[data-i="0"]';
+      for (const [sel, v] of [['.e-size', '9'], ['.e-phase', '0.25']]) { const h0 = await hash(p); await p.fill(`${row} ${sel}`, v); await p.dispatchEvent(`${row} ${sel}`, 'input'); await settle(p); ok((await hash(p)).g !== h0.g, sel + ' не меняет кадр'); }
+      await p.selectOption(`${row} .e-speed`, '3'); await settle(p);
+      await p.$eval(`${row} .e-color`, e => { e.value = '#ff0000'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await settle(p);
+      eq(await p.evaluate(() => { const e = S.els.list[0]; return [e.size, e.phase, e.speed, e.color]; }), [9, 0.25, 3, '#ff0000']);
+      ok((await gridColors(p)).some(c => (c >> 16) - ((c >> 8) & 255) > 120 && (c >> 16) - (c & 255) > 120), 'красного цвета нет в кадре');
+      await p.click(`${row} .e-flip`); eq(await p.evaluate(() => S.els.list[0].flip), true); eq(await p.getAttribute(`${row} .e-flip`, 'aria-pressed'), 'true');
+      await p.selectOption(`${row} .e-type`, 'flame'); await settle(p); eq(await p.evaluate(() => [S.els.list[0].type, S.els.list[0].color]), ['flame', '#ff0000']);
+      eq(await p.$eval(`${row} .e-size`, e => [e.min, e.max]), ['2', '16']);
+      await p.click(`${row} .e-dup`); await settle(p); eq(await p.evaluate(() => S.els.list.map(e => e.type)), ['flame', 'flame']); eq(await p.evaluate(() => elSelI), 1);
+      const h1 = await hash(p); await p.uncheck('#elsList .elrow[data-i="1"] .e-on'); await settle(p); ok((await hash(p)).g !== h1.g, 'выключение не убрало элемент');
+      await p.click('#elsList .elrow[data-i="1"] .e-del'); await settle(p); eq(await p.evaluate(() => S.els.list.length), 1);
+    });
+    await check('«Показывать элементы» выключает все, «Убрать все» очищает, не больше 24', async () => {
+      const h0 = await hash(p); await p.uncheck('#elsCb'); await settle(p); ok((await hash(p)).g !== h0.g); ok(!await p.isVisible('#elSel')); await p.check('#elsCb'); await settle(p);
+      await p.evaluate(() => { for (let i = 0; i < 30; i++) addEl('twinkle'); }); await settle(p);
+      eq(await p.evaluate(() => S.els.list.length), 24); ok(/24/.test(await p.textContent('#toast')));
+      await p.click('#elsClear'); await settle(p); eq(await p.evaluate(() => S.els.list.length), 0); ok(await p.$eval('#elsClear', e => e.disabled));
+      ok(!await p.$('.ptabs button[data-tab="fx"] .dot'), 'точка на вкладке осталась');
+    });
+    await check('«в цветах палитры»: все пиксели из палитры, свечения тоже; без галочки — свои цвета', async () => {
+      await setS(p, s => { s.els.list = ['circle', 'glow', 'flame', 'portal', 'lightning'].map((t, i) => ({ type: t, x: 0.2 + i * 0.15, y: 0.3 + i * 0.08, size: EL_TYPES[t].size, color: '#ff3df0', speed: 1, phase: EL_TYPES[t].pose, flip: false, on: true, seed: 2 })); s.els.toPal = true; }, 'E');
+      const pal = await palKeys(p); const cols = await gridColors(p); ok(cols.every(c => pal.includes(c)), `вне палитры ${cols.filter(c => !pal.includes(c)).length} цв.`);
+      await setS(p, s => { s.els.toPal = false; }, 'E'); ok((await gridColors(p)).some(c => !pal.includes(c)), 'без галочки цвета всё равно из палитры');
+    });
+    await check('на картинке с «Цвета оригинала» и в режиме ступеней элементы тоже рисуются', async () => {
+      for (const m of ['original', 'levels']) { await setP(p, { palette: { method: m } }, 'C'); const a = await fh(0), b = await fh(4); ok(a !== b, m + ': кадры одинаковые'); }
+      await setP(p, { palette: { method: 'gnet' } }, 'C');
+    });
+    await check('пресет хранит элементы; мусор в списке отсекается; старый пресет — без элементов', async () => {
+      await tab(p, 'file'); await p.click('#presetMake'); const txt = await p.inputValue('#presetText'); const before = await p.evaluate(() => snapState());
+      await setS(p, s => { s.els.list = []; }, 'E'); await p.click('#presetLoad'); await settle(p);
+      eq(await p.evaluate(() => snapState()), before); eq(await p.evaluate(() => S.els.list.length), 5);
+      const o = JSON.parse(txt); o.settings.els.list.push({ type: 'нет-такого' }, null, 5, { type: 'twinkle', x: 'a', size: 999, color: 'red', speed: -3 });
+      await p.fill('#presetText', JSON.stringify(o)); await p.click('#presetLoad'); await settle(p);
+      eq(await p.evaluate(() => { const e = S.els.list[5]; return [S.els.list.length, e.x, e.size, e.color, e.speed]; }), [6, 0.5, 16, '#fff1a8', 1]);
+      await p.fill('#presetText', JSON.stringify({ settings: { tint: 0.2 } })); await p.click('#presetLoad'); await settle(p); eq(await p.evaluate(() => [S.els.on, S.els.list.length]), [true, 0]);
+      await p.fill('#presetText', txt); await p.click('#presetLoad'); await settle(p); await tab(p, 'fx');
+    });
+    await check('анимация: кадры с одними элементами разные, цикл замкнут; GIF собирается', async () => {
+      await setP(p, Object.assign({}, quiet, { shore: { on: false, notesOn: false } }), 'C');
+      const a0 = await fh(0), a5 = await fh(5), aN = await fh(16); ok(a0 !== a5, 'кадры не меняются'); eq(aN, a0, 'цикл не замкнут');
+      ok(!/ни элементы не включены/.test(await p.textContent('#animHint')), 'подсказка анимации не видит элементы');
+      await setP(p, { anim: { frames: 6, size: 'small' } }, 'E'); await saved(p);
+      await p.click('#tbGif'); await p.waitForFunction(() => $('#busy').hidden && $('#tbGif').textContent === 'GIF', null, { timeout: 60000 }); await waitSaved(p);
+      const f = (await saved(p))[0]; const gi = gifInfo(f.buf); eq(gi.frames, 6);
+      await setP(p, { anim: { frames: 16, size: 'half', mode: 'bursts' }, shore: { on: true, notesOn: true } }, 'E');
+      return `${gi.w}×${gi.h}, ${gi.frames} кадров`;
+    });
+    await check('24 больших элемента на сетке 512 — кадр быстрее 250 мс', async () => {
+      await setP(p, { grid: { width: 512, snap: false } }, 'A');
+      const ms = await p.evaluate(() => { const t = Object.keys(EL_TYPES); S.els.list = Array.from({ length: 24 }, (_, i) => ({ type: t[i % t.length], x: (i % 6 + 0.5) / 6, y: (Math.floor(i / 6) + 0.5) / 4, size: EL_TYPES[t[i % t.length]].max, color: '#88ccff', speed: 2, phase: 0, on: true, seed: i + 1 })); const t0 = performance.now(); for (let i = 0; i < 4; i++) { ANIM_CTX = { i, n: 16, fps: 10 }; applyEffects(); } ANIM_CTX = null; return (performance.now() - t0) / 4; });
+      await setS(p, s => { s.els.list = []; s.grid.width = 108; s.grid.snap = true; }, 'A'); await p.evaluate(() => renderEls());
+      ok(ms < 250, ms.toFixed(0) + ' мс'); return ms.toFixed(0) + ' мс на кадр';
+    });
+    await check('на телефоне раздел элементов без горизонтальной прокрутки', async () => {
+      await p.evaluate(() => { addEl('portal'); addEl('hearts'); }); await settle(p);
+      await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
+      const r = await p.evaluate(() => { const sec = document.querySelector('#secEls').getBoundingClientRect(); return { doc: document.documentElement.scrollWidth, wide: [...document.querySelectorAll('#secEls *')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > sec.right + 1 || b.left < sec.left - 1); }).map(e => e.className || e.tagName).slice(0, 4) }; });
+      await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(200);
+      eq(r.doc, 390); eq(r.wide, []);
+      await setS(p, s => { s.els.list = []; }, 'E'); await p.evaluate(() => renderEls());
+    });
+    await check('ошибок в консоли нет', async () => noErrors(p));
+  }
+
   if (want('экспорт')) {
     section('17. Экспорт');
     for (const asp of ['9:16', '1:1']) {

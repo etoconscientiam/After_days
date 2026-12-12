@@ -230,6 +230,28 @@ details.sub>div{padding:0 10px 10px;display:flex;flex-direction:column;gap:8px}
 .vpick span{font-size:11.5px;color:var(--muted);line-height:1.3}
 .lamp.emitter{border-color:#9fd8ff;box-shadow:0 0 0 2px rgba(12,16,15,.6),0 0 14px 3px rgba(140,200,255,.4)}
 .lamp.emitter::after{background:#9fd8ff}
+.elgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
+.elcat{grid-column:1/-1;font-size:11.5px;color:var(--muted);margin:6px 0 0}
+.elcat:first-child{margin-top:0}
+.elpick{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 3px;border-radius:8px;border:1px solid var(--line);background:var(--bg);min-width:0}
+.elpick:hover{border-color:var(--accent)}
+.elpick:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.elpick canvas{width:64px;height:64px;image-rendering:pixelated;border-radius:4px;display:block}
+.elpick span{font-size:11px;color:var(--muted);line-height:1.2;text-align:center}
+.elslist{display:flex;flex-direction:column;gap:6px}
+.elrow{display:flex;flex-direction:column;gap:6px;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.elrow.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.elhead{display:grid;grid-template-columns:18px minmax(0,1fr) 34px 30px 30px 30px;gap:6px;align-items:center}
+.elhead select{min-width:0;padding:6px}
+.elhead input[type=color]{width:34px;height:28px;padding:0}
+.elhead .e-flip[aria-pressed="true"]{background:var(--raise);box-shadow:inset 0 0 0 1px var(--accent)}
+.elctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+.elctl label{display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.elctl label:last-child{grid-column:1/-1;grid-template-columns:auto minmax(0,1fr)}
+.elctl output{font-size:12px;text-align:right;color:var(--fg)}
+.elctl select{padding:4px 6px;min-width:0}
+.elsel{position:absolute;border:1px dashed #fff;box-shadow:0 0 0 1px rgba(12,16,15,.7);border-radius:3px;pointer-events:none;z-index:3;box-sizing:border-box}
+.elsel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--warm);transition:width .15s}
 .modal img{max-width:100%;max-height:60vh;image-rendering:pixelated;align-self:center;border-radius:4px}
@@ -318,6 +340,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
           <span class="tag r" id="tagAfter" hidden>ПОСЛЕ</span>
           <div class="lamp" id="lamp" hidden tabindex="0" role="button" aria-label="Лампа: перетащите или двигайте стрелками"></div>
           <div class="lamp emitter" id="emitter" hidden tabindex="0" role="button" aria-label="Источник частиц: перетащите или двигайте стрелками"></div>
+          <div class="elsel" id="elSel" hidden tabindex="0" role="button" aria-label="Выбранный элемент"></div>
         </div>
         <div class="drop" id="dropHint" hidden>Отпустите картинку, видео или файл палитры</div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -707,6 +730,19 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             <p class="hint" id="partsHint"></p>
           </div>
         </section>
+        <section class="sec" id="secEls">
+          <h2><span class="n o">✦</span>Элементы</h2>
+          <div class="body">
+            <div class="line">
+              <input type="checkbox" id="elsCb" data-bind="els.on" data-stage="E"><label for="elsCb">Показывать элементы</label>
+              <input type="checkbox" id="elsPal" data-bind="els.toPal" data-stage="E"><label for="elsPal">в цветах палитры</label>
+            </div>
+            <p class="hint">Пиксельные анимации поверх кадра: звёзды, магия, огоньки. Нажмите на плитку — элемент появится в кадре; двигайте его мышью прямо на картинке, стрелками или удаляйте клавишей Delete. Все элементы замыкаются в цикл — GIF и видео крутятся без шва.</p>
+            <div class="elgal" id="elsGallery" role="group" aria-label="Добавить элемент"></div>
+            <div class="line" style="justify-content:space-between"><h3 style="margin:0">В кадре <span class="hint" id="elsCount"></span></h3><button class="btn small" id="elsClear">Убрать все</button></div>
+            <div class="elslist" id="elsList"></div>
+          </div>
+        </section>
         <section class="sec">
           <h2><span class="n o">▶</span>Анимация и экспорт</h2>
           <div class="body">
@@ -861,6 +897,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
       <dt>◆ у ползунка</dt><dd>анимировать его; дальше бегунок таймлайна + ползунок ставят ключи</dd>
       <dt>двойной щелчок по дорожке</dt><dd>новый ключ; ключи тянутся вбок</dd>
       <dt>колесо · + · − · 0</dt><dd>масштаб · вписать</dd>
+      <dt>элемент: тянуть · стрелки · Delete</dt><dd>двигать (⇧ — по 5 пикселей) · удалить; на вкладке «Эффекты»</dd>
       <dt>тянуть кадр</dt><dd>двигать увеличенную картинку (или средней кнопкой)</dd>
       <dt>щелчок по числу</dt><dd>ввести значение с клавиатуры</dd>
       <dt>двойной щелчок по названию</dt><dd>сбросить ползунок</dd>
@@ -918,6 +955,7 @@ const DEFAULTS = {
   keys: {},
   cycle: { on: false, mode: 'band', lo: 0.55, hi: 1, color: '#d4c06a', tol: 0.3, cycles: 1, wave: 0.5, dir: 90, pingpong: false },
   parts: { on: false, type: 'rain', amount: 0.5, size: 1, speed: 0.5, wind: 10, color: '#9fb3c8', ex: 0.72, ey: 0.62, toPal: true, seed: 7 },
+  els: { on: true, toPal: false, list: [] },
   fx: { ca: 0, caMode: 'radial', shift: 0, bands: 0, blocks: 0, sort: 0, sortThr: 0.55, sortDir: 'h',
         vhs: 0, vhsPos: 0.72, dead: 0, grain: 0, grainColor: false, toPalette: false, seed: 3011 },
   shore: {
@@ -2511,7 +2549,7 @@ const lumAt = (px, o) => 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
 function applyEffects() {
   const { W, H } = G, F = S.fx;
   const px = new Uint8ClampedArray(G.rgb);
-  if (KEYS_READY) { const fc = frameCtx(); if (cycleOn()) applyCycle(px, W, H, fc); else G.cycleN = 0; if (S.parts.on) drawParticles(px, W, H, fc); }
+  if (KEYS_READY) { const fc = frameCtx(); if (cycleOn()) applyCycle(px, W, H, fc); else G.cycleN = 0; if (S.parts.on) drawParticles(px, W, H, fc); if (ELS_READY && S.els.on) drawElements(px, W, H, fc); }
   const r = rng(F.seed);
   // сдвиг строк
   if (F.shift > 0.001) {
@@ -2898,6 +2936,7 @@ function renderDisplay() {
   }
   placeLamp();
   if (KEYS_READY) placeEmitter();
+  if (ELS_READY) placeElSel();
   $('#cycleInfo').textContent = !S.cycle.on ? '' : G.trueColor ? 'не работает с «Цвета оригинала»' : `в цикле ${G.cycleN || 0} цв.` + ((G.cycleN || 0) < 2 ? ' — расширьте выбор' : '');
   fillGifSizes();
   const ex = exportScale();
@@ -3032,7 +3071,7 @@ function syncUI() {
     bursts: 'Почти чистая картинка, и в случайных кадрах — резкие срывы. Похоже на сбоящие очки.',
     roll: 'Полоса VHS проезжает сверху вниз за один цикл, строки дёргаются через кадр.',
     still: 'Глитч стоит на месте. Двигаются только ключи ползунков и REC.'
-  })[S.anim.mode] + ` Цикл ${sec.toFixed(1)} с.` + (!fxActive() && !(S.fx.grain > 0) && S.anim.mode !== 'roll' && !(KEYS_READY && tracks().length) && !S.cycle.on && !S.parts.on ? ' Сейчас ни глитч, ни ключи, ни бегущие цвета, ни частицы не включены — двигаться будет только интерфейс Shore.' : '');
+  })[S.anim.mode] + ` Цикл ${sec.toFixed(1)} с.` + (!fxActive() && !(S.fx.grain > 0) && S.anim.mode !== 'roll' && !(KEYS_READY && tracks().length) && !S.cycle.on && !S.parts.on && !(ELS_READY && elsActive()) ? ' Сейчас ни глитч, ни ключи, ни бегущие цвета, ни частицы, ни элементы не включены — двигаться будет только интерфейс Shore.' : '');
   $('#seedInfo').textContent = 'вариант #' + S.fx.seed;
   $('#exp1080').textContent = S.aspect === '1:1' ? 'PNG 1080×1080' : 'PNG 1080×1920';
   $('#expGrid').textContent = `PNG сетка ${gridW()}×${gridH()}`;
@@ -3048,8 +3087,9 @@ function syncUI() {
   $('#snapHint').innerHTML = S.grid.snap
     ? `Ширина прыгает по значениям, которые делят 1080 нацело: <b>${L.join(', ')}</b>. Высота ${S.aspect === '1:1' ? 'равна ширине' : '= ширина × 16/9'}: ${gridW()}×${gridH()}.`
     : `Любая ширина от 64 до 512. Сейчас сетка ${gridW()}×${gridH()}.`;
+  if (ELS_READY) document.querySelectorAll('#elsList .e-speed option').forEach(o => { o.textContent = `×${o.value} · ${elPeriod(+o.value)}`; });
   // точки на вкладках, где что-то включено
-  const on = { light: S.light.on || S.glow.bloom > 0 || S.fog.amount > 0, fx: fxActive() || S.fx.grain > 0 || S.cycle.on || S.parts.on, shore: S.shore.on || (S.shore.notesOn && S.shore.notes.some(n => n.on && String(n.text).trim())) };
+  const on = { light: S.light.on || S.glow.bloom > 0 || S.fog.amount > 0, fx: fxActive() || S.fx.grain > 0 || S.cycle.on || S.parts.on || (ELS_READY && elsActive()), shore: S.shore.on || (S.shore.notesOn && S.shore.notes.some(n => n.on && String(n.text).trim())) };
   $('#noteAdd').disabled = S.shore.notes.length >= MAX_NOTES;
   document.querySelectorAll('.ptabs button').forEach(b => {
     const dot = b.querySelector('.dot'); const want = !!on[b.dataset.tab];
@@ -3116,6 +3156,7 @@ function setTab(t) {
   if (t === 'src') requestAnimationFrame(drawCrop);
   placeLamp();
   if (KEYS_READY) placeEmitter();
+  if (ELS_READY) { placeElSel(); tickElPreviews(); }
 }
 document.querySelector('.ptabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
 $('#styles').innerHTML = STYLES.map(s => `<button data-style="${s.id}" aria-pressed="false">${s.name}</button>`).join('');
@@ -3521,7 +3562,7 @@ $('#tbPng').onclick = exportPng;
 $('#expGrid').onclick = () => { if (G.idx) gridCv.toBlob(b => saveBlob(b, `pixel3011_${G.W}x${G.H}.png`), 'image/png'); };
 
 /* ---------- пресеты (текст JSON, без localStorage) ---------- */
-const SAVE_KEYS = ['aspect', 'crop', 'pre', 'fisheye', 'fishMode', 'grid', 'pix', 'palette', 'gmap', 'dither', 'clean', 'outline', 'light', 'glow', 'fog', 'tone', 'tint', 'vignette', 'fx', 'anim', 'keys', 'cycle', 'parts', 'shore'];
+const SAVE_KEYS = ['aspect', 'crop', 'pre', 'fisheye', 'fishMode', 'grid', 'pix', 'palette', 'gmap', 'dither', 'clean', 'outline', 'light', 'glow', 'fog', 'tone', 'tint', 'vignette', 'fx', 'anim', 'keys', 'cycle', 'parts', 'els', 'shore'];
 function presetText() {
   const settings = {}; for (const k of SAVE_KEYS) settings[k] = JSON.parse(JSON.stringify(S[k]));
   const o = { app: 'pixel-studio-3011', version: 2, settings, scene: $('#sceneText').value };
@@ -3557,6 +3598,7 @@ $('#presetLoad').onclick = () => {
   S.keys = sanitizeKeys(o.settings.keys);
   { const st = sanitizeStops(o.settings.gmap && o.settings.gmap.stops); if (st) S.gmap.stops = st; }
   { const nn = notesFromPreset(o.settings.shore); if (nn) S.shore.notes = nn; renderNotes(); }
+  S.els.list = sanitizeEls(o.settings.els && o.settings.els.list) || []; elSelI = -1; renderEls();
   TL.frame = Math.min(TL.frame, nFrames() - 1); applyTimeline(TL.frame); renderKeyUI(); renderTimeline();
   S.style = '';
   if (typeof o.scene === 'string') $('#sceneText').value = o.scene;
@@ -4293,6 +4335,381 @@ function drawParticles(px, W, H, fc) {
   }
 }
 
+/* ---------- анимированные элементы: пиксельные звёзды, магия, огоньки ----------
+   Каждый элемент рисуется прямо на сетке (целыми пикселями), после частиц и до глитча.
+   Время элемента: T = t·скорость + сдвиг, где t — доля цикла (кадр / кадров). Скорость целая, поэтому
+   к концу цикла все элементы возвращаются в начало — GIF и видео крутятся без шва.
+   Цвета: из одного цвета строится лесенка из четырёх оттенков — 0 почти белый, 1 светлый, 2 основной, 3 глубокий.
+   Полупрозрачность — упорядоченным узором 4×4 по пикселям сетки: без размытия и без мерцания между кадрами. */
+const MAX_ELS = 24;
+const EL_CATS = { stars: 'Звёзды и блёстки', magic: 'Магия', light: 'Свет и огонь', misc: 'Разное' };
+// size — по умолчанию, min/max — пределы (в пикселях сетки); pose — момент цикла, в котором элемент хорошо виден на картинке;
+// box — рамка выбора в долях размера: [влево, вправо, вверх, вниз]
+const EL_TYPES = {
+  twinkle:  { cat: 'stars', name: 'Мерцающая звезда', color: '#fff1a8', size: 5, min: 2, max: 16, calm: true, pose: 0.5, box: [1, 1, 1, 1] },
+  sparkle:  { cat: 'stars', name: 'Россыпь искр', color: '#b8f3ff', size: 9, min: 4, max: 30, calm: true, pose: 0.3, box: [1.15, 1.15, 1.15, 1.15] },
+  flare:    { cat: 'stars', name: 'Звезда-вспышка', color: '#ffe9a0', size: 8, min: 3, max: 24, calm: true, pose: 0.25, box: [1, 1, 1, 1] },
+  shooting: { cat: 'stars', name: 'Падающая звезда', color: '#fff6d8', size: 22, min: 8, max: 60, act: 0.7, calm: false, pose: 0.3, box: [1, 1, 0.55, 0.55] },
+  starfield:{ cat: 'stars', name: 'Звёздное небо', color: '#d8e4ff', size: 20, min: 8, max: 60, calm: true, pose: 0.4, box: [1, 1, 0.65, 0.65] },
+  circle:   { cat: 'magic', name: 'Магический круг', color: '#7ee0ff', size: 13, min: 6, max: 40, calm: true, pose: 0.2, box: [1.05, 1.05, 1.05, 1.05] },
+  sigil:    { cat: 'magic', name: 'Круг на земле', color: '#c58bff', size: 16, min: 6, max: 48, calm: true, pose: 0.2, box: [1.05, 1.05, 1.4, 0.5] },
+  portal:   { cat: 'magic', name: 'Портал', color: '#a46bff', size: 11, min: 5, max: 36, calm: false, pose: 0.15, box: [1.3, 1.3, 1.6, 1.6] },
+  orbs:     { cat: 'magic', name: 'Огоньки на орбите', color: '#8affc1', size: 10, min: 4, max: 36, calm: true, pose: 0.1, box: [1.2, 1.2, 0.7, 0.7] },
+  burst:    { cat: 'magic', name: 'Вспышка заклинания', color: '#ffd166', size: 14, min: 6, max: 44, act: 0.97, calm: false, pose: 0.22, box: [1.25, 1.25, 1.25, 1.4] },
+  runes:    { cat: 'magic', name: 'Парящие руны', color: '#7cf2ff', size: 12, min: 6, max: 40, calm: true, pose: 0.35, box: [1.1, 1.1, 1.1, 0.7] },
+  lightning:{ cat: 'magic', name: 'Молния', color: '#d9f1ff', size: 18, min: 8, max: 60, act: 0.45, calm: false, pose: 0.03, box: [0.6, 0.6, 1, 1] },
+  glow:     { cat: 'light', name: 'Огонёк', color: '#ffcf6b', size: 6, min: 3, max: 24, calm: true, pose: 0.5, box: [1, 1, 1, 1] },
+  flame:    { cat: 'light', name: 'Пламя', color: '#ff9a3c', size: 5, min: 2, max: 16, calm: false, pose: 0.3, box: [1.2, 1.2, 3.2, 0.6] },
+  fairy:    { cat: 'light', name: 'Фея-светлячок', color: '#c6ff8a', size: 14, min: 6, max: 44, calm: false, pose: 0.12, box: [1.15, 1.15, 0.6, 0.9] },
+  aura:     { cat: 'light', name: 'Восходящие искры', color: '#9dffb0', size: 9, min: 4, max: 30, calm: true, pose: 0.5, box: [1, 1, 2.3, 0.45] },
+  hearts:   { cat: 'misc', name: 'Сердечки', color: '#ff6b9a', size: 10, min: 5, max: 30, calm: true, pose: 0.4, box: [1.1, 1.1, 2.2, 0.4] },
+  ripple:   { cat: 'misc', name: 'Круги на воде', color: '#9fd8ff', size: 12, min: 5, max: 40, calm: true, pose: 0.3, box: [1.05, 1.05, 0.5, 0.5] }
+};
+const ETAU = Math.PI * 2;
+const efrac = v => v - Math.floor(v);
+const epulse = v => 0.5 - 0.5 * Math.cos(ETAU * v);   // 0 → 1 → 0 за период, плавно
+// лесенка оттенков из одного цвета; «в цветах палитры» — каждый оттенок заменяется ближайшим цветом палитры
+function elRamp(hex, toPal) {
+  const c = (parseColor(hex) || [255, 255, 255]).slice(0, 3);
+  const mix = (b, k) => c.map((v, i) => Math.round(v + (b[i] - v) * k));
+  let r = [mix([255, 255, 255], 0.72), mix([255, 255, 255], 0.3), c.slice(0, 3), mix([0, 0, 0], 0.5)];
+  if (toPal && !G.trueColor && G.pal && G.pal.length) r = r.map(col => {
+    let best = 0, bd = Infinity; G.pal.forEach((p, i) => { const d = dist(col[0], col[1], col[2], p[0], p[1], p[2]); if (d < bd) { bd = d; best = i; } });
+    return G.pal[best].map(Math.round);
+  });
+  return r;
+}
+// «кисть» по сетке: точка, линия, кольцо и диск (в том числе сплюснутые), мягкое свечение узором
+function elInk(px, W, H, ramp, cx, flip, pal) {
+  const dot = (x, y, k, a) => {
+    x = Math.round(x); y = Math.round(y);
+    if (flip) x = 2 * cx - x;
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    if (a !== undefined && a < 1) { if (a <= 0 || (B4[y & 3][x & 3] + 0.5) / 16 >= a) return; }
+    const c = ramp[k], o = (y * W + x) * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2];
+  };
+  const line = (x0, y0, x1, y1, k, a) => {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy, n = 0;
+    for (;;) { dot(x0, y0, k, a); if ((x0 === x1 && y0 === y1) || ++n > 4000) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+  };
+  // кольцо по алгоритму средней точки (чистые пиксельные дуги); keep(угол) — для пунктира
+  const ring = (cx0, cy0, rx, ry, k, a, keep) => {
+    rx = Math.max(0, Math.round(rx)); ry = Math.max(0, Math.round(ry));
+    if (!rx || !ry) { dot(cx0, cy0, k, a); return; }
+    const seen = new Set(), P = (x, y) => {
+      const key = x * 4096 + y; if (seen.has(key)) return; seen.add(key);
+      if (keep && !keep(Math.atan2(y / ry, x / rx))) return;
+      dot(cx0 + x, cy0 + y, k, a);
+    };
+    const four = (x, y) => { P(x, y); P(-x, y); P(x, -y); P(-x, -y); };
+    let x = 0, y = ry; const a2 = rx * rx, b2 = ry * ry;
+    let d1 = b2 - a2 * ry + 0.25 * a2, ddx = 2 * b2 * x, ddy = 2 * a2 * y;
+    while (ddx < ddy) { four(x, y); if (d1 < 0) { x++; ddx += 2 * b2; d1 += ddx + b2; } else { x++; y--; ddx += 2 * b2; ddy -= 2 * a2; d1 += ddx - ddy + b2; } }
+    let d2 = b2 * (x + 0.5) * (x + 0.5) + a2 * (y - 1) * (y - 1) - a2 * b2;
+    while (y >= 0) { four(x, y); if (d2 > 0) { y--; ddy -= 2 * a2; d2 += a2 - ddy; } else { y--; x++; ddx += 2 * b2; ddy -= 2 * a2; d2 += ddx - ddy + a2; } }
+  };
+  const disc = (cx0, cy0, r, k, a, sy = 1) => {
+    const R = Math.max(0.5, r), ry = R * sy;
+    for (let y = Math.floor(-ry); y <= Math.ceil(ry); y++) for (let x = Math.floor(-R); x <= Math.ceil(R); x++)
+      if ((x * x) / (R * R) + (y * y) / (ry * ry) <= 1.0001) dot(cx0 + x, cy0 + y, k, a);
+  };
+  // свечение: фон под ним светлеет («экран») ступенями-кольцами, как рисуют свет в пиксель-арте; в режиме палитры — ближайший цвет палитры
+  const near = new Map();
+  const snap = (r, g, b) => {
+    const key = (r << 16) | (g << 8) | b; let v = near.get(key);
+    if (v === undefined) { let bd = Infinity; v = 0; for (let i = 0; i < pal.length; i++) { const p = pal[i], d = dist(r, g, b, p[0], p[1], p[2]); if (d < bd) { bd = d; v = i; } } near.set(key, v); }
+    return pal[v];
+  };
+  const glow = (cx0, cy0, r, k, amax, sy = 1) => {
+    if (r < 1 || amax <= 0) return;
+    const ry = r * sy, c = ramp[k];
+    for (let y = Math.floor(-ry); y <= Math.ceil(ry); y++) for (let x = Math.floor(-r); x <= Math.ceil(r); x++) {
+      const d = Math.sqrt((x * x) / (r * r) + (y * y) / (ry * ry)); if (d >= 1) continue;
+      const a = Math.round(amax * Math.pow(1 - d, 1.1) / 0.11) * 0.11; if (a <= 0) continue;
+      let X = Math.round(cx0 + x); const Y = Math.round(cy0 + y);
+      if (flip) X = 2 * cx - X;
+      if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      const o = (Y * W + X) * 4;
+      let R = 255 - (255 - px[o]) * (255 - c[0] * a) / 255, G2 = 255 - (255 - px[o + 1]) * (255 - c[1] * a) / 255, B = 255 - (255 - px[o + 2]) * (255 - c[2] * a) / 255;
+      if (pal) { const q = snap(R | 0, G2 | 0, B | 0); R = q[0]; G2 = q[1]; B = q[2]; }
+      px[o] = R; px[o + 1] = G2; px[o + 2] = B;
+    }
+  };
+  // маленькие картинки из строк «0/1» (руны, сердечки)
+  const sprite = (x0, y0, rows, k, a, s = 1) => rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') {
+    const kk = row[i] === 'o' ? 0 : row[i] === 'x' ? k : row[i] === 'd' ? 3 : k;
+    for (let q = 0; q < s; q++) for (let p = 0; p < s; p++) dot(x0 + i * s + p, y0 + j * s + q, kk, a);
+  } });
+  return { dot, line, ring, disc, glow, sprite };
+}
+const RUNES = [
+  ['..x..', '.xxx.', 'x.x.x', '..x..', '..x..'], ['x...x', '.x.x.', '..x..', '.x.x.', 'x...x'], ['xxxx.', 'x..x.', 'xxxx.', 'x.x..', 'x..x.'],
+  ['..x..', '.x.x.', 'x...x', '.x.x.', '..x..'], ['x.x.x', 'x.x.x', 'xxxxx', '..x..', '..x..'], ['.xxx.', 'x....', '.xxx.', '....x', '.xxx.'],
+  ['x....', 'xx...', 'x.x..', 'x..x.', 'xxxxx'], ['..x..', '..xx.', '..x.x', '..x..', '..x..']
+];
+const GLYPH3 = [['x.x', '.x.', 'x.x'], ['.x.', 'xxx', '.x.'], ['xx.', '.x.', '.xx'], ['x..', 'xxx', '..x'], ['xxx', 'x.x', 'x..'], ['.x.', 'x.x', '.x.']];
+const HEART = ['.x.x.', 'xoxxx', 'xxxxx', '.xxx.', '..x..'];
+const HEART_S = ['x.x', 'xxx', '.x.'];
+// e: { cx, cy, R, T (время без свёртки), sp (скорость), u (доля своего цикла), seed, fi (номер кадра) }
+// loc(ph) — для повторяющихся вспышек: местное время 0..1 и номер повтора (по модулю скорости — цикл замкнут)
+const EL_DRAW = {
+  twinkle(k, e) {
+    const b = epulse(e.u), L = Math.round(b * e.R), { cx, cy } = e;
+    if (L < 1) { k.dot(cx, cy, 2); return; }
+    k.glow(cx, cy, e.R * 0.8 * b + 1, 2, 0.35 * b);
+    for (let d = 1; d <= L; d++) {
+      const f = d / (L + 1), col = f < 0.3 ? 0 : f < 0.55 ? 1 : 2, a = d === L && L > 2 ? 0.6 : 1;
+      k.dot(cx + d, cy, col, a); k.dot(cx - d, cy, col, a); k.dot(cx, cy + d, col, a); k.dot(cx, cy - d, col, a);
+    }
+    const D = Math.round((b - 0.55) / 0.45 * e.R * 0.45);
+    for (let d = 1; d <= D; d++) { const col = d === 1 ? 1 : 2; k.dot(cx + d, cy + d, col); k.dot(cx - d, cy + d, col); k.dot(cx + d, cy - d, col); k.dot(cx - d, cy - d, col); }
+    k.dot(cx, cy, 0);
+  },
+  sparkle(k, e) {
+    const n = clamp(Math.round(4 + e.R * 0.45), 4, 16), base = rng(e.seed);
+    for (let j = 0; j < n; j++) {
+      const ph = base(), big = base() < 0.4;
+      const { w, ci } = e.loc(ph); if (w > 0.6) continue;
+      const r = rng(e.seed * 31 + j * 977 + ci * 7919), ang = r() * ETAU, rad = Math.sqrt(r()) * e.R;
+      const x = Math.round(e.cx + Math.cos(ang) * rad), y = Math.round(e.cy + Math.sin(ang) * rad), s = w / 0.6;
+      if (s < 0.15) k.dot(x, y, 2);
+      else if (s < 0.4 || (!big && s < 0.65)) { k.dot(x, y, 0); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(x + dx, y + dy, 1); }
+      else if (s < 0.65) { k.dot(x, y, 0); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { k.dot(x + dx, y + dy, 0); k.dot(x + 2 * dx, y + 2 * dy, 2); } }
+      else if (s < 0.85) { k.dot(x, y, 1); for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) k.dot(x + dx, y + dy, 2, 0.8); }
+      else k.dot(x, y, 3);
+    }
+  },
+  flare(k, e) {
+    const { cx, cy, R, u } = e, cu = Math.cos(Math.PI * u) ** 2, su = 1 - cu;
+    const long = Math.max(2, Math.round(R * (0.55 + 0.45 * cu))), diag = Math.round(R * 0.5 * su + R * 0.15);
+    k.glow(cx, cy, R * 0.75, 2, 0.35);
+    const ray = (dx, dy, len) => { for (let d = 1; d <= len; d++) { const f = d / len; k.dot(cx + dx * d, cy + dy * d, f < 0.3 ? 0 : f < 0.65 ? 1 : 2, f > 0.8 ? 0.55 : 1); } };
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ray(dx, dy, long);
+    for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) ray(dx, dy, Math.round(diag * 0.75));
+    if (R >= 6) k.ring(cx, cy, 2, 2, 1, 0.55);
+    k.disc(cx, cy, R >= 6 ? 1.2 : 0.5, 0);
+  },
+  shooting(k, e) {
+    const { cx, cy, R, u } = e, dx = -0.906, dy = 0.423;
+    const sx = cx - dx * R, sy = cy - dy * R, ex = cx + dx * R, ey = cy + dy * R;
+    if (u > 0.68) return;
+    const p = Math.min(1, u / 0.5), ease = p * p * 0.35 + p * 0.65, hx = sx + (ex - sx) * ease, hy = sy + (ey - sy) * ease;
+    const fade = u <= 0.5 ? 1 : 1 - (u - 0.5) / 0.18, TL = R * 0.75 * Math.min(1, p * 2.5);
+    for (let s = 0.5; s <= TL; s += 0.5) {
+      const f = s / TL, col = s < 1.5 ? 0 : f < 0.4 ? 1 : f < 0.75 ? 2 : 3;
+      k.dot(hx - dx * s, hy - dy * s, col, (1 - f * 0.75) * fade);
+    }
+    // искорки за головой
+    const r = rng(e.seed + 5);
+    for (let j = 0; j < 5; j++) { const s = TL * (0.3 + r() * 0.7), off = (r() - 0.5) * 3; k.dot(hx - dx * s - dy * off, hy - dy * s + dx * off, 1, (e.fi + j) % 3 ? 0.9 * fade : 0); }
+    if (u <= 0.5) { k.dot(hx, hy, 0); if (R >= 14) { k.dot(hx + 1, hy, 1); k.dot(hx, hy - 1, 1); k.dot(hx, hy + 1, 1, 0.6); } }
+  },
+  starfield(k, e) {
+    const { cx, cy, R } = e, r = rng(e.seed), n = clamp(Math.round(R * R * 1.2 / 14), 6, 160);
+    for (let j = 0; j < n; j++) {
+      const x = Math.round(cx + (r() * 2 - 1) * R), y = Math.round(cy + (r() * 2 - 1) * R * 0.6), ph = r(), tw = r() < 0.65, m = 1 + Math.floor(r() * 2), lvl = r(), big = r() < 0.1;
+      const b = tw ? epulse(e.T * m + ph) * 0.8 + lvl * 0.2 : 0.3 + lvl * 0.4;
+      k.dot(x, y, b > 0.8 ? 0 : b > 0.55 ? 1 : b > 0.3 ? 2 : 3);
+      if (big && b > 0.7) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(x + dx, y + dy, 2, b > 0.85 ? 1 : 0.6);
+    }
+  },
+  circle(k, e) { magicCircle(k, e, 1); },
+  sigil(k, e) {
+    magicCircle(k, e, 0.45);
+    const { cx, cy, R } = e, r = rng(e.seed + 3);
+    for (let j = 0; j < 10; j++) {
+      const ang = r() * ETAU, ph = r(), m = 1 + Math.floor(r() * 2), v = efrac(e.T * m + ph);
+      const x = cx + Math.cos(ang) * R * 0.9, y = cy + Math.sin(ang) * R * 0.9 * 0.45 - v * R * 1.3;
+      k.dot(x, y, v < 0.35 ? 0 : v < 0.7 ? 1 : 2, v > 0.7 ? (1 - v) / 0.3 : 1);
+    }
+  },
+  portal(k, e) {
+    const { cx, cy, R, u } = e, sy = 1.25, rot = ETAU * u;
+    k.glow(cx, cy, R * 1.45, 2, 0.4, sy);
+    k.disc(cx, cy, R * 0.95, 3, 1, sy);
+    const steps = Math.max(12, Math.round(R * 4));
+    for (let a = 0; a < 3; a++) for (let q = 0; q <= steps; q++) {
+      const s = q / steps, rr = R * (0.12 + 0.82 * s), ang = ETAU * a / 3 + s * ETAU * 0.85 - rot;
+      k.dot(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr * sy, s < 0.3 ? 0 : s < 0.62 ? 1 : 2);
+    }
+    k.ring(cx, cy, R, R * sy, 1);
+    const r = rng(e.seed + 9);
+    for (let j = 0; j < 10; j++) {
+      const ph = r(), a0 = r() * ETAU, v = efrac(e.T * 2 + ph), rr = R * 1.5 * (1 - v), ang = a0 + v * 2.2;
+      if (rr < R * 0.3) continue;
+      k.dot(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr * sy, v > 0.6 ? 0 : 1, v < 0.2 ? v / 0.2 : 1);
+    }
+    k.disc(cx, cy, Math.max(0.5, R * 0.13), 0);
+  },
+  orbs(k, e) {
+    const { cx, cy, R, u } = e, sy = 0.45, n = 3, list = [];
+    for (let j = 0; j < n; j++) { const ang = ETAU * (u + j / n); list.push({ ang, z: Math.sin(ang) }); }
+    list.sort((a, b) => a.z - b.z);
+    if (R >= 8) k.ring(cx, cy, R, R * sy, 3, 1, a => efrac(a / ETAU * Math.round(R * 1.2)) < 0.5);
+    for (const o of list) {
+      const back = o.z < 0, x = cx + Math.cos(o.ang) * R, y = cy + Math.sin(o.ang) * R * sy;
+      for (let s = 1; s <= 6; s++) { const a = o.ang - s * 0.11; k.dot(cx + Math.cos(a) * R, cy + Math.sin(a) * R * sy, s < 3 ? (back ? 2 : 1) : (back ? 3 : 2), 1 - s / 7); }
+      if (R >= 8) { k.glow(x, y, back ? 3 : 5, 2, back ? 0.25 : 0.5); if (!back) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(x + dx, y + dy, 1); }
+      k.dot(x, y, back ? 1 : 0);
+    }
+  },
+  burst(k, e) {
+    const { cx, cy, R, u } = e;
+    if (u < 0.12) { const s = u / 0.12; k.glow(cx, cy, R * (0.6 + 0.6 * s), 2, 0.55); k.disc(cx, cy, R * 0.22 * s + 0.6, 0); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 1; d <= Math.round(R * 0.7 * s); d++) k.dot(cx + dx * d, cy + dy * d, d < R * 0.3 ? 0 : 1); }
+    const rays = 10, r = rng(e.seed + 1), jit = Array.from({ length: rays }, () => [(r() - 0.5) * 0.4, 0.85 + r() * 0.35]);
+    if (u >= 0.03 && u < 0.62) {
+      const w = (u - 0.03) / 0.59, ez = 1 - (1 - w) * (1 - w), rad = R * ez, a = w > 0.7 ? 1 - (w - 0.7) / 0.3 : 1;
+      if (w < 0.35) k.glow(cx, cy, rad + 2, 2, 0.3 * (1 - w / 0.35));
+      k.ring(cx, cy, rad, rad, w < 0.3 ? 0 : w < 0.6 ? 1 : w < 0.85 ? 2 : 3);
+      if (w > 0.15 && w < 0.8) k.ring(cx, cy, rad * 0.72, rad * 0.72, w < 0.5 ? 2 : 3);
+      for (let j = 0; j < rays; j++) {
+        const ang = ETAU * j / rays + jit[j][0], d = R * (0.2 + 1.05 * ez) * jit[j][1], c = Math.cos(ang), s = Math.sin(ang);
+        k.dot(cx + c * d, cy + s * d, w < 0.4 ? 0 : 1, a); k.dot(cx + c * (d - 1), cy + s * (d - 1), 1, a); k.dot(cx + c * (d - 2), cy + s * (d - 2), 2, a * 0.7);
+      }
+    }
+    if (u >= 0.45 && u < 0.95) {
+      const w = (u - 0.45) / 0.5;
+      for (let j = 0; j < rays; j++) {
+        const ang = ETAU * j / rays + jit[j][0], d = R * 1.25 * jit[j][1];
+        k.dot(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d + w * w * R * 0.5, (j + e.fi) % 2 ? 2 : 3, 1 - w);
+      }
+    }
+  },
+  runes(k, e) {
+    const { cx, cy, R } = e, n = clamp(Math.round(R / 3), 3, 8), base = rng(e.seed), sc = R >= 26 ? 2 : 1;
+    for (let j = 0; j < n; j++) {
+      const ph = base(), x0 = ((j + 0.5) / n * 2 - 1) * R * 0.85 + (base() - 0.5) * 2;
+      const { w, ci } = e.loc(ph), g = RUNES[(j * 3 + ci * 5 + Math.floor(base() * 8)) % RUNES.length];
+      const y = cy + R * 0.5 - w * R * 1.5, x = cx + x0 + Math.sin(ETAU * w + j) * 1.5, a = Math.min(1, Math.sin(Math.PI * w) * 1.6);
+      if (R >= 10) k.glow(x + 2 * sc, y + 2 * sc, 5 * sc, 2, 0.3 * a);
+      k.sprite(Math.round(x), Math.round(y), g, (e.fi + j) % 4 === 0 ? 0 : 1, a, sc);
+    }
+  },
+  lightning(k, e) {
+    const { cx, cy, R, u } = e, f = u < 0.06 ? 1 : u < 0.1 ? 0 : u < 0.2 ? 1 : u < 0.42 ? 1 - (u - 0.2) / 0.22 : 0;
+    if (f <= 0) return;
+    const r = rng(e.seed * 977 + e.ci * 131 + 7), segs = 7, pts = [[cx + (r() - 0.5) * R * 0.3, cy - R]];
+    for (let j = 1; j <= segs; j++) pts.push([cx + (r() - 0.5) * R * 0.7, cy - R + 2 * R * j / segs]);
+    const col = f > 0.75 ? 0 : f > 0.4 ? 1 : 2, a = f > 0.4 ? 1 : f * 2.5;
+    if (f === 1) k.glow(cx, cy, R * 0.55, 2, 0.3, 1.8);
+    for (let j = 0; j < segs; j++) {
+      const [x0, y0] = pts[j], [x1, y1] = pts[j + 1];
+      if (f === 1) k.line(x0 + 1, y0, x1 + 1, y1, 1);
+      k.line(x0, y0, x1, y1, col, a);
+    }
+    for (let b = 0; b < 2; b++) {
+      const j = 1 + Math.floor(r() * (segs - 2)), s = r() < 0.5 ? -1 : 1; let [x, y] = pts[j];
+      for (let q = 0; q < 3; q++) { const nx = x + s * (2 + r() * R * 0.2), ny = y + 2 + r() * R * 0.18; k.line(x, y, nx, ny, 2, a); x = nx; y = ny; }
+    }
+  },
+  glow(k, e) {
+    const { cx, cy, R, u } = e, b = epulse(e.u);
+    k.glow(cx, cy, R * (1 + 0.3 * b), 2, 0.4 + 0.25 * b);
+    k.disc(cx, cy, R * (0.28 + 0.07 * b), 1);
+    k.disc(cx, cy, Math.max(0.5, R * 0.15), 0);
+    if (b > 0.75) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let d = 1; d <= Math.round(R * 0.55 * (b - 0.5) * 2); d++) k.dot(cx + dx * d, cy + dy * d, d < 2 ? 0 : 1, 0.85);
+    void u;
+  },
+  flame(k, e) {
+    const { cx, cy, R, u } = e, Hh = R * 2.6;
+    k.glow(cx, cy - R * 0.8, R * 2.6, 2, 0.2 + 0.06 * Math.sin(ETAU * u * 3), 1.1);
+    for (let y = Math.floor(-Hh - 1); y <= Math.ceil(R * 0.5); y++) {
+      const h = -y / Hh;
+      for (let x = -Math.ceil(R + 2); x <= Math.ceil(R + 2); x++) {
+        const w = R * Math.pow(1 - clamp(h, 0, 1), 0.75) * (h < 0 ? Math.max(0, 1 + h * 4) : 1);
+        if (w <= 0) continue;
+        const n = Math.sin(x * 0.9 + ETAU * u * 2 + y * 0.5) * 0.5 + Math.sin(y * 0.7 - ETAU * u * 3) * 0.6 + Math.sin((x + y) * 0.45 + ETAU * u) * 0.4;
+        const v = 1 - Math.abs(x) / (w + 0.5) + n * 0.17 * (0.3 + Math.max(0, h)) - Math.max(0, h) * 0.15;
+        if (v > 0.62) k.dot(cx + x, cy + y, 0); else if (v > 0.4) k.dot(cx + x, cy + y, 1); else if (v > 0.18) k.dot(cx + x, cy + y, 2); else if (v > 0.03) k.dot(cx + x, cy + y, 3);
+      }
+    }
+    const r = rng(e.seed + 2);
+    for (let j = 0; j < 3; j++) { const ph = r(), v = efrac(e.T * 2 + ph), x0 = (r() - 0.5) * R; k.dot(cx + x0 + Math.sin(ETAU * v) , cy - Hh * (0.75 + v * 0.9), v < 0.5 ? 1 : 2, 1 - v); }
+  },
+  fairy(k, e) {
+    const { cx, cy, R, u } = e, pos = v => [cx + R * Math.sin(ETAU * v), cy + R * 0.45 * Math.sin(2 * ETAU * v)];
+    for (let s = 12; s >= 1; s--) { const [x, y] = pos(u - s * 0.012); k.dot(x, y, s < 4 ? 1 : s < 8 ? 2 : 3, 1 - s / 13); }
+    for (let j = 0; j < 8; j++) { const d = 0.03 + j * 0.035, [x, y] = pos(u - d); k.dot(x + ((j * 7) % 3) - 1, y + d * R * 2.2, 2, 1 - j / 8); }
+    const [x, y] = pos(u);
+    k.glow(x, y, 6, 2, 0.5);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(x + dx, y + dy, 1);
+    if (e.fi % 2) { k.dot(x - 2, y - 1, 0); k.dot(x + 2, y - 1, 0); k.dot(x - 2, y - 2, 1); k.dot(x + 2, y - 2, 1); } else { k.dot(x - 2, y, 1); k.dot(x + 2, y, 1); }
+    k.dot(x, y, 0);
+  },
+  aura(k, e) {
+    const { cx, cy, R, u } = e, r = rng(e.seed), n = clamp(Math.round(6 + R * 0.7), 6, 26);
+    k.glow(cx, cy, R * 1.1, 2, 0.3 + 0.12 * epulse(u), 0.35);
+    k.ring(cx, cy, R, R * 0.3, epulse(u) > 0.5 ? 1 : 2);
+    for (let j = 0; j < n; j++) {
+      const x0 = (r() * 2 - 1) * R * 0.85, ph = r(), m = 1 + Math.floor(r() * 2), wob = r() * ETAU, v = efrac(e.T * m + ph);
+      const y = cy - v * R * 2.2, x = cx + x0 + Math.sin(ETAU * v + wob) * 1.4, a = v > 0.72 ? (1 - v) / 0.28 : 1, col = v < 0.3 ? 0 : v < 0.65 ? 1 : 2;
+      k.dot(x, y, col, a);
+      if (j % 3 === 0 && v > 0.15 && v < 0.5) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(x + dx, y + dy, 2, a * 0.8);
+    }
+  },
+  hearts(k, e) {
+    const { cx, cy, R } = e, n = clamp(Math.round(R / 4), 3, 7), base = rng(e.seed), big = R >= 14, sc = R >= 26 ? 2 : 1;
+    for (let j = 0; j < n; j++) {
+      const ph = base(), x0 = ((j + 0.5) / n * 2 - 1) * R * 0.85 + (base() - 0.5) * 2, { w } = e.loc(ph);
+      const y = cy - w * R * 2, x = cx + x0 + Math.sin(ETAU * w * 1.5 + j) * 2, a = w < 0.1 ? w / 0.1 : w > 0.7 ? (1 - w) / 0.3 : 1;
+      if (big) k.sprite(Math.round(x - 2 * sc), Math.round(y - 2 * sc), HEART, 1, a, sc); else k.sprite(Math.round(x - 1), Math.round(y - 1), HEART_S, 1, a);
+    }
+  },
+  ripple(k, e) {
+    const { cx, cy, R, u } = e;
+    for (let j = 0; j < 3; j++) { const w = efrac(u + j / 3), rad = R * w; if (rad < 1 || w > 0.9) continue; k.ring(cx, cy, rad, rad * 0.42, w < 0.3 ? 0 : w < 0.55 ? 1 : w < 0.75 ? 2 : 3); }
+    if (u < 0.15) k.dot(cx, cy - Math.round((1 - u / 0.15) * 3), 0);
+    else k.dot(cx, cy, 1, 1 - u);
+  }
+};
+function magicCircle(k, e, sy) {
+  const { cx, cy, R, u } = e, rot = ETAU * u, pul = epulse(efrac(u * 2)), big = R >= 14 && sy === 1;
+  const rIn = Math.round(big ? R - 6 : R * 0.68);
+  k.glow(cx, cy, R + 3, 2, 0.22 + 0.16 * pul, sy);
+  k.ring(cx, cy, R, R * sy, 1);
+  k.ring(cx, cy, rIn, rIn * sy, 2);
+  if (R >= 10) k.ring(cx, cy, R + 2, (R + 2) * sy, 3, 1, a => efrac(a / ETAU * Math.round(R * 0.9) - u * 2) < 0.5);
+  // знаки между кольцами бегут по кругу, по ним проходит яркая волна
+  const rr = (R + rIn) / 2, nR = big ? clamp(Math.floor(ETAU * rr / 5.5), 6, 24) : clamp(Math.round(R * 0.7), 5, 16), hl = -ETAU * u * 2;
+  for (let j = 0; j < nR; j++) {
+    const ang = ETAU * j / nR + rot, x = Math.round(cx + Math.cos(ang) * rr), y = Math.round(cy + Math.sin(ang) * rr * sy);
+    const col = Math.cos(ang - hl) > 0.8 ? 0 : 1;
+    if (big) k.sprite(x - 1, y - 1, GLYPH3[j % GLYPH3.length], col);
+    else { k.dot(x, y, col); if (R >= 10 && sy === 1) k.dot(x + 1, y, 2); }
+  }
+  // гексаграмма: два треугольника вращаются навстречу
+  const rI = rIn;
+  for (let t = 0; t < 2; t++) {
+    const a0 = (t ? 1 : -1) * rot * 0.5 + t * Math.PI / 3, v = [0, 1, 2].map(m => [cx + Math.cos(a0 + ETAU * m / 3) * rI, cy + Math.sin(a0 + ETAU * m / 3) * rI * sy]);
+    for (let m = 0; m < 3; m++) k.line(v[m][0], v[m][1], v[(m + 1) % 3][0], v[(m + 1) % 3][1], pul > 0.6 ? 1 : 2);
+  }
+  k.dot(cx, cy, 0);
+  if (pul > 0.5) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(cx + dx, cy + dy, 1);
+}
+// e — элемент из S.els.list; fc — кадр анимации; ramp можно передать (превью без палитры)
+function drawElement(px, W, H, el, fc, ramp) {
+  const ty = EL_TYPES[el.type]; if (!ty) return;
+  const sp = clamp(Math.round(el.speed) || 1, 1, 8), t = fc.n ? fc.i / fc.n : 0, T = t * sp + (+el.phase || 0);
+  const cx = Math.round(el.x * W), cy = Math.round(el.y * H), R = clamp(+el.size || ty.size, ty.min, ty.max);
+  const e = {
+    cx, cy, R, T, sp, u: efrac(T), seed: el.seed || 1, fi: fc.n ? fc.i % fc.n : 0, ci: ((Math.floor(T) % sp) + sp) % sp,
+    loc: ph => { const v = T + ph, ci = ((Math.floor(v) % sp) + sp) % sp; return { w: efrac(v), ci }; }
+  };
+  const pal = !ramp && S.els.toPal && !G.trueColor && G.pal && G.pal.length ? G.pal : null;
+  EL_DRAW[el.type](elInk(px, W, H, ramp || elRamp(el.color || ty.color, S.els.toPal), cx, !!el.flip, pal), e);
+}
+function drawElements(px, W, H, fc) {
+  for (const el of S.els.list) if (el.on !== false) drawElement(px, W, H, el, fc);
+}
+// рамка элемента в пикселях сетки (для выбора мышью и обводки)
+function elBox(el, W, H) {
+  const ty = EL_TYPES[el.type], R = clamp(+el.size || ty.size, ty.min, ty.max), [l, r, t, b] = ty.box, cx = Math.round(el.x * W), cy = Math.round(el.y * H);
+  const L = el.flip ? r : l, Rr = el.flip ? l : r;
+  return { x0: cx - L * R - 1, x1: cx + Rr * R + 1, y0: cy - t * R - 1, y1: cy + b * R + 1 };
+}
+
 /* ---------- живой интерфейс Shore: что меняется от кадра к кадру ---------- */
 function shoreLive(ctx, cw, ch, u) {
   const L = S.shore.live || {}, ac = ANIM_CTX;
@@ -4684,6 +5101,195 @@ function placeEmitter() {
   });
 })();
 
+/* ---------- элементы: список, галерея, перетаскивание по кадру ---------- */
+let elSelI = -1;
+const elsActive = () => S.els.on && S.els.list.some(e => e.on !== false);
+const escAttr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function sanitizeEls(arr) {
+  if (!Array.isArray(arr)) return null;
+  const num = (v, d, a, b) => isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d;
+  return arr.filter(e => e && typeof e === 'object' && EL_TYPES[e.type]).slice(0, MAX_ELS).map(e => {
+    const ty = EL_TYPES[e.type];
+    return {
+      type: e.type, x: num(e.x, 0.5, 0, 1), y: num(e.y, 0.5, 0, 1), size: Math.round(num(e.size, ty.size, ty.min, ty.max)),
+      color: /^#[0-9a-f]{6}$/i.test(e.color) ? e.color.toLowerCase() : ty.color, speed: Math.round(num(e.speed, 1, 1, 8)),
+      phase: +num(e.phase, 0, 0, 0.99).toFixed(2), flip: !!e.flip, on: e.on !== false, seed: Math.round(num(e.seed, 1, 1, 99999))
+    };
+  });
+}
+// новый элемент: размер под ширину сетки, сдвиг цикла — чтобы на текущем кадре он был хорошо виден
+function addEl(type, x, y) {
+  const ty = EL_TYPES[type], L = S.els.list;
+  if (!ty) return;
+  if (L.length >= MAX_ELS) { toast(`Элементов уже ${MAX_ELS} — это максимум.`); return; }
+  if (x == null) { const k = L.length % 5; x = 0.5 + [0, -0.18, 0.18, -0.1, 0.1][k]; y = 0.42 + [0, -0.12, 0.1, 0.2, -0.22][k]; }
+  const W = G.W || gridW(), sc = clamp(W / 108, 0.6, 3), n = nFrames(), t = n ? TL.frame / n : 0;
+  L.push({ type, x: +clamp(x, 0, 1).toFixed(4), y: +clamp(y, 0, 1).toFixed(4), size: clamp(Math.round(ty.size * sc), ty.min, ty.max), color: ty.color,
+    speed: 1, phase: +efrac(ty.pose - t).toFixed(2), flip: false, on: true, seed: 1 + Math.floor(Math.random() * 9998) });
+  S.els.on = true; elSelI = L.length - 1;
+  syncUI(); renderEls(); invalidate('E');
+  toast(`«${ty.name}» в кадре — перетащите его мышью. Движение видно при проигрывании (P).`);
+}
+function elPeriod(sp) { const s = nFrames() / Math.max(1, S.anim.fps) / sp; return s.toFixed(s < 1 ? 2 : 1).replace('.', ',') + ' с'; }
+function renderEls() {
+  const box = $('#elsList'), L = S.els.list;
+  if (elSelI >= L.length) elSelI = L.length - 1;
+  const opts = cur => Object.entries(EL_CATS).map(([c, cn]) => `<optgroup label="${cn}">` + Object.entries(EL_TYPES).filter(([, t]) => t.cat === c)
+    .map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t.name}</option>`).join('') + '</optgroup>').join('');
+  box.innerHTML = L.length ? L.map((e, i) => {
+    const ty = EL_TYPES[e.type], n = i + 1;
+    return `<div class="elrow${i === elSelI ? ' sel' : ''}" data-i="${i}">
+      <div class="elhead">
+        <input type="checkbox" class="e-on" ${e.on !== false ? 'checked' : ''} aria-label="Показывать элемент ${n}">
+        <select class="e-type" aria-label="Вид элемента ${n}">${opts(e.type)}</select>
+        <input type="color" class="e-color" value="${escAttr(e.color)}" aria-label="Цвет элемента ${n}">
+        <button class="tb icon e-flip" aria-pressed="${!!e.flip}" title="Отразить" aria-label="Отразить элемент ${n}">⇋</button>
+        <button class="tb icon e-dup" title="Копия рядом" aria-label="Копия элемента ${n}">⧉</button>
+        <button class="tb icon e-del" title="Удалить (Delete)" aria-label="Удалить элемент ${n}">×</button>
+      </div>
+      <div class="elctl">
+        <label>Размер<input type="range" class="e-size" min="${ty.min}" max="${ty.max}" step="1" value="${e.size}" aria-label="Размер элемента ${n}"><output>${e.size}</output></label>
+        <label>Сдвиг<input type="range" class="e-phase" min="0" max="0.95" step="0.05" value="${e.phase}" aria-label="Сдвиг по циклу элемента ${n}"><output>${Math.round(e.phase * 100)}%</output></label>
+        <label>Темп<select class="e-speed" aria-label="Темп элемента ${n}">${[1, 2, 3, 4, 6, 8].map(s => `<option value="${s}" ${s === e.speed ? 'selected' : ''}>×${s} · ${elPeriod(s)}</option>`).join('')}</select></label>
+      </div>
+    </div>`;
+  }).join('') : '<p class="hint">Элементов пока нет. Нажмите на любую плитку выше — элемент появится в кадре.</p>';
+  $('#elsClear').disabled = !L.length;
+  $('#elsCount').textContent = L.length ? `${L.length} из ${MAX_ELS}` : '';
+  placeElSel();
+}
+function selectEl(i, focus) {
+  elSelI = i;
+  document.querySelectorAll('#elsList .elrow').forEach(r => r.classList.toggle('sel', +r.dataset.i === i));
+  placeElSel();
+  if (focus && i >= 0 && !elSelEl.hidden) elSelEl.focus({ preventScroll: true });
+}
+function delEl(i) {
+  const L = S.els.list; if (!L[i]) return;
+  L.splice(i, 1); elSelI = L.length ? Math.min(i, L.length - 1) : -1;
+  syncUI(); renderEls(); invalidate('E');
+}
+const elSelEl = $('#elSel');
+function placeElSel() {
+  const e = S.els.list[elSelI], show = activeTab === 'fx' && S.els.on && !!e && e.on !== false && G.W > 0;
+  elSelEl.hidden = !show;
+  if (!show) return;
+  const b = elBox(e, G.W, G.H);
+  elSelEl.style.left = b.x0 / G.W * 100 + '%'; elSelEl.style.top = b.y0 / G.H * 100 + '%';
+  elSelEl.style.width = (b.x1 - b.x0) / G.W * 100 + '%'; elSelEl.style.height = (b.y1 - b.y0) / G.H * 100 + '%';
+  elSelEl.setAttribute('aria-label', `Элемент «${EL_TYPES[e.type].name}»: стрелки двигают, Delete удаляет`);
+}
+// галерея: живые плитки 32×32, крутятся только пока открыта вкладка «Эффекты»
+const ELP = 32;
+$('#elsGallery').innerHTML = Object.entries(EL_CATS).map(([c, cn]) => `<div class="elcat">${cn}</div>` + Object.entries(EL_TYPES).filter(([, t]) => t.cat === c)
+  .map(([k, t]) => `<button class="elpick" data-el="${k}" title="Добавить: ${t.name} — ${t.calm ? 'спокойный' : 'динамичный'}"><canvas width="${ELP}" height="${ELP}" aria-hidden="true"></canvas><span>${t.name}</span></button>`).join('')).join('');
+const elPrev = { i: 0, timer: 0, items: [...document.querySelectorAll('#elsGallery .elpick')].map(b => {
+  const ty = EL_TYPES[b.dataset.el], m = Math.max(...ty.box), R = clamp(Math.floor((ELP / 2 - 2) / m), ty.min, ty.size + 6);
+  const el = { type: b.dataset.el, x: 0, y: 0, size: R, color: ty.color, speed: 1, phase: 0, on: true, seed: 11 };
+  const cy = Math.round(ELP / 2 + (ty.box[2] - ty.box[3]) * R / 2), cx = Math.round(ELP / 2 + (ty.box[0] - ty.box[1]) * R / 2);
+  el.x = cx / ELP; el.y = cy / ELP;
+  return { el, ctx: b.querySelector('canvas').getContext('2d'), ramp: elRamp(ty.color, false) };
+}) };
+function drawElPreviews() {
+  const n = 24;
+  for (const it of elPrev.items) {
+    // у вспышек и падающей звезды пустая часть цикла в плитке пропущена, чтобы плитка не пустовала
+    const fc = { i: elPrev.i % n, n: Math.round(n / (EL_TYPES[it.el.type].act || 1)) };
+    const img = it.ctx.createImageData(ELP, ELP), px = img.data;
+    for (let o = 0; o < px.length; o += 4) { px[o] = 11; px[o + 1] = 15; px[o + 2] = 17; px[o + 3] = 255; }
+    drawElement(px, ELP, ELP, it.el, fc, it.ramp);
+    it.ctx.putImageData(img, 0, 0);
+  }
+}
+function tickElPreviews() {
+  const want = activeTab === 'fx' && !document.hidden;
+  if (want && !elPrev.timer) { drawElPreviews(); elPrev.timer = setInterval(() => { elPrev.i++; drawElPreviews(); }, 100); }
+  else if (!want && elPrev.timer) { clearInterval(elPrev.timer); elPrev.timer = 0; }
+}
+document.addEventListener('visibilitychange', tickElPreviews);
+$('#elsGallery').addEventListener('click', e => { const b = e.target.closest('.elpick'); if (b) addEl(b.dataset.el); });
+$('#elsClear').onclick = () => { S.els.list = []; elSelI = -1; syncUI(); renderEls(); invalidate('E'); toast('Все элементы убраны. Отменить — Ctrl+Z.'); };
+$('#elsList').addEventListener('input', e => {
+  const row = e.target.closest('.elrow'); if (!row) return;
+  const i = +row.dataset.i, el = S.els.list[i], c = e.target.classList; if (!el) return;
+  if (c.contains('e-size')) { el.size = +e.target.value; e.target.nextElementSibling.textContent = el.size; }
+  else if (c.contains('e-phase')) { el.phase = +(+e.target.value).toFixed(2); e.target.nextElementSibling.textContent = Math.round(el.phase * 100) + '%'; }
+  else if (c.contains('e-color')) el.color = e.target.value;
+  else return;
+  if (elSelI !== i) selectEl(i);
+  placeElSel(); invalidate('E');
+});
+$('#elsList').addEventListener('change', e => {
+  const row = e.target.closest('.elrow'); if (!row) return;
+  const i = +row.dataset.i, el = S.els.list[i], c = e.target.classList; if (!el) return;
+  if (c.contains('e-on')) { el.on = e.target.checked; syncUI(); }
+  else if (c.contains('e-speed')) el.speed = +e.target.value;
+  else if (c.contains('e-type')) {
+    const old = EL_TYPES[el.type], ty = EL_TYPES[e.target.value];
+    if (el.color === old.color) el.color = ty.color;
+    el.size = clamp(Math.round(el.size * ty.size / old.size), ty.min, ty.max);
+    el.type = e.target.value; elSelI = i; renderEls();
+    $(`#elsList .elrow[data-i="${i}"] .e-type`).focus();
+  } else return;
+  placeElSel(); invalidate('E');
+});
+$('#elsList').addEventListener('click', e => {
+  const row = e.target.closest('.elrow'); if (!row) return;
+  const i = +row.dataset.i, el = S.els.list[i]; if (!el) return;
+  if (e.target.closest('.e-del')) { delEl(i); return; }
+  if (e.target.closest('.e-flip')) { el.flip = !el.flip; e.target.closest('.e-flip').setAttribute('aria-pressed', String(el.flip)); selectEl(i); invalidate('E'); return; }
+  if (e.target.closest('.e-dup')) {
+    if (S.els.list.length >= MAX_ELS) { toast(`Элементов уже ${MAX_ELS} — это максимум.`); return; }
+    const W = G.W || gridW(), H = G.H || gridH(), cp = { ...el, x: +clamp(el.x + 6 / W, 0, 1).toFixed(4), y: +clamp(el.y + 4 / H, 0, 1).toFixed(4), seed: 1 + Math.floor(Math.random() * 9998), phase: +efrac(el.phase + 0.35).toFixed(2) };
+    S.els.list.splice(i + 1, 0, cp); elSelI = i + 1; renderEls(); invalidate('E'); return;
+  }
+  if (elSelI !== i) selectEl(i);
+});
+// перетаскивание по кадру — на вкладке «Эффекты», раньше Shore и аннотаций
+(() => {
+  let drag = null;
+  const gpt = e => { const r = afterCv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * G.W, y: (e.clientY - r.top) / r.height * G.H }; };
+  const hit = p => {
+    if (activeTab !== 'fx' || !S.els.on || !G.W) return -1;
+    const L = S.els.list, order = L.map((_, i) => i).reverse();
+    if (elSelI >= 0) { order.splice(order.indexOf(elSelI), 1); order.unshift(elSelI); }
+    for (const i of order) { const e = L[i]; if (!e || e.on === false) continue; const b = elBox(e, G.W, G.H); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return i; }
+    return -1;
+  };
+  const busy = t => t === handleEl || t === lampEl || t === emitterEl;
+  frameEl.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || busy(e.target)) return;
+    const p = gpt(e), i = hit(p); if (i < 0) return;
+    const el = S.els.list[i];
+    drag = { i, ox: p.x - el.x * G.W, oy: p.y - el.y * G.H, moved: false };
+    selectEl(i, true);
+    frameEl.setPointerCapture(e.pointerId); e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  frameEl.addEventListener('pointermove', e => {
+    const p = gpt(e);
+    if (!drag) { if (hit(p) >= 0) { frameEl.style.cursor = 'grab'; e.stopImmediatePropagation(); } return; }
+    e.stopImmediatePropagation();
+    const el = S.els.list[drag.i]; if (!el) return;
+    const nx = clamp(Math.round(p.x - drag.ox), 0, G.W - 1), ny = clamp(Math.round(p.y - drag.oy), 0, G.H - 1);
+    if (Math.round(el.x * G.W) === nx && Math.round(el.y * G.H) === ny) return;
+    el.x = +(nx / G.W).toFixed(5); el.y = +(ny / G.H).toFixed(5); drag.moved = true;
+    frameEl.style.cursor = 'grabbing'; placeElSel(); invalidate('E');
+  }, true);
+  const end = e => { if (!drag) return; drag = null; frameEl.style.cursor = ''; if (e) e.stopImmediatePropagation(); };
+  frameEl.addEventListener('pointerup', end, true); frameEl.addEventListener('pointercancel', end, true);
+  frameEl.addEventListener('dblclick', e => { if (hit(gpt(e)) >= 0) e.stopImmediatePropagation(); }, true);
+  elSelEl.addEventListener('keydown', e => {
+    const el = S.els.list[elSelI]; if (!el) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); delEl(elSelI); if (!elSelEl.hidden) elSelEl.focus({ preventScroll: true }); return; }
+    const st = e.shiftKey ? 5 : 1, d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    el.x = +(clamp(Math.round(el.x * G.W) + d[0], 0, G.W - 1) / G.W).toFixed(5); el.y = +(clamp(Math.round(el.y * G.H) + d[1], 0, G.H - 1) / G.H).toFixed(5);
+    placeElSel(); invalidate('E');
+  });
+})();
+renderEls();
+var ELS_READY = true;
+
 /* ---------- масштаб, перемещение, пипетка ---------- */
 const KSTEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48];
 function zoomTo(k, ax, ay) {
@@ -4773,7 +5379,7 @@ function histGo(d) {
   const o = JSON.parse(HIST.stack[j]);
   for (const k of SAVE_KEYS) S[k] = o.s[k];
   S.style = o.style; HIST.cur = HIST.stack[j]; HIST.sig = '';
-  HIST.lock = true; applyTimeline(TL.frame); syncUI(); renderKeyUI(); renderTimeline(); renderNotes(); drawCrop(); invalidate('A'); HIST.lock = false;
+  HIST.lock = true; applyTimeline(TL.frame); syncUI(); renderKeyUI(); renderTimeline(); renderNotes(); renderEls(); drawCrop(); invalidate('A'); HIST.lock = false;
   updHist(); toast(d < 0 ? 'Отменено.' : 'Повторено.');
 }
 $('#undoBtn').onclick = () => histGo(-1);
