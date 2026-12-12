@@ -1600,6 +1600,84 @@ function seekVideo(v, t) {
     go();
   });
 }
+/* iOS: перемотка ролика на паузе не обновляет кадр для рисования (в файл шёл один и тот же кадр).
+   Поэтому на iPhone и iPad ролик один раз проигрывается без звука, и кадры собираются на ходу —
+   по 24 в секунду, сжатыми в JPEG (так они почти не занимают памяти холстов). */
+const CAP_RATE = 24, CAP_MAX = 60;
+function capStart(C) {
+  const v = C.video, w = C.cv.width, h = C.cv.height, n = Math.max(2, Math.ceil(C.dur * CAP_RATE) + 1);
+  const cap = C.cap = { slots: new Array(n).fill(null), n, done: false, err: null, waiters: [], lastK: -1, lastBlob: null, chain: Promise.resolve(), got: 0 };
+  const pool = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; });
+  let pi = 0, inflight = 0, lastM = -1, stall = 0, lastSeen = -1, kicks = 0, uiT = 0;
+  const wake = () => { const ws = cap.waiters; cap.waiters = []; ws.forEach(f => f()); };
+  const progress = () => { const now = performance.now(); if (now - uiT > 400 || cap.done) { uiT = now; if (CLIP === C) clipUI(); } };
+  const finish = err => {
+    if (cap.done || cap.err) return;
+    clearInterval(watch);
+    cap.chain = cap.chain.then(() => {
+      if (err && !cap.lastBlob) cap.err = err;
+      else { for (let j = cap.lastK + 1; j < n; j++) cap.slots[j] = cap.lastBlob; for (let j = 0; j < n && !cap.slots[j]; j++) cap.slots[j] = cap.slots.find(Boolean); cap.done = true; }
+      try { v.pause(); } catch (e) { /* уже стоит */ }
+      pool.forEach(c => { c.width = c.height = 0; });
+      wake(); progress();
+    });
+  };
+  const grab = m => {
+    if (CLIP !== C) { finish(new Error('ролик закрыт')); return; }
+    if (cap.done || !(m > lastM)) return;
+    const k = Math.min(n - 1, Math.floor(m * CAP_RATE + 1e-6));
+    if (inflight >= 3) return;   // кодировщик не успевает — пропускаем кадр, дыру закроет соседний
+    lastM = m;
+    const c = pool[pi++ % pool.length], cx = c.getContext('2d');
+    if (!cx) return;
+    cx.drawImage(v, 0, 0, w, h); inflight++;
+    const pb = new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
+    cap.chain = cap.chain.then(async () => {
+      const b = await pb; inflight--;
+      if (!b || k <= cap.lastK) return;
+      for (let j = cap.lastK + 1; j < k; j++) cap.slots[j] = cap.lastBlob || b;
+      cap.slots[k] = b; cap.lastK = k; cap.lastBlob = b; cap.got++;
+      wake(); progress();
+      if (k >= n - 1) finish();
+    });
+  };
+  const loop = () => {
+    if (cap.done || cap.err || CLIP !== C) return;
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback((now, md) => { grab(md.mediaTime); loop(); });
+    else requestAnimationFrame(() => { grab(v.currentTime); loop(); });
+  };
+  // ролик встал (iOS приостановил, вкладка свернулась) — толкаем; совсем не идёт — сдаёмся и берём перемотку
+  const watch = setInterval(() => {
+    if (CLIP !== C) { finish(new Error('ролик закрыт')); return; }
+    if (v.ended || v.currentTime >= C.dur - 0.02) { grab(v.currentTime); finish(); return; }
+    if (v.currentTime === lastSeen) { if (++stall >= 3) { stall = 0; if (++kicks > 4) { finish(new Error('ролик не проигрывается')); return; } v.play().catch(() => {}); } }
+    else { stall = 0; lastSeen = v.currentTime; }
+  }, 700);
+  v.onended = () => { grab(v.currentTime); finish(); };
+  v.muted = true; v.playbackRate = 1;
+  try { v.currentTime = 0; } catch (e) { /* ещё не готов */ }
+  const pr = v.play();
+  if (pr && pr.catch) pr.catch(e => { if (!cap.got) finish(new Error('браузер не дал проиграть ролик: ' + e.message)); });
+  loop();
+}
+// кадр на время t из собранных; если он ещё не собран — ждём
+function capFrame(C, t) {
+  const cap = C.cap, k = clamp(Math.floor(t * CAP_RATE + 1e-6), 0, cap.n - 1);
+  return new Promise((ok, fail) => {
+    const check = () => {
+      if (cap.slots[k]) return ok(cap.slots[k]);
+      if (cap.err) return fail(cap.err);
+      if (cap.done) { const b = cap.slots.slice(0, k + 1).reverse().find(Boolean) || cap.slots.find(Boolean); return b ? ok(b) : fail(new Error('кадры ролика не собрались')); }
+      cap.waiters.push(check);
+    };
+    check();
+  });
+}
+async function blobImage(b) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(b); } catch (e) { /* ниже — через картинку */ } }
+  const url = URL.createObjectURL(b), img = new Image();
+  try { img.src = url; await img.decode(); return img; } finally { URL.revokeObjectURL(url); }
+}
 // нарисовать кадр i ролика в холст-источник; по одному за раз
 function clipDraw(C, i) { const run = C.lock.then(() => clipDrawNow(C, i)); C.lock = run.catch(() => {}); return run; }
 async function clipDrawNow(C, i) {
@@ -1610,7 +1688,13 @@ async function clipDrawNow(C, i) {
   x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
   if (hit) x.drawImage(hit, 0, 0);
   else if (C.kind === 'gif') x.drawImage(gifFrameAt(C, clipTime(i)).cv, 0, 0, w, h);
-  else {
+  else if (C.cap && !C.cap.err) {
+    const b = await capFrame(C, clipTime(i));
+    if (CLIP !== C) return;
+    const im = await blobImage(b);
+    if (CLIP !== C) return;
+    x.drawImage(im, 0, 0, w, h); if (im.close) im.close();
+  } else {
     await seekVideo(C.video, Math.min(clipTime(i) + 0.001, C.dur));
     if (CLIP !== C) return;
     x.drawImage(C.video, 0, 0, w, h);
@@ -1648,6 +1732,7 @@ async function startClip(c, name) {
   stopPreview();
   closeClip();
   CLIP = C;
+  if (C.kind === 'video' && (IS_IOS || window.__forceCap)) { C.fullDur = C.dur; C.dur = Math.min(C.dur, CAP_MAX); capStart(C); }
   S.anim.fps = c.fps; S.anim.loops = 1;
   if (clipLen() * S.anim.fps > CLIP_MAX_FRAMES) { C.end = C.start + CLIP_MAX_FRAMES / S.anim.fps; toast(`Ролик длинный: взяты первые ${secTxt(clipLen())} (${CLIP_MAX_FRAMES} кадров при ${S.anim.fps} к/с). Отрезок можно сдвинуть ползунками «Начало» и «Конец».`); }
   TL.frame = 0;
@@ -1768,7 +1853,10 @@ function clipUI() {
   if (document.activeElement !== en) en.value = String(C.end);
   $('#clipStartOut').textContent = secTxt(C.start); $('#clipEndOut').textContent = secTxt(C.end);
   $('#tlFrames').value = n;
-  $('#clipInfo').textContent = (C.kind === 'gif' ? `GIF · ${C.w}×${C.h} · ${C.nat} кадров · ` : `Видео · ${C.w}×${C.h} · `) + secTxt(C.dur);
+  const cp = C.cap;
+  $('#clipInfo').textContent = (C.kind === 'gif' ? `GIF · ${C.w}×${C.h} · ${C.nat} кадров · ` : `Видео · ${C.w}×${C.h} · `) + secTxt(C.dur) +
+    (C.fullDur > C.dur ? ` (первые ${CAP_MAX} с из ${secTxt(C.fullDur)})` : '') +
+    (cp && !cp.done && !cp.err ? ` · готовлю кадры: ${Math.min(99, Math.round((cp.lastK + 1) / cp.n * 100))}%` : '');
   const flick = S.palette.method !== 'original' && (S.dither.type === 'fs' || S.dither.type === 'atkinson') && S.dither.strength > 0;
   $('#clipHint').textContent = `Отрезок ${secTxt(clipLen())}: ${n} кадров при ${S.anim.fps} к/с (не больше ${CLIP_MAX_FRAMES}). Каждый кадр проходит весь путь — пиксели, палитру, свет, эффекты, Shore; ключи ползунков растягиваются на весь отрезок. ` +
     (S.anim.lockPal && S.palette.method !== 'original' ? 'Палитра при проигрывании и сборке одна на весь ролик — собирается по нескольким кадрам, цвета не мигают. ' : '') +
