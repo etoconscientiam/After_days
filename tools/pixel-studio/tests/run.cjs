@@ -49,9 +49,11 @@ const want = name => !ONLY.length || ONLY.some(o => name.toLowerCase().includes(
 
 /* ---------- страница ---------- */
 async function open(browser, opt = {}) {
-  const ctx = await browser.newContext({ viewport: opt.viewport || { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext(opt.device ? { ...require('playwright').devices[opt.device] } : { viewport: opt.viewport || { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const p = await ctx.newPage();
   p.errors = [];
+  // Как на iOS: холст больше 16,7 Мп не создаётся — getContext возвращает null
+  if (opt.iosCanvas) await p.addInitScript(() => { window.__bigCanvas = []; const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { if (this.width * this.height > 16777216) { window.__bigCanvas.push(this.width + '×' + this.height + (this.id ? ' #' + this.id : '')); return null; } return g.apply(this, a); }; });
   p.on('pageerror', e => p.errors.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|Failed to load resource/.test(m.text())) p.errors.push('console: ' + m.text()); });
   for (const url in LIBS) await p.route(url, r => r.fulfill({ contentType: 'text/javascript', body: LIBS[url] }));
@@ -161,6 +163,7 @@ async function makeFixtures(browser) {
     ff(['-i', 'clip.mp4', '-c:v', 'libvpx-vp9', '-b:v', '300k', 'clip.webm']);
     ff(['-i', 'clip.mp4', '-c:v', 'copy', 'clip.mov']);
     ff(['-f', 'lavfi', '-i', 'testsrc=s=64x48:d=25:r=10', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', 'long.mp4']);
+    ff(['-f', 'lavfi', '-i', 'testsrc2=s=5712x4284', '-frames:v', '1', '-q:v', '5', 'photo24mp.jpg']);   // как фото iPhone 15 (24 Мп)
     HAVE.ffmpeg = true;
   } catch (e) { /* нет ffmpeg — проверки видео пропустим */ }
   try { execFileSync('python3', ['-I', path.join(__dirname, 'make-gifs.py'), FIX], { stdio: 'ignore' }); HAVE.gifs = true; } catch (e) { /* нет Pillow */ }
@@ -1434,6 +1437,24 @@ async function makeFixtures(browser) {
         const k = await r.evaluate(() => $('#zoomFit').textContent);
         await noErrors(r); await r.context().close();
         return k;
+      });
+    }
+    for (const dev of ['iPhone 13', 'Pixel 7']) {
+      await check(`${dev} (плотный экран, предел холста как в iOS): студия рисует, фото 24 Мп из медиатеки открывается`, async () => {
+        const r = await open(browser, { device: dev, iosCanvas: true });
+        const info = await r.evaluate(() => [devicePixelRatio, afterCv.width * afterCv.height]);
+        ok(info[1] <= 16777216, `холст показа ${info[1]} пикселей`);
+        if (!HAVE.ffmpeg) throw new Skip('нет ffmpeg для фото 24 Мп');
+        for (const [name, type] of [['IMG_0001.JPG', 'image/jpeg'], ['image', ''], ['IMG_0002.HEIC', 'image/heic']]) {
+          await r.setInputFiles('#fileIn', { name, mimeType: type, buffer: fs.readFileSync(FIXP('photo24mp.jpg')) });
+          await r.waitForFunction(n => $('#srcName').textContent.startsWith(n), name, { timeout: 15000 }); await settle(r);
+          ok(/Картинка загружена/.test(await r.textContent('#toast')), name + ': ' + await r.textContent('#toast'));
+        }
+        ok(/5712×4284/.test(await r.textContent('#srcName')));
+        await r.evaluate(() => { cmp.on = true; applyCmp(); zoomTo(48); renderDisplay(); }); await settle(r);
+        eq(await r.evaluate(() => window.__bigCanvas), [], 'холсты сверх предела');
+        await noErrors(r); await r.context().close();
+        return `dpr ${info[0]}, холст ${(info[1] / 1e6).toFixed(1)} Мп`;
       });
     }
     await check('при открытой справке горячие клавиши не трогают студию', async () => { await p.locator('#info').click(); const before = await p.evaluate(() => [activeTab, S.light.on, S.shore.on]); await p.keyboard.press('?'); for (const k of ['3', 'l', 'h', 'p']) await p.keyboard.press(k); const after = await p.evaluate(() => [activeTab, S.light.on, S.shore.on, anim.on]); await p.keyboard.press('Escape'); eq(after, [...before, false]); });

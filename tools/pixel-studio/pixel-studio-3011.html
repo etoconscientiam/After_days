@@ -1719,12 +1719,15 @@ function drawScaled(img, sx, sy, sw, sh, dctx, dw, dh) {
   while (cw / 2 > dw * 1.05 && ch / 2 > dh * 1.05) {
     const nw = Math.round(cw / 2), nh = Math.round(ch / 2);
     const c = document.createElement('canvas'); c.width = nw; c.height = nh;
-    const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    const x = c.getContext('2d'); if (!x) break;   // iOS: нет памяти под промежуточный холст — уменьшаем в один шаг
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(cur, cx, cy, cw, ch, 0, 0, nw, nh);
+    if (cur !== img) cur.width = cur.height = 0;   // iOS освобождает память холста не сразу — отдаём её явно
     cur = c; cx = 0; cy = 0; cw = nw; ch = nh;
   }
   dctx.imageSmoothingEnabled = true; dctx.imageSmoothingQuality = 'high';
   dctx.drawImage(cur, cx, cy, cw, ch, 0, 0, dw, dh);
+  if (cur !== img) cur.width = cur.height = 0;
 }
 const SAMPLE_ZOOM = 2.2; // пример нарисован с полями: кадр — середина картинки, вокруг продолжение сцены
 function makeSamplePhoto() {
@@ -1744,7 +1747,10 @@ function setSource(img, name) {
   if (!sw || !sh) { toast('Картинка пустая.', true); return; }
   const s = Math.min(1, 2048 / Math.max(sw, sh));
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
-  drawScaled(img, 0, 0, sw, sh, c.getContext('2d'), c.width, c.height);
+  const cx = c.getContext('2d');
+  if (!cx) { toast('Не хватило памяти браузера на картинку. Закройте другие вкладки и попробуйте ещё раз.', true); return; }
+  drawScaled(img, 0, 0, sw, sh, cx, c.width, c.height);
+  if (src && src !== c && src.getContext && !CLIP) src.width = src.height = 0;   // старый источник больше не нужен — отдаём память сразу
   closeClip();
   src = c;
   S.crop = { cx: 0.5, cy: 0.5, zoom: 1 };
@@ -1754,11 +1760,16 @@ function setSource(img, name) {
 async function loadFile(file) {
   if (isVideoFile(file)) { await loadClipFile(file); return; }
   if (isGifFile(file) && await loadClipFile(file)) return;   // анимированный GIF — ролик; из одного кадра — картинка
-  if (!file || !/^image\//.test(file.type)) { toast('Нужен файл изображения или видео: PNG, JPG, WebP, GIF, MP4, MOV, WebM.', true); return; }
+  // из медиатеки телефона файл иногда приходит без типа (или с типом application/octet-stream) — тогда просто пробуем открыть как картинку
+  if (!file || (file.type && !/^image\//.test(file.type) && file.type !== 'application/octet-stream')) { toast('Нужен файл изображения или видео: PNG, JPG, WebP, HEIC, GIF, MP4, MOV, WebM.', true); return; }
   const url = URL.createObjectURL(file);
   const img = new Image();
-  img.onload = () => whenIdle(() => { setSource(img, file.name); URL.revokeObjectURL(url); toast('Картинка загружена.'); }, 'Картинка получена');
-  img.onerror = () => { URL.revokeObjectURL(url); toast('Не удалось открыть этот файл как картинку.', true); };
+  img.onload = () => whenIdle(() => { try { setSource(img, file.name); toast('Картинка загружена.'); } catch (e) { console.error(e); toast('Картинку не удалось обработать: ' + e.message, true); } URL.revokeObjectURL(url); }, 'Картинка получена');
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    const heic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name || '');
+    toast(heic ? 'Этот браузер не открывает HEIC. Сохраните фото как JPEG (на iPhone: Настройки → Камера → Форматы → «Наиболее совместимый») или выберите его через «Медиатеку» — она отдаёт JPEG.' : 'Не удалось открыть этот файл как картинку.', true);
+  };
   img.src = url;
 }
 
@@ -2887,7 +2898,11 @@ function fitK() {
   const aw = Math.max(40, stageEl.clientWidth - 6), ah = Math.max(40, stageEl.clientHeight - 6), dpr = window.devicePixelRatio || 1;
   return Math.max(1, Math.floor(Math.min(aw * dpr / G.W, ah * dpr / G.H)));
 }
-function maxK(W, H) { let k = 48; while (k > 1 && (W * k > 12000 || H * k > 12000 || W * H * k * k > 32e6)) k--; return k; }
+// Предел холста показа. iOS (Safari и приложения на его движке) не создаёт холст больше 16,7 Мп (4096×4096) и ограничивает
+// общую память холстов: больше — и getContext возвращает null, картинка не рисуется. На телефонах берём 8 Мп с запасом.
+const COARSE = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+const CANVAS_MAX = COARSE ? 8e6 : 16e6;
+function maxK(W, H) { let k = 48; while (k > 1 && (W * k > 8192 || H * k > 8192 || W * H * k * k > CANVAS_MAX)) k--; return k; }
 function positionFrame() {
   const sw = stageEl.clientWidth, sh = stageEl.clientHeight, fw = frameEl.offsetWidth, fh = frameEl.offsetHeight;
   if (view.fit) { view.px = 0; view.py = 0; }
