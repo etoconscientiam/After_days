@@ -1766,18 +1766,24 @@ async function makeFixtures(browser) {
         const r = await open(browser, { device: dev });
         const geo = await r.evaluate(() => {
           const bx = s => { const b = document.querySelector(s).getBoundingClientRect(); return { s, l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
-          const rows = [['#tgFile', '.tabs', '#tgOut'], ['#tgView', '#tlChip', '#tgZoom']].map(row => row.map(bx));
+          const rows = [['#tgFile', '#tgView', '#tlChip', '#tgOut']].map(row => row.map(bx));
           const over = []; for (const row of rows) for (let i = 0; i + 1 < row.length; i++) if (row[i].r > row[i + 1].l + 0.5) over.push(row[i].s + '/' + row[i + 1].s);
           const nav = bx('.ptabs'), st = bx('#stage'), pn = bx('#panel');
-          return { over, wide: document.documentElement.scrollWidth - innerWidth, navBottom: Math.round(innerHeight - nav.b), stageH: Math.round(st.b - st.t), sheet: document.body.dataset.sheet, inView: rows.flat().every(b => b.l >= 0 && b.r <= innerWidth), panelTop: Math.round(pn.t) };
+          const icons = [...document.querySelectorAll('.app > .ptabs button')].map(b => { const i = b.querySelector('svg.ico'); return i ? Math.round(i.getBoundingClientRect().width) : 0; });
+          return { icons, over, wide: document.documentElement.scrollWidth - innerWidth, navBottom: Math.round(innerHeight - nav.b), stageH: Math.round(st.b - st.t), sheet: document.body.dataset.sheet, inView: rows.flat().every(b => b.l >= 0 && b.r <= innerWidth), panelTop: Math.round(pn.t) };
         });
-        eq(geo.over, [], 'наезжают'); ok(geo.wide <= 0, 'прокрутка вбок'); ok(geo.inView, 'кнопки за краем'); eq(geo.navBottom, 0, 'навигация не у низа'); eq(geo.sheet, 'peek');
+        eq(geo.icons, [22, 22, 22, 22, 22, 22], 'иконки вкладок'); eq(geo.over, [], 'наезжают'); ok(geo.wide <= 0, 'прокрутка вбок'); ok(geo.inView, 'кнопки за краем'); eq(geo.navBottom, 0, 'навигация не у низа'); eq(geo.sheet, 'peek');
         ok(geo.stageH > 250, 'холст ' + geo.stageH);
         const sheetH = () => r.evaluate(() => Math.round($('#panel').getBoundingClientRect().height));
         const h0 = await sheetH();
         await r.tap('.ptabs [data-tab="pix"]'); await r.waitForTimeout(500);
         eq(await r.evaluate(() => [document.body.dataset.sheet, activeTab]), ['half', 'pix']); const h1 = await sheetH(); ok(h1 > h0 + 100, `лист ${h0}→${h1}`);
         ok(await r.evaluate(() => { const a = $('#after').getBoundingClientRect(), s = $('#stage').getBoundingClientRect(); return a.top >= s.top - 1 && a.bottom <= s.bottom + 1 && a.height > 100; }), 'картинка не помещается над листом');
+        const closed = await r.evaluate(() => [...document.querySelectorAll('.tabpane[data-tab="pix"] > .sec')].findIndex(x => !x.classList.contains('open') && x.offsetParent));
+        ok(closed > 0, 'все разделы открыты — гармошки нет');
+        await r.tap(`.tabpane[data-tab="pix"] > .sec:nth-of-type(${closed + 1}) > h2`); await r.waitForTimeout(200);
+        ok(await r.evaluate(i => document.querySelectorAll('.tabpane[data-tab="pix"] > .sec')[i].classList.contains('open'), closed), 'раздел не раскрылся');
+        eq(await r.evaluate(() => [$('#styles').parentElement.id, !!document.querySelector('.app > .ptabs')]), ['varStyles', true], 'стили в «Вариантах», вкладки внизу');
         await r.tap('.ptabs [data-tab="pix"]'); await r.waitForTimeout(450); eq(await r.evaluate(() => document.body.dataset.sheet), 'peek', 'повторное нажатие сворачивает');
         const g = await r.locator('#sheetGrab').boundingBox();
         await r.mouse.move(g.x + g.width / 2, g.y + 10); await r.mouse.down(); await r.mouse.move(g.x + g.width / 2, g.y - 600, { steps: 10 }); await r.mouse.up(); await r.waitForTimeout(450);
