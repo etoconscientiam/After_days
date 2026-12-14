@@ -17,7 +17,7 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'boost3', group: 'machine', cost: 2600, requires: { owns: ['magnet'], ordersDone: 5 }, effects: { mul: { gear: 1.5 } }, slot: -1, model: 'lamp' },
   { id: 'autotempo', group: 'machine', cost: 3600, requires: { owns: ['boost3'], ordersDone: 6 }, effects: { set: { autoTempo: 1 } }, slot: -1, model: 'lamp' },
   { id: 'semiauto', group: 'machine', cost: 5000, requires: { owns: ['autotempo'], ordersDone: 7 }, effects: { set: { semiauto: 1 } }, slot: -1, model: 'spool' },
-  { id: 'autoweld', group: 'machine', cost: 7000, requires: { owns: ['semiauto'], ordersDone: 8 }, effects: { set: { autoweld: 1 } }, slot: -1, model: 'lamp' },
+  { id: 'autoweld', group: 'machine', cost: 6000, requires: { owns: ['semiauto'], ordersDone: 8 }, effects: { set: { autoweld: 1 } }, slot: -1, model: 'lamp' },
   // The mask.
   { id: 'lens', group: 'mask', cost: 400, requires: { owns: ['guild'] }, effects: { mul: { maskSee: 1.6, maskWear: 0.4 }, add: { maskWindow: 0.1 } }, slot: -1, model: 'lens' },
   { id: 'headlamp', group: 'mask', cost: 700, requires: { owns: ['guild'] }, effects: { mul: { torch: 1.8 } }, slot: -1, model: 'headlamp' },
