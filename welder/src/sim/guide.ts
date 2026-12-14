@@ -110,7 +110,7 @@ export function computeGuide(g: Game, out: Guide): Guide {
         const sr = b.seams[best];
         sr.pointAt(bestS, pt);
         out.target = 'seam';
-        out.hint = !reach ? (learning || c.reachMiss > 0 ? 'turn' : '') : early ? (sr.count > 0 ? 'gap' : 'strike') : '';
+        out.hint = !reach ? (learning || c.reachMiss > 0 ? 'turn' : '') : early ? (sr.count > 0 ? 'gap' : g.mask.down ? 'strike' : 'strikeMask') : '';
         out.x = pt.x;
         out.y = pt.y;
         out.z = pt.z;

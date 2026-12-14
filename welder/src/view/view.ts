@@ -92,6 +92,8 @@ export class View {
   private heatShown = 0;
   /** How far ahead of the rod the pacer runs (mm along the joint). */
   private paceOff = 10;
+  /** When the job was last handed over with E (a quick second E stays at the bench). */
+  private handedAt = -1e9;
   /** The warning under the gauges: what's shown, what wants to be, and for how long it has. */
   private warnShown = '';
   private warnWant = '';
@@ -355,13 +357,19 @@ export class View {
       else if (e.code === 'KeyR') this.game.queue({ type: 'newElectrode' });
       else if (e.code === 'KeyU' && !e.repeat) this.toggleCraft();
       else if (e.code === 'Backquote' && !e.repeat) this.ui.toggleDebug();
-      else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && this.game.player.stage === 'ready' && !this.ui.modal && !this.ui.endOpen) this.game.queue({ type: 'handOver' });
+      else if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && this.game.player.stage === 'ready' && !this.ui.modal && !this.ui.endOpen) {
+        this.game.queue({ type: 'handOver' });
+        this.handedAt = performance.now();
+      }
       else if (e.code === 'KeyE' && !e.repeat) {
         if (this.ui.map.isOpen) this.ui.map.close();
         else if (this.ui.craftOpen) this.ui.closeCraft();
         else if (this.ui.jobOpen) this.ui.closeJob();
         else if (this.ui.boardOpen) this.ui.closeBoard();
-        else if (this.rig.mode === 'station' || this.rig.mode === 'inspect') this.leaveBench();
+        // A second E right after the hand-over is the same E pressed twice, not a wish to walk off.
+        else if (this.rig.mode === 'station' || this.rig.mode === 'inspect') {
+          if (performance.now() - this.handedAt > 1200) this.leaveBench();
+        }
         else if (this.rig.mode === 'walk') this.interact();
       } else if (e.code === 'Escape' && this.ui.map.isOpen) this.ui.map.close();
       else if (e.code === 'Escape' && this.ui.settingsOpen) this.ui.closeSettings();
@@ -467,6 +475,7 @@ export class View {
     this.torch.has = false;
     this.rig.station();
     this.ui.muteHint(false);
+    this.ui.quiet = false;
     this.ui.setApprentice('');
     this.syncWorld();
     this.syncPile();
@@ -886,6 +895,7 @@ export class View {
     });
     b.on('handedOver', (e) => {
       if (e.bench === 'player') {
+        this.handedAt = performance.now();
         this.ui.clearStamp();
         this.flyCoins(e.pay);
         this.ui.toast(`${moneyHtml(e.pay, true)}  ${t('part.' + e.part)}` + (e.reqMet ? '' : ' · ' + t('pay.reqFail')));
@@ -1439,7 +1449,7 @@ export class View {
       this.lastStage = b.stage;
       this.lastCam = this.rig.mode;
       this.applyFocus();
-      this.ui.setCtrl(!this.started ? '' : this.rig.mode === 'walk' ? 'walk' : 'bench', g.mask.down);
+      this.ui.setCtrl(!this.started ? '' : this.rig.mode === 'walk' ? 'walk' : 'bench', g.mask.down, b.stage);
     }
 
     // Hover: highlight and the shelf tooltip.

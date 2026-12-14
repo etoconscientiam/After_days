@@ -156,7 +156,7 @@ export class UI {
   }
 
   /** Bottom strip: how to act in the current mode. At the bench, the mask and which way SPACE moves it. */
-  setCtrl(mode: string, maskDown: boolean): void {
+  setCtrl(mode: string, maskDown: boolean, stage = 'weld'): void {
     this.ctrl.style.display = mode ? 'flex' : 'none';
     if (!mode) return;
     if (mode === 'walk') {
@@ -168,7 +168,11 @@ export class UI {
     // Turning by hand is shown while the work doesn't turn by itself.
     const turn = this.game.autoTurn ? '' : `<span class="k">A/D</span><span class="k">W/S</span><span class="k">TAB</span><span>${t('ctrl.turn')}</span>`;
     const wheel = `<span class="k">${t('ctrl.wheel')}</span><span>${t('ctrl.height')}</span>`;
-    this.ctrl.innerHTML = `<span class="k">◉</span>${mask}<span>${maskDown ? '▲' : '▼'}</span><span class="k">SPACE</span>${wheel}${turn}<span class="k">E</span><span>${t('ctrl.leave')}</span>`;
+    // Only what works now: the mask and the arc's height while welding, turning while there is work in the hands.
+    const leave = `<span class="k">E</span><span>${t('ctrl.leave')}</span>`;
+    if (stage === 'weld') this.ctrl.innerHTML = `<span class="k">◉</span>${mask}<span>${maskDown ? '▲' : '▼'}</span><span class="k">SPACE</span>${wheel}${turn}${leave}`;
+    else if (stage === 'chip') this.ctrl.innerHTML = `${maskDown ? `${mask}<span>▲</span><span class="k">SPACE</span>` : ''}${turn}${leave}`;
+    else this.ctrl.innerHTML = leave;
   }
 
   get promptShown(): boolean {
@@ -701,14 +705,14 @@ export class UI {
     this.tourEl.style.top = y + 'px';
   }
 
-  /** Why a seam lost what it lost, each cause with the way to put it right, one per line. */
+  /** Why a seam lost most of what it lost, with the way to put it right. */
   private causes(seam: number): string {
     const b = this.game.player;
     const sr = b.seams[seam];
     const th = b.part?.thick ?? 1;
     const L = seamLosses(sr, th);
     const side = seamSides(sr, th);
-    const key: Record<string, string> = { tempo: 'cause.tempo.' + side.tempo, arc: 'cause.arc.' + side.arc, fusion: 'cause.fusion', hand: 'cause.hand', fit: 'cause.fit' };
+    const key: Record<string, string> = { tempo: 'cause.tempo.' + side.tempo, arc: 'cause.arc.' + side.arc, fusion: side.tempo === 'slow' ? 'cause.fusionArc' : 'cause.fusion', hand: 'cause.hand', fit: 'cause.fit' };
     // Losses can add up past the whole seam (it is then simply worthless): show them as shares of what was lost.
     const sum = L.tempo + L.arc + L.fusion + L.hand + L.fit;
     const k1 = sum > 1 ? 1 / sum : 1;
@@ -716,11 +720,16 @@ export class UI {
       .map((k) => ({ k, v: L[k] * k1 }))
       .filter((x) => x.v >= 0.03)
       .sort((x, y) => y.v - x.v);
-    return rows.map((x) => `<span class="cause">${t(key[x.k])} <em>−${Math.round(x.v * 100)}%</em></span>`).join('');
+    // The one that cost most (several at once read as a list of contradictions).
+    return rows.slice(0, 1).map((x) => `<span class="cause">${t(key[x.k])} <em>−${Math.round(x.v * 100)}%</em></span>`).join('');
   }
 
   /** A word or a sum that rises from a point on the work and fades (a chip's worth, a closed seam). */
+  /** The showcase: no sums rising from the work (they pile onto the grade over a part seen this close). */
+  quiet = false;
+
   popup(text: string, x: number, y: number, cls = ''): void {
+    if (this.quiet) return;
     const d = el('div', undefined, 'pop ' + cls);
     d.innerHTML = text;
     d.style.left = x + 'px';
@@ -877,14 +886,13 @@ export class UI {
     }
   }
 
-  /** The receipt as one line: base × seam × rod × name (× terms) = pay. */
+  /** The receipt as one line: base × seam (× the rod, the name, the terms where they count) = pay. The first
+   *  jobs only say what they pay: the sum comes once there is more than the seam to it. */
   receiptLine(r: Receipt): string {
-    const parts = [
-      `${t('rc.base')} ${moneyHtml(r.base)}`,
-      `${t('rc.seam')} ${r.seam.toFixed(2)}`,
-      `${t('rc.tier')} ×${r.tier.toFixed(1)}`,
-      `${t('rc.rep')} ×${r.rep.toFixed(2)}`,
-    ];
+    if (this.game.ordersDone < 2) return `${t('rc.pay')} <b>${moneyHtml(r.pay)}</b>`;
+    const parts = [`${t('rc.base')} ${moneyHtml(r.base)}`, `${t('rc.seam')} ${r.seam.toFixed(2)}`];
+    if (r.tier !== 1) parts.push(`${t('rc.tier')} ×${r.tier.toFixed(2)}`);
+    if (r.rep !== 1) parts.push(`${t('rc.rep')} ×${r.rep.toFixed(2)}`);
     if (r.req !== 1) parts.push(`${t('rc.req')} ×${r.req}`);
     return `${parts.join(' × ')} = <b>${moneyHtml(r.pay)}</b>${r.floor ? ` (${t('rc.min')})` : ''}`;
   }

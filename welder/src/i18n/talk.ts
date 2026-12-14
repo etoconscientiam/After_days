@@ -22,7 +22,7 @@ export const talkRu: Record<string, string> = {
   're.any.ok': 'Сойдёт.',
   're.any.bad': 'Ну и работа…',
 
-  'say.northerner.0': 'Лопата у шейки лопнула. Отец твой занят — может, ты?',
+  'say.northerner.0': 'Слышал про отца… Лопата у шейки лопнула. Возьмёшься?',
   'say.northerner.more': 'Земля мёрзлая, железо не держит.',
   're.northerner.good': 'Ишь ты. А говорили, мал ещё.',
   're.northerner.ok': 'Покопаю.',
@@ -173,7 +173,7 @@ export const talkEn: Record<string, string> = {
   're.any.ok': 'It will do.',
   're.any.bad': 'Some work…',
 
-  'say.northerner.0': 'The spade broke at the neck. Your father is busy — will you?',
+  'say.northerner.0': 'I heard about your father… The spade broke at the neck. Will you take it?',
   'say.northerner.more': 'Frozen ground. Iron won’t hold.',
   're.northerner.good': 'Well now. They said you were too young.',
   're.northerner.ok': 'I’ll dig.',

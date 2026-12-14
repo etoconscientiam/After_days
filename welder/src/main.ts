@@ -169,6 +169,7 @@ function boot(): void {
     sound.resume();
     view.showcase = true;
     view.ui.muteHint(true);
+    view.ui.quiet = true;
     game.showcase(SHOW_PART, 'keeper');
     view.start(true);
     pilot = new Autopilot();
@@ -191,7 +192,7 @@ function boot(): void {
     }
     if (showT >= SHOW_LEN + 0.35) {
       // Under the white: the workshop back to its first morning, and the story goes on from the white
-      // (the years, the winter, the name); its last flash opens the shift.
+      // (the mask taken off its nail); its last flash opens the shift.
       pilot = null;
       game.reset();
       applySettings();
@@ -200,7 +201,9 @@ function boot(): void {
       paused = true;
       sound.suspend();
       view.releaseInput();
-      const rest = ['years', 'winter', 'name'];
+      // Only the mask off the nail before the first job: the years and the winter come later in the shift
+      // (when the board opens, when the gate is brought), so the hands are on the arc within minutes.
+      const rest = ['name'];
       for (const c of rest) game.queue({ type: 'mark', flag: 'ch:' + c });
       const intro = new Intro({ chapters: rest, onDone: (fromWhite) => begin(fromWhite) });
       (window as unknown as { welderIntro: Intro }).welderIntro = intro;
@@ -213,7 +216,7 @@ function boot(): void {
   };
 
   // The rest of the story comes in chapters as the shift goes: the years when the town starts coming (the
-  // board opens), the winter when the gate is brought at night, the name when the gate goes on the bench.
+  // board opens), the winter when the gate is brought at night (the name, told at the start, is not again).
   // Each waits for a calm moment (nothing burning, nothing open) and is told once.
   const pending: { id: string; at: number }[] = [];
   const want = (id: string, delay: number) => {
