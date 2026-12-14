@@ -5,7 +5,7 @@ import { BALANCE } from './data/balance';
 import { View } from './view/view';
 import { Sound } from './audio/audio';
 import { serialize, restore, SaveData } from './sim/save';
-import { setLang, getLang, Lang } from './i18n';
+import { setLang, getLang, Lang, t } from './i18n';
 import { demoWeld } from './dev';
 import { installFrames, installCursors } from './view/frames';
 import { Intro } from './intro/intro';
@@ -13,7 +13,7 @@ import { figure } from './view/workshop';
 import { settings, onSettings } from './settings';
 import { Autopilot } from './sim/autopilot';
 import { SKIN } from './skin/default';
-import { emptyTorch } from './sim/weld';
+import { emptyTorch, nearestSeam } from './sim/weld';
 
 const SAVE_KEY = 'welder.save';
 const LANG_KEY = 'welder.lang';
@@ -147,22 +147,36 @@ function boot(): void {
   // and bought, a master's hand welding a kettle on this bench — then the arc's white, and under it the
   // workshop is put back as it is on the first morning.
   const SHOW_PART = 'kettle';
-  const SHOW_LEN = 11;
+  /** Seconds of work (the arc burning, the hammer going) before the white; the player's pauses don't count. */
+  const SHOW_LEN = 13;
+  /** However the player holds it, the showcase ends by then. */
+  const SHOW_MAX = 45;
   /** The showcase runs slowed down (sim seconds per real second), so the eye can follow the hand. */
   const SHOW_SLOW = 0.6;
   let pilot: Autopilot | null = null;
   let showT = 0;
+  let workT = 0;
+  let sayT = 0;
+  let showLmb = false;
+  let told = false;
   const pilotTorch = emptyTorch();
+  const aimTorch = emptyTorch();
+  const proj = { s: 0, d: 0, dist: 0, seam: -1 };
+  const guide = { press: false, seam: -1, s: 0, d: 0 };
   const veil = document.createElement('div');
   Object.assign(veil.style, { position: 'fixed', inset: '0', background: '#fff', opacity: '0', pointerEvents: 'none', zIndex: '999', transition: 'opacity 0.25s ease-in' });
   document.body.append(veil);
-  // Nothing the player does reaches the game while the master works.
+  // Nothing the player does reaches the game while the master works; the left button goes on the holder
+  // with the master's hand.
   const hold = (e: Event) => {
     if (!pilot) return;
+    if (e.type === 'pointerdown' && (e as PointerEvent).button === 0) showLmb = true;
+    if (e.type === 'pointerup' && (e as PointerEvent).button === 0) showLmb = false;
     e.stopPropagation();
     if (e.type === 'keydown' || e.type === 'wheel' || e.type === 'contextmenu') e.preventDefault();
   };
   for (const ev of ['keydown', 'keyup', 'pointerdown', 'pointerup', 'wheel', 'contextmenu'] as const) addEventListener(ev, hold, true);
+  addEventListener('blur', () => (showLmb = false));
   function showcase() {
     paused = false;
     sound.init(game);
@@ -173,10 +187,52 @@ function boot(): void {
     game.showcase(SHOW_PART, 'keeper');
     view.start(true);
     pilot = new Autopilot();
-    showT = 0;
+    pilot.guide = guide;
+    showT = workT = 0;
+    sayT = 1.2;
+    told = false;
+    showLmb = false;
   }
+  /** The player's cursor on the kettle's joint, for the master's hand to follow; a word now and then. */
+  const leadShowcase = (dt: number) => {
+    const p = pilot!;
+    view.aimAt(aimTorch);
+    guide.press = showLmb;
+    guide.seam = -1;
+    if (aimTorch.has) {
+      nearestSeam(game.player, aimTorch.x, aimTorch.y, aimTorch.z, p.at.seam, proj);
+      if (proj.seam >= 0 && proj.dist < 25) {
+        guide.seam = proj.seam;
+        guide.s = proj.s;
+        guide.d = proj.d;
+      }
+    }
+    sayT -= dt;
+    if (sayT > 0 || view.ui.saying) return;
+    const who = t('voice.father');
+    if (!told || (p.idle > 2.5 && p.idle < Autopilot.IDLE)) {
+      told = true;
+      view.ui.say(t('show.lead'), 5, who);
+      sayT = 9;
+      return;
+    }
+    const at = p.at;
+    const sr = game.player.seams[at.seam];
+    if (!guide.press || at.phase !== 'run' || !sr || guide.seam !== at.seam) return;
+    const ahead = sr.delta(at.s, guide.s);
+    if (ahead > 22) view.ui.say(t('show.fast'), 2.2, who);
+    else if (ahead < -15) view.ui.say(t('show.slow'), 2.2, who);
+    else return;
+    sayT = 6;
+  };
   const stepShowcase = (dt: number) => {
     showT += dt;
+    const b = game.player;
+    if (b.arc.lit || b.stage !== 'weld') workT += dt;
+    // The job done and looked over, a moment on it and the white.
+    if (b.stage === 'ready' && workT < SHOW_LEN - 1.6) workT = SHOW_LEN - 1.6;
+    if (showT > SHOW_MAX - 0.35) workT = SHOW_LEN;
+    leadShowcase(dt);
     acc += dt * SHOW_SLOW;
     while (acc >= STEP) {
       pilot!.step(game, pilotTorch);
@@ -186,11 +242,12 @@ function boot(): void {
     view.showDrive(pilotTorch, pilot!.nrm);
     view.render(dt);
     sound.update(game);
-    if (showT >= SHOW_LEN && veil.style.opacity === '0') {
+    if (workT >= SHOW_LEN && veil.style.opacity === '0') {
+      showT = SHOW_LEN;
       veil.style.transition = 'opacity 0.25s ease-in';
       veil.style.opacity = '1';
     }
-    if (showT >= SHOW_LEN + 0.35) {
+    if (workT >= SHOW_LEN && showT >= SHOW_LEN + 0.35) {
       // Under the white: the workshop back to its first morning, and the story goes on from the white
       // (the years, the winter, the name); its last flash opens the shift.
       pilot = null;

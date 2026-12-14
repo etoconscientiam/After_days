@@ -154,7 +154,7 @@ export class View {
   /** Framing the joint at hand: which joint (stage, part, seam), the lean toward it, and when it was asked. */
   private frameKey = '';
   private frameK = 0;
-  private frameWait = 0;
+  private frameWait = -1;
   private frameCam = new THREE.PerspectiveCamera();
   private frameC = new THREE.Vector3();
   private leanAt = new THREE.Vector3();
@@ -766,6 +766,11 @@ export class View {
     out.x = this.v3b.x;
     out.y = this.v3b.y;
     out.z = this.v3b.z;
+  }
+
+  /** The cursor on the job (part-local mm), for the showcase where the player's hand goes with the master's. */
+  aimAt(out: TorchIn): void {
+    this.aimOnPart(out);
   }
 
   /** The world point under the cursor at the bench (the job, or anything else in the room), for zooming. */
@@ -1426,12 +1431,13 @@ export class View {
     this.frameWait -= dt;
     if (this.frameWait > 0) return;
     this.frameWait = -1;
+    const sr = b.seams[seam];
+    if (!sr) return;
     // Measure the joint from where the head stands upright (as it would be without any lean).
     const cam = this.rig.cam, fc = this.frameCam;
     fc.copy(cam);
     this.rig.restPos(fc.position);
     fc.updateMatrixWorld(true);
-    const sr = b.seams[seam];
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     this.frameC.set(0, 0, 0);
     const N = 12;
@@ -1509,7 +1515,7 @@ export class View {
       this.lastStage = b.stage;
       this.lastCam = this.rig.mode;
       this.applyFocus();
-      this.ui.setCtrl(!this.started ? '' : this.rig.mode === 'walk' ? 'walk' : 'bench', g.mask.down, b.stage);
+      this.ui.setCtrl(!this.started || this.showcase ? '' : this.rig.mode === 'walk' ? 'walk' : 'bench', g.mask.down, b.stage);
     }
 
     // Hover: highlight and the shelf tooltip.
@@ -1951,7 +1957,7 @@ export class View {
     else this.ui.placeCursor(this.mouse.x, this.mouse.y, this.started && this.mouse.in && !this.ui.modal && !overJob);
     this.ui.placePrompt(this.cssW / 2, this.cssH / 2 + 12 * this.scale);
     // Walking: the prompt under the crosshair already says it; don't repeat it over the bench.
-    this.ui.muteHint(this.rig.mode === 'walk' && this.ui.promptShown);
+    this.ui.muteHint(this.showcase || (this.rig.mode === 'walk' && this.ui.promptShown));
     if (!this.ui.hintVisible) return;
     let w: THREE.Vector3 | null = null;
     if (this.rig.mode === 'walk') {
