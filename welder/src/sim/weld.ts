@@ -118,6 +118,8 @@ export class Bench {
   /** The kind of rod in the holder (data/electrodes.ts), and how long each kind burnt on this job (the receipt). */
   rod = 'plain';
   rodTime: Record<string, number> = {};
+  /** Seconds the hammer has been held down since its last knock (held, it keeps knocking along the bead). */
+  chipHold = 0;
 
   constructor(id: BenchId) {
     this.id = id;
@@ -310,7 +312,17 @@ export function stepBench(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
       break;
     case 'chip':
       if (ctx.stats.autoChip > 0) autoChip(b, ctx);
-      else if (inp.press && !b.prevPress) hammer(b, inp, ctx);
+      else if (inp.press && !b.prevPress) {
+        b.chipHold = 0;
+        hammer(b, inp, ctx);
+      } else if (inp.press) {
+        // Held down and drawn along the bead, the hammer knocks on its own, a little slower than clicks.
+        b.chipHold += dt;
+        if (b.chipHold >= BALANCE.chip.holdEvery) {
+          b.chipHold = 0;
+          hammer(b, inp, ctx, true);
+        }
+      }
       break;
     case 'inspect':
       b.timer -= dt;
@@ -710,11 +722,13 @@ function checkDone(b: Bench, ctx: WeldCtx): void {
   ctx.bus.emit('weldDone', { bench: b.id });
 }
 
-function hammer(b: Bench, inp: TorchIn, ctx: WeldCtx): void {
+function hammer(b: Bench, inp: TorchIn, ctx: WeldCtx, held = false): void {
   if (b.hammerCd > 0 || !inp.has) return;
-  b.hammerCd = BALANCE.chip.cooldown;
   nearestSeam(b, inp.x, inp.y, inp.z, -1, proj);
   const reach = ctx.stats.chipRadiusMul;
+  // A held hammer only comes down where there is slag in reach (no clanging on bare metal on its own).
+  if (held && (proj.seam < 0 || proj.dist > BALANCE.chip.radius * reach || !(b.seams[proj.seam].slag[b.seams[proj.seam].cellAt(proj.s)] > 0))) return;
+  b.hammerCd = BALANCE.chip.cooldown;
   if (proj.seam < 0 || proj.dist > BALANCE.chip.radius * reach) {
     ctx.bus.emit('hammerMiss', { bench: b.id, x: inp.x, y: inp.y, z: inp.z, onMetal: true });
     return;

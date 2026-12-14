@@ -43,6 +43,9 @@ const TOUR: { key: string; at: [number, number, number]; glow: string }[] = [
 const FREE_R = 0.4;
 /** How far the head leans toward the arc while welding (fraction of the way). */
 const LEAN = 0.38;
+/** The joint at hand fills this share of the picture's height (leaning in toward it), at most FRAME_MAX of the way. */
+const FRAME = 0.3;
+const FRAME_MAX = 0.42;
 
 /**
  * Everything the player sees, from one station at the bench (Dish Pit style). Reads sim state each frame,
@@ -148,6 +151,12 @@ export class View {
   private stagesT = 0;
   private modalCursor = false;
   private leanT = 0;
+  /** Framing the joint at hand: which joint (stage, part, seam), the lean toward it, and when it was asked. */
+  private frameKey = '';
+  private frameK = 0;
+  private frameWait = 0;
+  private frameCam = new THREE.PerspectiveCamera();
+  private frameC = new THREE.Vector3();
   private leanAt = new THREE.Vector3();
   private zoomP = new THREE.Vector3();
   private whyT = 0;
@@ -1393,6 +1402,57 @@ export class View {
     }
   }
 
+  /**
+   * A small joint is hard to hit from where one stands: lean in until the joint at hand (the next to weld,
+   * the one with slag) fills a good part of the picture. Decided once per joint, between beads (never while
+   * the arc burns or the button is held, so the aim never moves under the hand), after the work has turned.
+   * The lean runs along the line of sight to the joint, so it stays where it is on screen and only grows.
+   */
+  private frameJoint(dt: number): void {
+    const g = this.game, b = g.player;
+    const seam = g.guide.seam;
+    const on = !!this.part && this.rig.mode === 'station' && (b.stage === 'weld' || b.stage === 'chip') && seam >= 0 && !this.showcase;
+    const key = on ? `${b.stage}:${b.order?.uid}:${seam}` : '';
+    if (key !== this.frameKey) {
+      this.frameKey = key;
+      this.frameWait = key ? 0.35 : -1;
+      if (!key && this.frameK > 0) {
+        this.frameK = 0;
+        if (this.rig.mode === 'station') this.rig.lean(null, 0);
+      }
+    }
+    if (this.frameWait < 0) return;
+    if (b.arc.lit || this.lmb || b.rotT) return;
+    this.frameWait -= dt;
+    if (this.frameWait > 0) return;
+    this.frameWait = -1;
+    // Measure the joint from where the head stands upright (as it would be without any lean).
+    const cam = this.rig.cam, fc = this.frameCam;
+    fc.copy(cam);
+    this.rig.restPos(fc.position);
+    fc.updateMatrixWorld(true);
+    const sr = b.seams[seam];
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    this.frameC.set(0, 0, 0);
+    const N = 12;
+    for (let i = 0; i < N; i++) {
+      sr.pointAt((sr.len * i) / (N - 1), this.pt);
+      const w = this.p2w(this.pt.x, this.pt.y, this.pt.z, this.v3d);
+      this.frameC.add(w);
+      const p = w.project(fc);
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      y0 = Math.min(y0, p.y);
+      y1 = Math.max(y1, p.y);
+    }
+    this.frameC.multiplyScalar(1 / N);
+    // Extent in picture heights (NDC spans 2).
+    const size = Math.max(((x1 - x0) / 2) * (this.cssW / this.cssH), (y1 - y0) / 2);
+    const k = Math.max(0, Math.min(FRAME_MAX, 1 - size / FRAME));
+    this.frameK = k;
+    this.rig.lean(k > 0.02 ? this.frameC : null, k);
+  }
+
   private applyFocus(): void {
     const f = this.game.guide;
     const key = this.tour >= 0 ? TOUR[this.tour].glow : f.target === 'shelf' ? 'craft' : f.target === 'door' ? 'done' : f.target;
@@ -1574,13 +1634,15 @@ export class View {
         this.bead.addStray(p, n, 2.4 + 1.4 * r.next());
       }
     } else this.strayAcc = 0.07;
+    this.frameJoint(dt);
     // Lean in over the work while the arc burns; straighten up a moment after it goes out.
-    // Not under the mask: the view must stay put there, the aim on the seam.
-    if (lit && this.rig.mode === 'station' && !g.mask.down) {
+    // Not under the mask: the view must stay put there, the aim on the seam. Not when the joint is framed.
+    if (this.frameK > 0) this.leanT = 0;
+    else if (lit && this.rig.mode === 'station' && !g.mask.down) {
       if (this.leanT <= 0) this.leanAt.copy(this.lastSurf);
       this.leanT = 1.4;
       this.rig.lean(this.leanAt, LEAN);
-    } else if (this.leanT > 0 && !g.mask.down) {
+    } else if (this.leanT > 0 && !g.mask.down && this.frameK <= 0) {
       this.leanT -= dt;
       if (this.leanT <= 0 && this.rig.mode === 'station') this.rig.lean(null, 0);
     }

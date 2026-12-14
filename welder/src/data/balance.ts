@@ -110,6 +110,8 @@ export const BALANCE = {
   chip: {
     radius: 12,
     cooldown: 0.09,
+    /** Held down, a knock every this many seconds. */
+    holdEvery: 0.16,
     chunkMin: 4,
     chunkMax: 11,
     inspectTime: 1.7,

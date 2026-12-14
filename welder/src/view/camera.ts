@@ -102,6 +102,11 @@ export class CameraRig {
     this.applyOff();
   }
 
+  /** Where the head stands at the bench without the lean (the wheel zoom included). */
+  restPos(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.eye).add(this.zoomOff);
+  }
+
   get zoomed(): boolean {
     return this.zoomOff.lengthSq() > 1e-4;
   }

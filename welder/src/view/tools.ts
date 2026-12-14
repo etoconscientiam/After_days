@@ -55,13 +55,14 @@ export class Tools {
    */
   k = 1.8;
   lastD = 0;
-  /** The enlargement at this distance from the eye: full far off, life size when the camera leans in close. */
+  /** The enlargement at this distance from the eye: full far off, smaller as the head leans in, so the fist
+   *  keeps about its size on screen and never swallows the joint seen close. */
   private kAt(cam: THREE.Camera, at: THREE.Vector3): number {
     const d = cam.position.distanceTo(at);
     this.lastD = d;
-    // Full enlargement at the usual bench distance (~0.93 m), life size by the time the eye leans in (0.7 m).
-    const t = Math.min(1, Math.max(0, (d - 0.7) / 0.22));
-    return 1 + (this.k - 1) * t * t * (3 - 2 * t);
+    // Full enlargement at the usual bench distance (~0.93 m), under life size by the time the eye is close (0.45 m).
+    const t = Math.min(1, Math.max(0, (d - 0.45) / 0.47));
+    return 0.75 + (this.k - 0.75) * t * t * (3 - 2 * t);
   }
   private tmp = new THREE.Vector3();
   private q = new THREE.Quaternion();
@@ -223,6 +224,13 @@ export class Tools {
       const x = this.tE.copy(this.hArm).applyQuaternion(cam.quaternion);
       if (x.dot(normal) < 0.3) x.addScaledVector(normal, 0.3 - x.dot(normal));
       x.normalize();
+      // Kept off the line of sight: a face turned to the eye would send the arm straight at the camera, over
+      // the work. In view space the arm always leaves to the right and only partly toward the eye.
+      const v = this.tZ.copy(x).applyQuaternion(this.qi.copy(cam.quaternion).invert());
+      if (v.x < 0.7) v.x = 0.7;
+      if (v.z > 0.45) v.z = 0.45;
+      x.copy(v.normalize()).applyQuaternion(cam.quaternion);
+      if (x.dot(normal) < 0.05) x.addScaledVector(normal, 0.05 - x.dot(normal)).normalize();
       const y = this.tH.copy(this.hShaft).applyQuaternion(cam.quaternion);
       y.addScaledVector(x, -y.dot(x)).normalize();
       this.q.setFromRotationMatrix(this.mB.makeBasis(x, y, this.tZ.crossVectors(x, y)));
