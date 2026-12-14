@@ -185,7 +185,7 @@ const EXCLUDED = [
   ['Прямая загрузка палитр с Lospec', 'Сеть артефакта закрыта для сторонних сайтов. Обходим встроенным набором и импортом файлов.'],
   ['Нейросетевая карта глубины для фото', 'Модели вроде Depth Anything слишком тяжёлые для страницы. Для фото — глубина по яркости и ручной кисти.']
 ];
-const DONE = new Set(['shoreanim', 'cycle', 'particles', 'variants', 'gradmap', 'palettes', 'clpalette', 'video', 'ditherplus', 'elements', 'mobile']);
+const DONE = new Set(['shoreanim', 'cycle', 'particles', 'variants', 'gradmap', 'palettes', 'clpalette', 'video', 'ditherplus', 'elements', 'mobile', 'share', 'tempdither', 'glitchplus', 'lights', 'crt', 'elpath', 'stamps', 'retrohw']);
 const NEW = new Set(['share', 'retrohw', 'elpath', 'stamps', 'xdog', 'ascii', 'title', 'compare', 'clelements', 'audio', 'morph', 'easing', 'pencil', 'mobileui']);
 
 // Рейтинг = (крутость + важность) ÷ вес затрат. Вес мягче линейного, чтобы большие, но сильные вещи не тонули.

@@ -252,9 +252,22 @@ details.sub>div{padding:0 10px 10px;display:flex;flex-direction:column;gap:8px}
 .elctl select{padding:4px 6px;min-width:0}
 .elsel{position:absolute;border:1px dashed #fff;box-shadow:0 0 0 1px rgba(12,16,15,.7);border-radius:3px;pointer-events:none;z-index:3;box-sizing:border-box}
 .elsel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.elpathline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
+.elpathline polyline{stroke:#fff;stroke-width:1.5;stroke-dasharray:4 3;filter:drop-shadow(0 0 1px rgba(12,16,15,.9))}
+.pathpt{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:4px;background:#fff;color:#0c100f;font:600 10px/18px ui-monospace,monospace;text-align:center;box-shadow:0 0 0 2px rgba(12,16,15,.7);cursor:move;touch-action:none;z-index:5;user-select:none}
+.pathpt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.elx>summary{cursor:pointer;font-size:12px;color:var(--muted);padding:2px 0}
+.elx[open]>summary{margin-bottom:6px}
+.elx .hint{margin:4px 0 0}
+.elpath{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:6px;font-size:12px;color:var(--muted)}
+.elpath select{padding:4px 6px;min-width:0}
+.elpath label{display:flex;align-items:center;gap:6px}
+.elload .plus{display:grid;place-items:center;width:64px;height:64px;border:1px dashed var(--line-2);border-radius:4px;font-size:26px;color:var(--muted)}
+#elsMine{margin-top:6px}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--warm);transition:width .15s}
-.modal img{max-width:100%;max-height:60vh;image-rendering:pixelated;align-self:center;border-radius:4px}
+.modal img,.modal video{max-width:100%;max-height:60vh;image-rendering:pixelated;align-self:center;border-radius:4px}
+.modal [hidden]{display:none}
 .phead{position:sticky;top:0;z-index:4;background:var(--surface);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;padding:10px 12px 0}
 .styles{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
 .styles button{all:unset;cursor:pointer;flex:none;padding:5px 10px;border-radius:999px;border:1px solid var(--line-2);font-size:12px;color:var(--muted);white-space:nowrap}
@@ -278,6 +291,11 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
 .lamp{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #fff3c4;box-shadow:0 0 0 2px rgba(12,16,15,.6),0 0 18px 4px rgba(255,220,140,.45);cursor:move;touch-action:none;z-index:4}
 .lamp::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff3c4}
 .lamp:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.lamp.lampx{width:22px;height:22px;margin:-11px 0 0 -11px;display:grid;place-items:center;font:600 11px/1 var(--mono,ui-monospace,monospace);color:#0c100f;background:rgba(255,255,255,.85);box-shadow:0 0 0 2px rgba(12,16,15,.6),0 0 12px 3px rgba(255,255,255,.3);border-width:3px}
+.lamp.lampx::after{content:none}
+.lhead{grid-template-columns:18px 18px minmax(0,1fr) 34px 30px}
+.lnum{font:600 12px/1 ui-monospace,monospace;color:var(--muted);text-align:center}
+.lctl label:last-child{grid-column:auto;grid-template-columns:auto minmax(0,1fr) 34px}
 @media (max-width:719px){
   .tg.end{margin-left:0}
   html,body{height:auto}
@@ -341,6 +359,7 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
           <div class="lamp" id="lamp" hidden tabindex="0" role="button" aria-label="Лампа: перетащите или двигайте стрелками"></div>
           <div class="lamp emitter" id="emitter" hidden tabindex="0" role="button" aria-label="Источник частиц: перетащите или двигайте стрелками"></div>
           <div class="elsel" id="elSel" hidden tabindex="0" role="button" aria-label="Выбранный элемент"></div>
+          <svg class="elpathline" id="elPath" hidden viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" vector-effect="non-scaling-stroke"/></svg>
         </div>
         <div class="drop" id="dropHint" hidden>Отпустите картинку, видео или файл палитры</div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -541,6 +560,21 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             <div class="line" id="origFix" hidden><button class="btn small" id="origFixBtn">Выключить тонировку и цветокоррекцию</button></div>
           </div>
         </section>
+        <section class="sec" id="secRetro">
+          <h2><span class="n o">▣</span>Ретро-железо</h2>
+          <div class="body">
+            <select id="retroSel" data-bind="retro.mode" data-stage="C" aria-label="Ограничения ретро-железа">
+              <option value="off">Нет — палитра и дизеринг как выше</option>
+              <option value="zx">ZX Spectrum — 2 цвета на клетку 8×8</option>
+              <option value="c64">Commodore 64 — широкие пиксели, 4 цвета на клетку</option>
+              <option value="nes">NES — 4 цвета на блок 16×16</option>
+              <option value="gb">Game Boy — 4 оттенка зелёного</option>
+              <option value="cga1">CGA — чёрный, голубой, пурпурный, белый</option>
+              <option value="cga0">CGA — чёрный, зелёный, красный, жёлтый</option>
+            </select>
+            <p class="hint" id="retroHint"></p>
+          </div>
+        </section>
         <section class="sec">
           <h2><span class="n">5</span>Дизеринг</h2>
           <div class="body">
@@ -558,6 +592,14 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             </select>
             <div class="row" data-r="dither.strength,Сила,0,1,0.01,pct100,C"></div>
             <p class="hint" id="ditherHint"></p>
+            <div class="row" data-r="dither.boil,Кипение,0,1,0.01,pct100,C"></div>
+            <div class="seg" id="boilSeg" role="group" aria-label="Как кипит узор">
+              <button data-boil="shift">сдвиг узора</button>
+              <button data-boil="noise">шум</button>
+              <button data-boil="wave">волна</button>
+            </div>
+            <div class="row" data-r="dither.boilEvery,Кадров на смену,1,4,1,int,C"></div>
+            <p class="hint" id="boilHint"></p>
           </div>
         </section>
         <section class="sec">
@@ -588,6 +630,21 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             <p class="hint">Рисуется при увеличении: каждый пиксель остаётся квадратной ячейкой, меняется только её рамка. Виден, когда пиксель на экране крупнее 3 точек.</p>
           </div>
         </section>
+        <section class="sec" id="secCrt">
+          <h2><span class="n o">▭</span>Экран CRT</h2>
+          <div class="body">
+            <div class="line"><input type="checkbox" id="crtCb" data-bind="crt.on" data-stage="D"><label for="crtCb">Как на кинескопе</label></div>
+            <div class="seg" id="crtSeg" role="group" aria-label="Маска люминофора">
+              <button data-crt="aperture">решётка</button><button data-crt="slot">щелевая</button><button data-crt="shadow">теневая</button>
+            </div>
+            <div class="row" data-r="crt.maskAmt,Маска,0,1,0.01,pct100,D"></div>
+            <div class="row" data-r="crt.glow,Свечение,0,1,0.01,pct100,D"></div>
+            <div class="row" data-r="crt.flicker,Мерцание,0,1,0.01,pct100,D"></div>
+            <div class="row" data-r="crt.roll,Бегущая полоса,0,1,0.01,pct100,D"></div>
+            <div class="row" data-r="crt.cable,Плохой кабель,0,1,0.01,pct100,D"></div>
+            <p class="hint" id="crtHint"></p>
+          </div>
+        </section>
       </div>
 
       <!-- ===== СВЕТ ===== -->
@@ -600,6 +657,9 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
               <input type="color" id="lightColor" data-bind="light.color" data-stage="C" aria-label="Цвет света">
             </div>
             <p class="hint">Кружок на кадре — это лампа. Тащите его, пока открыта вкладка «Свет».</p>
+            <div class="seg" id="lightTypeSeg" role="group" aria-label="Тип главной лампы">
+              <button data-lt="point">точка</button><button data-lt="cone">конус</button><button data-lt="strip">неон-полоса</button><button data-lt="window">окно</button>
+            </div>
             <div class="row" data-r="light.x,Лампа X,-0.2,1.2,0.01,pct100,C"></div>
             <div class="row" data-r="light.y,Лампа Y,-0.2,1.2,0.01,pct100,C"></div>
             <div class="row" data-r="light.power,Сила,0,3,0.01,x2,C"></div>
@@ -612,7 +672,19 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             </div>
             <div class="row" data-r="light.shadowTint,Окраска теней,0,1,0.01,pct100,C"></div>
             <div class="row" data-r="light.relief,Объём,0,1.5,0.01,pct100,C"></div>
+            <div class="row" data-r="light.angle,Направление,0,359,1,deg,C"></div>
+            <div class="row" data-r="light.spread,Ширина,0.05,1,0.01,pct100,C"></div>
+            <div class="row" data-r="light.flicker,Мерцание,0,1,0.01,pct100,C"></div>
+            <p class="hint" id="lightTypeHint"></p>
             <p class="hint">«Объём» достраивает рельеф по яркости картинки: края предметов ловят свет со стороны лампы.</p>
+          </div>
+        </section>
+        <section class="sec" id="secLights">
+          <h2><span class="n o">✺</span>Ещё лампы</h2>
+          <div class="body">
+            <div class="line" style="justify-content:space-between"><span class="hint" id="lightsCount"></span><button class="btn small" id="lightAdd">+ Лампа</button></div>
+            <div class="elslist" id="lightsList"></div>
+            <p class="hint">До трёх ламп в добавок к главной: холодный экран, неон с улицы, пятно света из окна. Каждую можно тащить по кадру — кружок с номером. Тени и «остальной кадр» — общие, настраиваются выше.</p>
           </div>
         </section>
         <section class="sec">
@@ -681,6 +753,19 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             <div class="row" data-r="fx.dead,Битые пиксели,0,1,0.01,pct100,E"></div>
           </div>
         </section>
+        <section class="sec" id="secGlitch2">
+          <h2><span class="n o">◈</span>Зеркала, разрывы, дрожь</h2>
+          <div class="body">
+            <div class="seg" id="mirrorSeg" role="group" aria-label="Зеркало">
+              <button data-mir="off">нет</button><button data-mir="h">лево → право</button><button data-mir="v">верх → низ</button><button data-mir="quad">четыре</button><button data-mir="kaleido">калейдоскоп</button>
+            </div>
+            <div class="row" data-r="fx.spiral,Спираль,0,1,0.01,pct100,E"></div>
+            <div class="row" data-r="fx.png,Битый PNG,0,1,0.01,pct100,E"></div>
+            <div class="row" data-r="fx.tear,Разрыв по диагонали,0,1,0.01,pct100,E"></div>
+            <div class="row" data-r="fx.shake,Дрожь кадра,0,1,0.01,pct100,E"></div>
+            <p class="hint">Зеркала собирают кадр из половинок или клиньев калейдоскопа. «Битый PNG» — полосы со сдвигом и перепутанными каналами, как у файла с повреждёнными байтами. Разрыв и битый PNG вспыхивают вместе с глитчем, дрожь трясёт и покачивает весь кадр — в анимации каждый кадр свой.</p>
+          </div>
+        </section>
         <section class="sec">
           <h2><span class="n o">░</span>Зерно и палитра</h2>
           <div class="body">
@@ -739,6 +824,8 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
             </div>
             <p class="hint">Пиксельные анимации поверх кадра: звёзды, магия, огоньки. Нажмите на плитку — элемент появится в кадре; двигайте его мышью прямо на картинке, стрелками или удаляйте клавишей Delete. Все элементы замыкаются в цикл — GIF и видео крутятся без шва.</p>
             <div class="elgal" id="elsGallery" role="group" aria-label="Добавить элемент"></div>
+            <div class="elgal" id="elsMine" role="group" aria-label="Свои спрайты"></div>
+            <input type="file" id="spriteFile" accept="image/png,image/gif,image/webp,.png,.gif,.webp" hidden>
             <div class="line" style="justify-content:space-between"><h3 style="margin:0">В кадре <span class="hint" id="elsCount"></span></h3><button class="btn small" id="elsClear">Убрать все</button></div>
             <div class="elslist" id="elsList"></div>
           </div>
@@ -898,6 +985,8 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
       <dt>двойной щелчок по дорожке</dt><dd>новый ключ; ключи тянутся вбок</dd>
       <dt>колесо · + · − · 0</dt><dd>масштаб · вписать</dd>
       <dt>элемент: тянуть · стрелки · Delete</dt><dd>двигать (⇧ — по 5 пикселей) · удалить; на вкладке «Эффекты»</dd>
+      <dt>квадратики 1…5 на кадре</dt><dd>точки пути выбранного элемента: тянуть или стрелки</dd>
+      <dt>кружки 2…4 на кадре</dt><dd>дополнительные лампы на вкладке «Свет»</dd>
       <dt>тянуть кадр</dt><dd>двигать увеличенную картинку (или средней кнопкой)</dd>
       <dt>щелчок по числу</dt><dd>ввести значение с клавиатуры</dd>
       <dt>двойной щелчок по названию</dt><dd>сбросить ползунок</dd>
@@ -911,9 +1000,22 @@ input[type=color]::-moz-color-swatch{border:0;border-radius:4px}
 <div class="modal" id="saveModal" hidden>
   <div class="card">
     <strong id="saveTitle">Сохранение</strong>
-    <p class="hint">В этом просмотре скачивание недоступно. Нажмите на картинку правой кнопкой (на телефоне — удерживайте) и выберите «Сохранить изображение».</p>
-    <img id="saveImg" alt="Готовый PNG">
+    <p class="hint" id="saveHow">В этом просмотре скачивание недоступно. Нажмите на картинку правой кнопкой (на телефоне — удерживайте) и выберите «Сохранить изображение».</p>
+    <img id="saveImg" alt="Готовый файл">
+    <video id="saveVid" controls playsinline loop muted hidden></video>
     <button class="btn" id="saveClose">Закрыть</button>
+  </div>
+</div>
+<div class="modal" id="shareModal" hidden>
+  <div class="card" role="dialog" aria-labelledby="shareHead">
+    <strong id="shareHead">Файл готов</strong>
+    <p class="hint" id="shareTitle"></p>
+    <div class="line">
+      <button class="btn primary" id="shareGo">Поделиться…</button>
+      <button class="btn" id="shareSave">Сохранить</button>
+      <button class="btn" id="shareClose">Закрыть</button>
+    </div>
+    <p class="hint">«Поделиться» открывает меню телефона: Telegram, Instagram, «Сохранить в Фото», AirDrop.</p>
   </div>
 </div>
 
@@ -941,11 +1043,13 @@ const DEFAULTS = {
   pix: { method: 'avg', sharpen: 0.3, space: 'oklab', look: 'none', lookStrength: 0.5 },
   palette: { method: 'gnet', colors: 22, levels: '4', custom: '#0f1416 #1b2428 #263238 #3b4a4f #4a5a55 #5d6b60 #75806f #8e967f #a7ab8e #c2c3a0 #b8bb6a #9ea54c #d4c06a #b39a3a #a07c45 #7a5a33 #4e3a26 #e2dcb0', customName: '' },
   gmap: { on: false, preset: 'nv', stops: ['#020604', '#0b2a14', '#2f7a3a', '#8fdc7a', '#e4ffd0'], amount: 1 },
-  dither: { type: 'bayer4', strength: 0.3 },
+  dither: { type: 'bayer4', strength: 0.3, boil: 0, boilMode: 'shift', boilEvery: 1 },
+  retro: { mode: 'off' },
   clean: 'soft',
   outline: { on: false, threshold: 56 },
   light: { on: false, x: 0.3, y: 0.24, z: 0.3, color: '#f2d589', power: 1.3, radius: 0.85, ambient: 0.6,
-           shadowColor: '#3a4d7a', shadowTint: 0.45, relief: 0.4, rays: 0, rayLen: 0.6, dust: 0 },
+           shadowColor: '#3a4d7a', shadowTint: 0.45, relief: 0.4, rays: 0, rayLen: 0.6, dust: 0,
+           type: 'point', angle: 90, spread: 0.5, flicker: 0, extra: [] },
   glow: { bloom: 0, threshold: 0.72, radius: 3 },
   fog: { amount: 0, horizon: 0.55, color: '#93a092' },
   tone: { shadows: '#24345a', shadowsAmt: 0, highlights: '#ecd9a0', highlightsAmt: 0 },
@@ -957,7 +1061,9 @@ const DEFAULTS = {
   parts: { on: false, type: 'rain', amount: 0.5, size: 1, speed: 0.5, wind: 10, color: '#9fb3c8', ex: 0.72, ey: 0.62, toPal: true, seed: 7 },
   els: { on: true, toPal: false, list: [] },
   fx: { ca: 0, caMode: 'radial', shift: 0, bands: 0, blocks: 0, sort: 0, sortThr: 0.55, sortDir: 'h',
-        vhs: 0, vhsPos: 0.72, dead: 0, grain: 0, grainColor: false, toPalette: false, seed: 3011 },
+        vhs: 0, vhsPos: 0.72, dead: 0, grain: 0, grainColor: false, toPalette: false, seed: 3011,
+        mirror: 'off', spiral: 0, png: 0, shake: 0, tear: 0 },
+  crt: { on: false, mask: 'aperture', maskAmt: 0.6, glow: 0.35, flicker: 0, roll: 0, cable: 0 },
   shore: {
     on: true, time: '03:11', battery: 64, rec: true, notif: 3, opacity: 0.78,
     show: { corners: true, time: true, battery: true, blik: true },
@@ -2337,6 +2443,31 @@ function boxBlur(src, W, H, r, chans) {
 const normCol = (hex, fb) => { const c = parseColor(hex) || parseColor(fb); const m = Math.max(c[0], c[1], c[2], 1); return [c[0] / m, c[1] / m, c[2] / m]; };
 const lumNorm = (hex, fb) => { const c = parseColor(hex) || parseColor(fb); const l = Math.max(8, 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]); return [Math.min(2.2, c[0] / l), Math.min(2.2, c[1] / l), Math.min(2.2, c[2] / l)]; };
 
+/* Лампы: главная (с лучами) и до трёх дополнительных. Типы: точка, конус, неоновая полоса, окно.
+   Каждая даёт свою долю света; тени и «остальной кадр» общие. Мерцание меняет силу по кадрам. */
+const LIGHT_TYPES = { point: 'точка', cone: 'конус', strip: 'неон-полоса', window: 'окно' };
+const MAX_LIGHTS = 3;
+const lightFlickerOn = () => S.light.on && (S.light.flicker > 0 || (S.light.extra || []).some(l => l.on !== false && l.flicker > 0));
+function flickerK(amount, seed) {
+  if (!(amount > 0)) return 1;
+  const fc = KEYS_READY ? frameCtx() : { i: 0, n: 1 }, i = fc.n ? ((fc.i % fc.n) + fc.n) % fc.n : fc.i, h = hash2(i, 7, seed), h2 = hash2(i >> 1, 9, seed);
+  // неон: редкие глубокие провалы; лампа: лёгкая дрожь
+  return 1 - amount * (h < 0.16 ? 0.8 + 0.2 * h2 : h2 * 0.22);
+}
+function lightList(W, H) {
+  const L = S.light, D = Math.max(W, H), list = [];
+  const mk = (l, seed) => {
+    const t = LIGHT_TYPES[l.type] ? l.type : 'point', a = (+l.angle || 0) * Math.PI / 180, sp = clamp(+l.spread || 0.5, 0.05, 1);
+    const o = { t, x: l.x * W, y: l.y * H, c: normCol(l.color, '#f2d589'), p: (+l.power || 0) * flickerK(l.flicker, seed), rad: (+l.radius || 0.5) * D * 0.5, ax: Math.cos(a), ay: Math.sin(a) };
+    if (t === 'cone') { const h = sp * Math.PI / 2; o.c0 = Math.cos(Math.min(Math.PI * 0.98, h * 1.2)); o.c1 = Math.cos(h * 0.8); }
+    if (t === 'strip') o.half = sp * D * 0.3;
+    if (t === 'window') { o.hw = o.rad * (0.25 + sp * 0.6); o.hh = o.rad * 0.5; o.sh = clamp(Math.tan(a - Math.PI / 2), -1.5, 1.5); o.soft = Math.max(1.5, o.rad * 0.22); }
+    return o;
+  };
+  list.push(mk(L, 101));
+  (L.extra || []).forEach((l, i) => { if (l.on !== false) list.push(mk(l, 211 + i * 97)); });
+  return list;
+}
 function applyLight(buf, W, H) {
   const L = S.light, D = Math.max(W, H);
   const lx = L.x * W, ly = L.y * H, lc = normCol(L.color, '#f2d589');
@@ -2351,23 +2482,48 @@ function applyLight(buf, W, H) {
     }
     const sc = lumNorm(L.shadowColor, '#3a4d7a'), st = L.shadowTint;
     const amb = [L.ambient * (1 + (sc[0] - 1) * st), L.ambient * (1 + (sc[1] - 1) * st), L.ambient * (1 + (sc[2] - 1) * st)];
-    const zz = L.z * D * 0.6, rad = L.radius * D * 0.5, bump = L.relief * 6;
+    const zz = L.z * D * 0.6, rad = L.radius * D * 0.5, bump = L.relief * 6, lights = lightList(W, H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, q = i * 3;
-      const dx = lx - (x + 0.5), dy = ly - (y + 0.5);
-      const d2 = dx * dx + dy * dy;
-      const att = Math.exp(-d2 / (rad * rad) * 1.6);
-      let shade = att;
+      const i = y * W + x, q = i * 3, X = x + 0.5, Y = y + 0.5;
+      let nx = 0, ny = 0, nz = 1;
       if (hgt) {
         const gx = hgt[y * W + Math.min(W - 1, x + 1)] - hgt[y * W + Math.max(0, x - 1)];
         const gy = hgt[Math.min(H - 1, y + 1) * W + x] - hgt[Math.max(0, y - 1) * W + x];
-        let nx = -gx * bump, ny = -gy * bump, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-        const ll = Math.sqrt(d2 + zz * zz) || 1;
-        const lam = Math.max(0, (nx * dx + ny * dy + nz * zz) / ll), flat = zz / ll;
-        shade = att * clamp(lam / Math.max(0.15, flat), 0, 2.2);
+        nx = -gx * bump; ny = -gy * bump; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
       }
-      const p = L.power * shade * 0.8;
-      buf[q] *= amb[0] + lc[0] * p; buf[q + 1] *= amb[1] + lc[1] * p; buf[q + 2] *= amb[2] + lc[2] * p;
+      let sr = 0, sg = 0, sb = 0, tube = 0, tc = null;
+      for (const l of lights) {
+        if (l.p <= 0) continue;
+        let dx = l.x - X, dy = l.y - Y, att;
+        if (l.t === 'strip') {
+          // ближайшая точка отрезка-трубки
+          const u = clamp(-(dx * l.ax + dy * l.ay), -l.half, l.half);
+          dx = l.x + l.ax * u - X; dy = l.y + l.ay * u - Y;
+          const d2 = dx * dx + dy * dy; att = Math.exp(-d2 / (l.rad * l.rad) * 1.6);
+          if (d2 < 0.6 && l.p * 0.6 > tube) { tube = l.p * 0.6; tc = l.c; }
+        } else if (l.t === 'window') {
+          // пятно света из окна с крестом рамы; наклон — направление
+          const v = Y - l.y, u = X - l.x - v * l.sh;
+          const ox = Math.max(0, Math.abs(u) - l.hw), oy = Math.max(0, Math.abs(v) - l.hh);
+          att = Math.exp(-(ox * ox + oy * oy) / (l.soft * l.soft));
+          if (!ox && !oy && (Math.abs(u) < Math.max(0.6, l.hw * 0.06) || Math.abs(v) < Math.max(0.6, l.hh * 0.05))) att *= 0.22;
+          dx = 0; dy = -l.hh * 0.5;
+        } else {
+          const d2 = dx * dx + dy * dy; att = Math.exp(-d2 / (l.rad * l.rad) * 1.6);
+          if (l.t === 'cone') { const d = Math.sqrt(d2); if (d > 0.5) { const ca = -(dx * l.ax + dy * l.ay) / d; att *= clamp((ca - l.c0) / Math.max(1e-3, l.c1 - l.c0), 0, 1); } }
+        }
+        if (att < 0.002) continue;
+        let shade = att;
+        if (hgt) {
+          const ll = Math.sqrt(dx * dx + dy * dy + zz * zz) || 1;
+          const lam = Math.max(0, (nx * dx + ny * dy + nz * zz) / ll), flat = zz / ll;
+          shade = att * clamp(lam / Math.max(0.15, flat), 0, 2.2);
+        }
+        const p = l.p * shade * 0.8;
+        sr += l.c[0] * p; sg += l.c[1] * p; sb += l.c[2] * p;
+      }
+      buf[q] *= amb[0] + sr; buf[q + 1] *= amb[1] + sg; buf[q + 2] *= amb[2] + sb;
+      if (tube) { buf[q] += tc[0] * 255 * tube; buf[q + 1] += tc[1] * 255 * tube; buf[q + 2] += tc[2] * 255 * tube; }
     }
     // лучи: радиальное размытие ярких мест к лампе
     if (L.rays > 0.001) {
@@ -2581,6 +2737,37 @@ function ditherMatrix(type) {
   for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) t[y * sz + x] = (M[y][x] + 0.5) / (sz * sz);
   return { sz, t, L: sz * sz };
 }
+/* «Кипящий» дизеринг: порог узора чуть меняется от кадра к кадру — живая «плёнка» даже на неподвижной сцене.
+   Смена идёт ступенями (каждые N кадров) и замыкается в цикл: последний кадр переходит в первый без шва. */
+const boilOn = () => S.dither.boil > 0 && S.dither.type !== 'none' && S.dither.strength > 0 && (S.palette.method !== 'original' || retroOn());
+function boilCtx() {
+  if (!boilOn() || !KEYS_READY) return null;
+  const D = S.dither, fc = frameCtx(), ev = clamp(Math.round(D.boilEvery) || 1, 1, 8);
+  const steps = Math.max(1, Math.ceil(fc.n / ev)), k = Math.floor(fc.i / ev) % steps, a = clamp(+D.boil, 0, 1);
+  const sz = (ditherMatrix(D.type) || { sz: 8 }).sz || 8, span = Math.max(1, Math.round(sz * Math.min(1, 0.25 + a)));
+  // узор 2×2 (шахматка, Байер 2×2): сдвиг через шаг меняет чётность — иначе случайный сдвиг мог совпасть с исходным
+  if (sz <= 2) return { mode: D.boilMode, a, k, t: k / steps, ox: k & 1, oy: 0 };
+  return { mode: D.boilMode, a, k, t: k / steps, ox: k ? Math.floor(hash2(k, 1, 77) * span) + 1 : 0, oy: k ? Math.floor(hash2(k, 2, 77) * span) : 0 };
+}
+// порог 0..1 в точке (x, y) с учётом кипения
+function thresholdFn(type, W, H) {
+  const { sz, t } = ditherMatrix(type), bo = boilCtx();
+  const base = (x, y) => t[(y % sz) * sz + (x % sz)];
+  if (!bo) return base;
+  if (bo.mode === 'shift') return (x, y) => base(x + bo.ox, y + bo.oy);
+  if (bo.mode === 'noise') { const s = 911 + bo.k * 131, a = bo.a * 0.7; return (x, y) => base(x, y) + (hash2(x, y, s) - 0.5) * a; }
+  const per = Math.max(8, H * 0.5), a = bo.a * 0.35, ph = Math.PI * 2;
+  return (x, y) => base(x, y) + Math.sin(ph * (bo.t + (x * 0.6 + y) / per)) * a;
+}
+// для рассеивания ошибки (Флойд–Стейнберг, Аткинсон): лёгкий шум яркости перед расчётом, свой на каждом шаге
+function boilDiffuse(buf, W, H) {
+  const bo = boilCtx(); if (!bo) return;
+  const s = 913 + bo.k * 131, amp = bo.a * 26, per = Math.max(8, H * 0.5), ph = Math.PI * 2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = bo.mode === 'wave' ? Math.sin(ph * (bo.t + (x * 0.6 + y) / per)) * amp * 0.6 : (hash2(x, y, s) - 0.5) * amp, q = (y * W + x) * 3;
+    buf[q] += v; buf[q + 1] += v; buf[q + 2] += v;
+  }
+}
 // разница цветов (0..1): яркость важнее оттенка
 const ccmp = (r1, g1, b1, r2, g2, b2) => {
   const dl = (r1 - r2) * 0.299 + (g1 - g2) * 0.587 + (b1 - b2) * 0.114, dr = r1 - r2, dg = g1 - g2, db = b1 - b2;
@@ -2616,14 +2803,15 @@ function mixPlanner(pal, L) {
 // упорядоченный дизеринг по ступеням каждого канала отдельно: смесь до восьми соседних цветов куба, среднее равно оригиналу;
 // один порог на все три канала — узор общий, без цветной ряби
 function ditherLevels(buf, W, H, type, str) {
-  const { sz, t, checker } = ditherMatrix(type), st = levelSteps(), mul = [st[1] * st[2], st[2], 1], idx = new Uint8Array(W * H);
+  const { checker } = ditherMatrix(type), thr = thresholdFn(type, W, H), bo = boilCtx(), par = bo && bo.mode === 'shift' ? bo.ox + bo.oy : 0;
+  const st = levelSteps(), mul = [st[1] * st[2], st[2], 1], idx = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const q = (y * W + x) * 3, th = t[(y % sz) * sz + (x % sz)];
+    const q = (y * W + x) * 3, th = thr(x, y);
     let k = 0;
     for (let c = 0; c < 3; c++) {
       const v = clamp(buf[q + c], 0, 255) / 255 * (st[c] - 1), lo = Math.min(st[c] - 2, Math.floor(v)), f = v - lo;
       let up;
-      if (checker) up = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((x + y) & 1) === 1 : f >= 0.5;
+      if (checker) up = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((x + y + par) & 1) === 1 : f >= 0.5;
       else up = 0.5 + (th - 0.5) * str < f;
       k += (lo + (up ? 1 : 0)) * mul[c];
     }
@@ -2633,7 +2821,7 @@ function ditherLevels(buf, W, H, type, str) {
 }
 function ditherOrdered(buf, W, H, pal, type, str) {
   if (S.palette.method === 'levels') return ditherLevels(buf, W, H, type, str);
-  const { sz, t, L, checker } = ditherMatrix(type), plan = mixPlanner(pal, L);
+  const { L, checker } = ditherMatrix(type), plan = mixPlanner(pal, L), thr = thresholdFn(type, W, H), bo = boilCtx(), par = bo && bo.mode === 'shift' ? bo.ox + bo.oy : 0;
   const cache = new Map(), idx = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const q = (y * W + x) * 3;
@@ -2643,16 +2831,17 @@ function ditherOrdered(buf, W, H, pal, type, str) {
     if (!c[2]) { idx[y * W + x] = c[0]; continue; }
     if (checker) { // шахматка только у почти равных долей; сила расширяет эту полосу до 1/4…3/4
       const f = c[2] / L;
-      idx[y * W + x] = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((x + y) & 1 ? c[1] : c[0]) : (f < 0.5 ? c[0] : c[1]);
+      idx[y * W + x] = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((x + y + par) & 1 ? c[1] : c[0]) : (f < 0.5 ? c[0] : c[1]);
       continue;
     }
-    const th = 0.5 + (t[(y % sz) * sz + (x % sz)] - 0.5) * str;
+    const th = 0.5 + (thr(x, y) - 0.5) * str;
     idx[y * W + x] = th < c[2] / L ? c[1] : c[0];
   }
   return idx;
 }
 function ditherDiffuse(buf, W, H, pal, match, type, str) {
   const K = DITHER_DIFFUSE[type], idx = new Uint8Array(W * H), e = buf;
+  boilDiffuse(buf, W, H);
   for (let y = 0; y < H; y++) {
     const rev = y & 1, dx = rev ? -1 : 1;
     for (let xi = 0; xi < W; xi++) {
@@ -2668,16 +2857,140 @@ function ditherDiffuse(buf, W, H, pal, match, type, str) {
   }
   return idx;
 }
+/* ---------- ретро-железо: палитра и ограничения на клетку, как у настоящих машин ----------
+   ZX Spectrum — в каждой клетке 8×8 только два цвета (чернила и бумага) одной яркости: отсюда «попадание атрибутов».
+   Commodore 64 (многоцветный режим) — пиксели вдвое шире, в клетке 4×8 широких пикселей общий фон и три своих цвета.
+   NES — в блоке 16×16 общий фон и три цвета. Game Boy и CGA — только палитра из четырёх цветов. */
+const hexList = s => s.trim().split(/\s+/).map(h => parseColor('#' + h).slice(0, 3));
+const NES_PAL = (() => {
+  const all = hexList(`7C7C7C 0000FC 0000BC 4428BC 940084 A80020 A81000 881400 503000 007800 006800 005800 004058 000000
+    BCBCBC 0078F8 0058F8 6844FC D800CC E40058 F83800 E45C10 AC7C00 00B800 00A800 00A844 008888
+    F8F8F8 3CBCFC 6888FC 9878F8 F878F8 F85898 F87858 FCA044 F8B800 B8F818 58D854 58F898 00E8D8 787878
+    FCFCFC A4E4FC B8B8F8 D8B8F8 F8B8F8 F8A4C0 F0D0B0 FCE0A8 F8D878 D8F878 B8F8B8 B8F8D8 00FCFC F8D8F8`), seen = new Set();
+  return all.filter(c => { const k = c.join(); if (seen.has(k)) return false; seen.add(k); return true; });
+})();
+const RETRO = {
+  zx: { name: 'ZX Spectrum', pal: hexList('000000 0000D7 D70000 D700D7 00D700 00D7D7 D7D700 D7D7D7 0000FF FF0000 FF00FF 00FF00 00FFFF FFFF00 FFFFFF'),
+        cw: 8, ch: 8, k: 2, groups: [[0, 1, 2, 3, 4, 5, 6, 7], [0, 8, 9, 10, 11, 12, 13, 14]],
+        hint: '15 цветов, в каждой клетке 8×8 — только два цвета одной яркости. На границах предметов цвет «перескакивает» клетками — это и есть знаменитое попадание атрибутов.' },
+  c64: { name: 'Commodore 64', pal: hexList('000000 FFFFFF 68372B 70A4B2 6F3D86 588D43 352879 B8C76F 6F4F25 433900 9A6759 444444 6C6C6C 9AD284 6C5EB5 959595'),
+         cw: 8, ch: 8, k: 4, bg: true, fat: true,
+         hint: '16 приглушённых цветов, пиксели вдвое шире. В клетке 4×8 широких пикселей — общий фон кадра и три своих цвета.' },
+  nes: { name: 'NES', pal: NES_PAL, cw: 16, ch: 16, k: 4, bg: true,
+         hint: `${NES_PAL.length} цветов приставки. В каждом блоке 16×16 — общий фон и три своих цвета, как в атрибутах фона NES.` },
+  gb: { name: 'Game Boy', pal: hexList('0F380F 306230 8BAC0F 9BBC0F'), hint: 'Четыре оттенка зелёного экрана первой модели. Дизеринг здесь особенно важен — им рисовали полутона.' },
+  cga1: { name: 'CGA, палитра 1', pal: hexList('000000 55FFFF FF55FF FFFFFF'), hint: 'Чёрный, голубой, пурпурный и белый — графический режим CGA 320×200 на ПК 80-х.' },
+  cga0: { name: 'CGA, палитра 0', pal: hexList('000000 55FF55 FF5555 FFFF55'), hint: 'Чёрный, зелёный, красный и жёлтый — вторая палитра CGA.' }
+};
+const retroOn = () => !!(S.retro && RETRO[S.retro.mode]);
+function retroQuant(buf, W, H, sys, type, str) {
+  const pal = sys.pal, n = pal.length, N = W * H, fat = !!sys.fat;
+  // широкие пиксели: соседние пары по горизонтали усредняются
+  if (fat) for (let y = 0; y < H; y++) for (let x = 0; x + 1 < W; x += 2) for (let c = 0; c < 3; c++) {
+    const a = (y * W + x) * 3 + c, v = (buf[a] + buf[a + 3]) / 2; buf[a] = buf[a + 3] = v;
+  }
+  const P = new Float32Array(n * 3); pal.forEach((c, i) => oklab(c[0], c[1], c[2], P, i * 3));
+  const L = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) oklab(clamp(Math.round(buf[i * 3]), 0, 255), clamp(Math.round(buf[i * 3 + 1]), 0, 255), clamp(Math.round(buf[i * 3 + 2]), 0, 255), L, i * 3);
+  const d2 = (i, c) => { const a = L[i * 3] - P[c * 3], b = L[i * 3 + 1] - P[c * 3 + 1], e = L[i * 3 + 2] - P[c * 3 + 2]; return a * a * 1.6 + b * b + e * e; };
+  const near = (i, set) => { let best = set[0], bd = Infinity; for (const c of set) { const d = d2(i, c); if (d < bd) { bd = d; best = c; } } return best; };
+  const all = pal.map((_, i) => i), cells = sys.k && sys.k < n;
+  let dark = 0, light = 0; for (let c = 1; c < n; c++) { if (P[c * 3] < P[dark * 3]) dark = c; if (P[c * 3] > P[light * 3]) light = c; }
+  // с дизерингом набор клетки оценивается по смесям пар (как глаз видит узор), без него — по ближайшему цвету
+  const mixOn = str > 0 && !!(DITHER_ORDERED[type] || DITHER_DIFFUSE[type]);
+  const segErr = (i, A, B) => {
+    const dx = P[B * 3] - P[A * 3], dy = P[B * 3 + 1] - P[A * 3 + 1], dz = P[B * 3 + 2] - P[A * 3 + 2], den = dx * dx * 1.6 + dy * dy + dz * dz;
+    if (den < 1e-9) return d2(i, A);
+    const f = clamp(((L[i * 3] - P[A * 3]) * dx * 1.6 + (L[i * 3 + 1] - P[A * 3 + 1]) * dy + (L[i * 3 + 2] - P[A * 3 + 2]) * dz) / den, 0, 1);
+    const ex = L[i * 3] - P[A * 3] - dx * f, ey = L[i * 3 + 1] - P[A * 3 + 1] - dy * f, ez = L[i * 3 + 2] - P[A * 3 + 2] - dz * f;
+    return ex * ex * 1.6 + ey * ey + ez * ez + den * f * (1 - f) * 0.08; // лёгкий штраф за шум узора
+  };
+  const setErr = (i, set) => { let m = Infinity; for (const c of set) { const d = d2(i, c); if (d < m) m = d; } if (mixOn) for (let a = 0; a < set.length; a++) for (let b = a + 1; b < set.length; b++) { const d = segErr(i, set[a], set[b]); if (d < m) m = d; } return m; };
+  // общий фон — самый частый ближайший цвет кадра
+  let bg = -1;
+  // ближайший цвет всей палитры для каждой точки — один раз (нужен для фона и кандидатов клеток)
+  const NA = cells || sys.bg ? new Uint8Array(N) : null; if (NA) for (let i = 0; i < N; i++) NA[i] = near(i, all);
+  if (sys.bg) { const h = new Int32Array(n); for (let i = 0; i < N; i++) h[NA[i]]++; bg = h.indexOf(Math.max(...h)); }
+  const cw = cells ? sys.cw : W, ch = cells ? sys.ch : H, setOf = new Array(Math.ceil(W / cw) * Math.ceil(H / ch)), cols = Math.ceil(W / cw);
+  const combos = (arr, k) => { const out = []; const go = (s, cur) => { if (cur.length === k) { out.push(cur.slice()); return; } for (let i = s; i < arr.length; i++) { cur.push(arr[i]); go(i + 1, cur); cur.pop(); } }; go(0, []); return out; };
+  for (let cy = 0; cy * ch < H; cy++) for (let cx = 0; cx * cw < W; cx++) {
+    const ci = cy * cols + cx;
+    if (!cells) { setOf[ci] = all; continue; }
+    const px = [];
+    for (let y = cy * ch; y < Math.min(H, cy * ch + ch); y++) for (let x = cx * cw; x < Math.min(W, cx * cw + cw); x += fat ? 2 : 1) px.push(y * W + x);
+    let sets;
+    if (sys.groups) sets = sys.groups.flatMap(g => combos(g, sys.k));
+    else {
+      const h = new Map(); for (const i of px) { const c = NA[i]; h.set(c, (h.get(c) || 0) + 1); }
+      // частые ближайшие + самый тёмный и самый светлый: их смесь даёт серые и полутона
+      let cand = [...h.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]).filter(c => c !== bg).slice(0, 5);
+      for (const c of [dark, light]) if (c !== bg && !cand.includes(c)) cand.push(c);
+      const need = sys.k - (bg >= 0 ? 1 : 0);
+      if (cand.length <= need) sets = [bg >= 0 ? [bg, ...cand] : cand];
+      else sets = combos(cand, need).map(s => bg >= 0 ? [bg, ...s] : s);
+    }
+    // оценка набора — по шахматной половине клетки: вдвое быстрее, выбор почти тот же
+    const ev = px.length > 32 ? px.filter(i => ((i % W) + Math.floor(i / W)) % 2 === 0 || fat) : px;
+    let best = sets[0], be = Infinity;
+    for (const set of sets) {
+      let e = 0;
+      for (const i of ev) { e += setErr(i, set); if (e >= be) break; }
+      if (e < be) { be = e; best = set; }
+    }
+    setOf[ci] = best;
+  }
+  // раскраска: ближайший цвет клетки или смесь двух её цветов по узору дизеринга
+  const idx = new Uint8Array(N), setAt = (x, y) => setOf[Math.floor(y / ch) * cols + Math.floor(x / cw)];
+  const ordered = str > 0 && DITHER_ORDERED[type], diffuse = str > 0 && DITHER_DIFFUSE[type];
+  const thr = ordered ? thresholdFn(type, W, H) : null, Lm = ordered ? ditherMatrix(type).L : 1, checker = ordered && type === 'checker', bo = boilCtx(), par = bo && bo.mode === 'shift' ? bo.ox + bo.oy : 0;
+  if (diffuse) {
+    boilDiffuse(buf, W, H);
+    const K = DITHER_DIFFUSE[type], e = buf, step = fat ? 2 : 1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x += step) {
+      const q = (y * W + x) * 3, r = clamp(e[q], 0, 255), g = clamp(e[q + 1], 0, 255), b = clamp(e[q + 2], 0, 255), set = setAt(x, y);
+      let best = set[0], bd = Infinity; for (const c of set) { const d = dist(r, g, b, pal[c][0], pal[c][1], pal[c][2]); if (d < bd) { bd = d; best = c; } }
+      idx[y * W + x] = best; if (fat && x + 1 < W) idx[y * W + x + 1] = best;
+      const er = (r - pal[best][0]) * str / K.d, eg = (g - pal[best][1]) * str / K.d, eb = (b - pal[best][2]) * str / K.d;
+      for (const [ox, oy, w] of K.k) { const xx = x + ox * step, yy = y + oy; if (xx < 0 || xx >= W || yy >= H) continue; const o = (yy * W + xx) * 3; e[o] += er * w; e[o + 1] += eg * w; e[o + 2] += eb * w; }
+    }
+    return { pal, idx };
+  }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x += fat ? 2 : 1) {
+    const i = y * W + x, set = setAt(x, y);
+    let k = near(i, set);
+    if (ordered && set.length > 1) {
+      // лучшая пара цветов клетки и доля второго (проекция в OKLab)
+      let ba = k, bb = k, bf = 0, be = d2(i, k);
+      for (let a = 0; a < set.length; a++) for (let b = a + 1; b < set.length; b++) {
+        const A = set[a], B = set[b], dx = P[B * 3] - P[A * 3], dy = P[B * 3 + 1] - P[A * 3 + 1], dz = P[B * 3 + 2] - P[A * 3 + 2];
+        const den = dx * dx * 1.6 + dy * dy + dz * dz; if (den < 1e-9) continue;
+        const f = clamp(((L[i * 3] - P[A * 3]) * dx * 1.6 + (L[i * 3 + 1] - P[A * 3 + 1]) * dy + (L[i * 3 + 2] - P[A * 3 + 2]) * dz) / den, 0, 1);
+        const ex = L[i * 3] - P[A * 3] - dx * f, ey = L[i * 3 + 1] - P[A * 3 + 1] - dy * f, ez = L[i * 3 + 2] - P[A * 3 + 2] - dz * f, e = ex * ex * 1.6 + ey * ey + ez * ez;
+        if (e < be * 0.85) { be = e; ba = A; bb = B; bf = f; }
+      }
+      if (ba !== bb) {
+        const f = Math.round(bf * Lm) / Lm, xx = fat ? x >> 1 : x;
+        if (checker) k = Math.abs(f - 0.5) <= 0.25 * str + 1e-6 ? ((xx + y + par) & 1 ? bb : ba) : (f < 0.5 ? ba : bb);
+        else k = 0.5 + (thr(xx, y) - 0.5) * str < f ? bb : ba;
+      }
+    }
+    idx[i] = k; if (fat && x + 1 < W) idx[i + 1] = k;
+  }
+  return { pal, idx };
+}
 function quantize(fixedPal) {
   G.trueColor = false;
   const { W, H } = G, N = W * H;
   const buf = preQuant();
-  if (S.palette.method === 'original') { trueColor(buf, W, H); return; }
-  const pal = fixedPal || buildPalette(buf, W, H);
+  const sys = retroOn() ? RETRO[S.retro.mode] : null;
+  if (!sys && S.palette.method === 'original') { trueColor(buf, W, H); return; }
+  let pal = sys ? sys.pal : fixedPal || buildPalette(buf, W, H);
   const match = makeMatcher(pal, S.pix.space), n = pal.length;
   const type = S.dither.type, str = S.dither.strength;
-  // 6. чистка — до дизеринга: убирает случайные точки самой картинки, а узор дизеринга не трогает
   let cur = new Uint8Array(N);
+  if (sys) { cur = retroQuant(buf, W, H, sys, type, str).idx; palNote = `${sys.name}: палитра и ограничения железа. Палитра и число цветов выше сейчас не действуют; дизеринг работает внутри клетки.`; }
+  else {
+  // 6. чистка — до дизеринга: убирает случайные точки самой картинки, а узор дизеринга не трогает
   for (let i = 0; i < N; i++) cur[i] = match(buf[i * 3], buf[i * 3 + 1], buf[i * 3 + 2]);
   if (S.clean !== 'off') {
     const cl = cleanIdx(cur, W, H, n, S.clean === 'strong');
@@ -2686,6 +2999,7 @@ function quantize(fixedPal) {
   }
   if (str > 0 && DITHER_ORDERED[type]) cur = ditherOrdered(buf, W, H, pal, type, str);
   else if (str > 0 && DITHER_DIFFUSE[type]) cur = ditherDiffuse(buf, W, H, pal, match, type, str);
+  }
   // 7. тёмная обводка контуров
   const lum = pal.map(c => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
   let darkest = 0; lum.forEach((l, i) => { if (l < lum[darkest]) darkest = i; });
@@ -2721,6 +3035,10 @@ function applyEffects() {
   const px = new Uint8ClampedArray(G.rgb);
   if (KEYS_READY) { const fc = frameCtx(); if (cycleOn()) applyCycle(px, W, H, fc); else G.cycleN = 0; if (S.parts.on) drawParticles(px, W, H, fc); if (ELS_READY && S.els.on) drawElements(px, W, H, fc); }
   const r = rng(F.seed);
+  // зеркала и калейдоскоп — первыми, чтобы остальные сбои шли поверх
+  if (F.mirror && F.mirror !== 'off') mirrorFx(px, W, H, F.mirror);
+  // спиральный сдвиг: центр закручивается сильнее краёв
+  if (F.spiral > 0.001) spiralFx(px, W, H, F.spiral);
   // сдвиг строк
   if (F.shift > 0.001) {
     const nb = Math.round(2 + F.shift * 14);
@@ -2758,6 +3076,43 @@ function applyEffects() {
         else if (mode < 0.7) { px[o] = snap[so + 2]; px[o + 1] = snap[so]; px[o + 2] = snap[so + 1]; }
         else if (mode < 0.85) { const l = lumAt(snap, so); px[o] = l > 110 ? 255 - snap[so] : snap[so]; px[o + 1] = 255 - snap[so + 1]; px[o + 2] = snap[so + 2]; }
         else { px[o] = snap[so] & 0xC0; px[o + 1] = snap[so + 1] & 0xC0; px[o + 2] = snap[so + 2] & 0xC0; }
+      }
+    }
+  }
+  // «битый PNG»: с какой-то строки байты съезжают — полосы со сдвигом, перепутанными каналами и переполнением цвета
+  if (F.png > 0.001) {
+    const nb = 1 + Math.round(F.png * 3);
+    for (let k = 0; k < nb; k++) {
+      const y0 = Math.floor(r() * H), len = Math.max(2, Math.floor(H * (0.04 + r() * 0.35 * F.png))), s = Math.round((r() * 2 - 1) * W * 0.3 * F.png);
+      const rot = 1 + Math.floor(r() * 2), add = [r(), r(), r()].map(v => Math.floor(v * 160 * F.png)), up = r() < 0.5;
+      let prev = null;
+      for (let y = y0; y < Math.min(H, y0 + len); y++) {
+        const row = px.slice(y * W * 4, (y + 1) * W * 4), drift = Math.floor((y - y0) * F.png * 0.6);
+        for (let x = 0; x < W; x++) {
+          const so = (((x - s - drift) % W + W) % W) * 4, o = (y * W + x) * 4;
+          for (let c = 0; c < 3; c++) {
+            let v = row[so + (c + rot) % 3] + add[c];
+            if (up && prev) v += prev[x * 4 + c] >> 2;
+            px[o + c] = v & 255;
+          }
+        }
+        prev = px.slice(y * W * 4, (y + 1) * W * 4);
+      }
+    }
+  }
+  // разрыв кадра по диагонали: одна сторона съезжает вдоль линии, на шве — светлая кромка
+  if (F.tear > 0.001) {
+    const nt = 1 + Math.round(F.tear * 1.5), snap = new Uint8ClampedArray(px);
+    for (let k = 0; k < nt; k++) {
+      const x0 = W * (0.2 + r() * 0.6), y0 = H * (0.2 + r() * 0.6), a = (r() < 0.5 ? 1 : -1) * (25 + r() * 40) * Math.PI / 180;
+      const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx, d = Math.round((4 + r() * 10) * F.tear * W / 108) || 1;
+      const src = k ? new Uint8ClampedArray(px) : snap;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const side = (x + 0.5 - x0) * nx + (y + 0.5 - y0) * ny; if (side < 0) continue;
+        const o = (y * W + x) * 4;
+        if (side < 1) { px[o] = Math.min(255, src[o] + 90); px[o + 1] = Math.min(255, src[o + 1] + 90); px[o + 2] = Math.min(255, src[o + 2] + 90); continue; }
+        const sx = clamp(Math.round(x - dx * d), 0, W - 1), sy = clamp(Math.round(y - dy * d), 0, H - 1), so = (sy * W + sx) * 4;
+        px[o] = src[so]; px[o + 1] = src[so + 1]; px[o + 2] = src[so + 2];
       }
     }
   }
@@ -2818,6 +3173,19 @@ function applyEffects() {
       for (let t = 0; t < run; t++) { const xx = vert ? x : x + t, yy = vert ? y + t : y; if (xx >= W || yy >= H) break; const o = (yy * W + xx) * 4; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; }
     }
   }
+  // дрожь и качание всего кадра — последними: сдвигается уже сломанная картинка
+  if (F.shake > 0.001) {
+    const fc0 = KEYS_READY ? frameCtx() : { i: 0, n: 1 }, fc = { i: fc0.n ? ((fc0.i % fc0.n) + fc0.n) % fc0.n : fc0.i, n: fc0.n }, t = fc.n ? fc.i / fc.n : 0, A = Math.max(1, F.shake * Math.min(W, H) * 0.05);
+    const ox = Math.round(Math.sin(Math.PI * 2 * t) * A * 0.5 + (hash2(fc.i, 1, F.seed) * 2 - 1) * A * 0.6);
+    const oy = Math.round(Math.sin(Math.PI * 4 * t + 1) * A * 0.25 + (hash2(fc.i, 2, F.seed) * 2 - 1) * A * 0.35);
+    if (ox || oy) {
+      const snap = new Uint8ClampedArray(px);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const so = (clamp(y - oy, 0, H - 1) * W + clamp(x - ox, 0, W - 1)) * 4, o = (y * W + x) * 4;
+        px[o] = snap[so]; px[o + 1] = snap[so + 1]; px[o + 2] = snap[so + 2];
+      }
+    }
+  }
   if (F.toPalette && fxActive() && !G.trueColor) {
     const match = makeMatcher(G.pal, S.pix.space);
     for (let i = 0; i < px.length; i += 4) { const c = G.pal[match(px[i], px[i + 1], px[i + 2])]; px[i] = c[0]; px[i + 1] = c[1]; px[i + 2] = c[2]; }
@@ -2826,7 +3194,36 @@ function applyEffects() {
   gridCv.getContext('2d').putImageData(new ImageData(px, W, H), 0, 0);
   G.out = px;
 }
-const fxActive = () => { const F = S.fx; return F.ca > 0.001 || F.shift > 0.001 || F.bands > 0.001 || F.blocks > 0.001 || F.sort > 0.001 || F.vhs > 0.001 || F.dead > 0.001; };
+const fxActive = () => { const F = S.fx; return F.ca > 0.001 || F.shift > 0.001 || F.bands > 0.001 || F.blocks > 0.001 || F.sort > 0.001 || F.vhs > 0.001 || F.dead > 0.001 ||
+  F.spiral > 0.001 || F.png > 0.001 || F.tear > 0.001 || F.shake > 0.001 || (!!F.mirror && F.mirror !== 'off'); };
+// зеркала: левое в правое, верх в низ, четыре четверти, калейдоскоп из шести клиньев
+function mirrorFx(px, W, H, mode) {
+  const snap = new Uint8ClampedArray(px), cp = (o, so) => { px[o] = snap[so]; px[o + 1] = snap[so + 1]; px[o + 2] = snap[so + 2]; };
+  if (mode === 'kaleido') {
+    const cx = W / 2, cy = H / 2, wedge = Math.PI / 3;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, rr = Math.hypot(dx, dy);
+      let a = Math.atan2(dy, dx) + Math.PI / 2; a = ((a % (2 * wedge)) + 2 * wedge) % (2 * wedge); if (a > wedge) a = 2 * wedge - a;
+      a -= Math.PI / 2 + wedge / 2;
+      const sx = clamp(Math.floor(cx + Math.cos(a) * rr), 0, W - 1), sy = clamp(Math.floor(cy + Math.sin(a) * rr), 0, H - 1);
+      cp((y * W + x) * 4, (sy * W + sx) * 4);
+    }
+    return;
+  }
+  const hz = mode === 'h' || mode === 'quad', vt = mode === 'v' || mode === 'quad';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const sx = hz && x >= W / 2 ? W - 1 - x : x, sy = vt && y >= H / 2 ? H - 1 - y : y;
+    if (sx !== x || sy !== y) cp((y * W + x) * 4, (sy * W + sx) * 4);
+  }
+}
+function spiralFx(px, W, H, k) {
+  const snap = new Uint8ClampedArray(px), cx = W / 2, cy = H / 2, R = Math.hypot(cx, cy), tw = k * Math.PI * 2.2;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, rr = Math.hypot(dx, dy), f = 1 - rr / R, a = Math.atan2(dy, dx) - tw * f * f;
+    const sx = clamp(Math.floor(cx + Math.cos(a) * rr), 0, W - 1), sy = clamp(Math.floor(cy + Math.sin(a) * rr), 0, H - 1), o = (y * W + x) * 4, so = (sy * W + sx) * 4;
+    px[o] = snap[so]; px[o + 1] = snap[so + 1]; px[o + 2] = snap[so + 2];
+  }
+}
 
 /* ---------- пиксельный шрифт 5×7 (латиница, кириллица, цифры) ---------- */
 const FONT = {
@@ -3050,6 +3447,105 @@ function applyLook(ctx, ox, oy, w, h, k) {
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }
+/* ---------- экран CRT: маска люминофора, свечение, мерцание, бегущая полоса, «плохой кабель» ----------
+   Рисуется на увеличенной картинке (как подача пикселя): маске нужно хотя бы 3 точки на пиксель сетки.
+   Мерцание, полоса и дрожь кабеля зависят от кадра анимации и замыкаются в цикл. */
+const CRT_HINT = {
+  aperture: 'Апертурная решётка (Trinitron): ровные вертикальные полосы R, G, B.',
+  slot: 'Щелевая маска: полосы R, G, B разбиты на кирпичики со сдвигом, как у большинства телевизоров.',
+  shadow: 'Теневая маска: триады цветных точек, как у старых мониторов.'
+};
+const crtTiles = new Map();
+// cf — насколько цветные триады (на мелком масштабе они сливаются в радугу, тогда главную роль играет строка развёртки)
+function crtTile(mask, k, amt, cf = 1) {
+  const key = mask + k + ':' + amt.toFixed(2) + ':' + cf.toFixed(2); if (crtTiles.has(key)) return crtTiles.get(key);
+  const tw = mask === 'slot' ? k * 2 : k, th = mask === 'slot' ? k * 2 : k;
+  const t = document.createElement('canvas'); t.width = tw; t.height = th;
+  const c = t.getContext('2d'), lo = Math.round(255 * (1 - amt * cf)), dark = Math.round(255 * (1 - amt * 0.85));
+  const col = ch => `rgb(${ch === 0 ? 255 : lo},${ch === 1 ? 255 : lo},${ch === 2 ? 255 : lo})`;
+  c.fillStyle = `rgb(${dark},${dark},${dark})`; c.fillRect(0, 0, tw, th);
+  const third = x0 => [0, 1, 2].forEach(ch => { const a = Math.round(x0 + ch * k / 3), b = Math.round(x0 + (ch + 1) * k / 3); c.fillStyle = col(ch); c.fillRect(a, 0, b - a, th); });
+  if (mask === 'aperture') third(0);
+  else if (mask === 'slot') {
+    third(0); third(k);
+    const g = Math.max(1, Math.round(k * 0.18));
+    c.fillStyle = `rgb(${dark},${dark},${dark})`;
+    c.fillRect(0, k - g, k, g); c.fillRect(k, 0, k, Math.ceil(g / 2)); c.fillRect(k, 2 * k - Math.floor(g / 2), k, Math.floor(g / 2)); c.fillRect(k, Math.round(k * 1.5) - g, k, g);
+    c.fillRect(0, 2 * k - g, k, g);
+  } else {
+    const r = Math.max(0.7, k * 0.2), pts = [[0.25, 0.3, 0], [0.75, 0.3, 1], [0.5, 0.78, 2]];
+    for (const [x, y, ch] of pts) { c.fillStyle = col(ch); c.beginPath(); c.arc(x * k, y * k, r, 0, Math.PI * 2); c.fill(); }
+  }
+  if (cf < 0.99 && mask !== 'shadow') { // строка развёртки внизу каждой точки
+    const sl = Math.round(255 * (1 - amt * (1 - cf) * 0.7)); c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgb(${sl},${sl},${sl})`;
+    const sh = Math.max(1, Math.round(k * 0.3)); for (let y = k - sh; y < th; y += k) c.fillRect(0, y, tw, sh);
+    c.globalCompositeOperation = 'source-over';
+  }
+  if (crtTiles.size > 24) crtTiles.clear();
+  crtTiles.set(key, t); return t;
+}
+function crtCopy(ctx, ox, oy, w, h) { const t = document.createElement('canvas'); t.width = w; t.height = h; t.getContext('2d').drawImage(ctx.canvas, ox, oy, w, h, 0, 0, w, h); return t; }
+// k — точек холста на точку сетки; ks — экранных пикселей на точку (холст показа ужимается CSS-ом)
+function applyCRT(ctx, ox, oy, w, h, k, ks = k) {
+  const C = S.crt; if (!C || !C.on || !G.W) return;
+  const fc = KEYS_READY ? frameCtx() : { i: 0, n: 1 }, t = fc.n ? fc.i / fc.n : 0;
+  ox = Math.round(ox); oy = Math.round(oy); w = Math.round(w); h = Math.round(h);
+  const orig = crtCopy(ctx, ox, oy, w, h);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(ox, oy, w, h); ctx.clip();
+  // «плохой кабель»: строки сетки гуляют по синусу, рядом — призрак-повтор
+  if (C.cable > 0.001) {
+    const rows = G.H, rh = h / rows, A = C.cable * Math.max(1, k) * 1.6, base = crtCopy(ctx, ox, oy, w, h);
+    for (let j = 0; j < rows; j++) {
+      const off = Math.round(Math.sin(Math.PI * 2 * (j / rows * 3 + t)) * A + (hash2(j, fc.i, 41) < C.cable * 0.04 ? (hash2(j, fc.i, 43) - 0.5) * A * 6 : 0));
+      if (!off) continue;
+      const y = Math.round(j * rh), yh = Math.round((j + 1) * rh) - y;
+      ctx.drawImage(base, 0, y, w, yh, ox + off, oy + y, w, yh);
+    }
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = C.cable * 0.28;
+    ctx.drawImage(orig, ox + Math.round(Math.max(2, k) * 2.5), oy);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  // маска люминофора: умножение на триады, затем частичный возврат яркости
+  if (k >= 3 && C.maskAmt > 0.001) {
+    ctx.globalCompositeOperation = 'multiply';
+    // маска строится по целой клетке на каждую точку сетки и растягивается на кадр: при дробном масштабе нет муара
+    const T = Math.max(2, Math.min(clamp(Math.round(k), 3, 8), Math.floor(Math.sqrt(8e6 / (G.W * G.H))))), cf = clamp((ks - 3) / 6, 0.15, 1), mk = 'm' + C.mask + T + ':' + C.maskAmt.toFixed(2) + ':' + cf.toFixed(2) + ':' + G.W + 'x' + G.H;
+    let mc = crtTiles.get(mk);
+    if (!mc) {
+      mc = document.createElement('canvas'); mc.width = G.W * T; mc.height = G.H * T;
+      const m = mc.getContext('2d'); m.fillStyle = m.createPattern(crtTile(C.mask, T, C.maskAmt, cf), 'repeat'); m.fillRect(0, 0, mc.width, mc.height);
+      for (const key of [...crtTiles.keys()]) if (key[0] === 'm') crtTiles.delete(key); // большие маски не копим
+      crtTiles.set(mk, mc);
+    }
+    ctx.imageSmoothingEnabled = Math.abs(k - T) > 0.01; ctx.drawImage(mc, ox, oy, w, h); ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = C.maskAmt * 0.3;
+    ctx.drawImage(orig, ox, oy);
+    ctx.globalAlpha = 1;
+  }
+  // свечение люминофора: размытая копия поверх (уменьшение и увеличение со сглаживанием)
+  if (C.glow > 0.001) {
+    const sw = Math.max(2, Math.round(w / Math.max(2, k * 1.4))), sh = Math.max(2, Math.round(h / Math.max(2, k * 1.4)));
+    const sm = document.createElement('canvas'); sm.width = sw; sm.height = sh;
+    const sc = sm.getContext('2d'); sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high'; sc.drawImage(orig, 0, 0, sw, sh);
+    ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = C.glow * 0.55; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(sm, ox, oy, w, h);
+    ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+  }
+  // бегущая полоса: светлая волна сверху вниз за цикл
+  if (C.roll > 0.001) {
+    const bh = h * 0.12, yc = oy - bh + (h + 2 * bh) * t;
+    const g = ctx.createLinearGradient(0, yc - bh, 0, yc + bh);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${0.13 * C.roll})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(ox, yc - bh, w, 2 * bh);
+  }
+  // мерцание: кадр чуть темнеет неровно
+  if (C.flicker > 0.001) {
+    const a = C.flicker * (0.05 + 0.14 * hash2(fc.i, 3, 5));
+    ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = `rgba(0,0,0,${a.toFixed(3)})`; ctx.fillRect(ox, oy, w, h);
+  }
+  ctx.restore();
+}
 const view = { fit: true, k: 1, px: 0, py: 0, exact: false };
 // масштаб «по окну» в CSS-пикселях на пиксель сетки — не зависит от того, делится ли окно на сетку нацело
 const fillScale = () => Math.min(Math.max(40, stageEl.clientWidth - 6) / G.W, Math.max(40, stageEl.clientHeight - 6) / G.H);
@@ -3100,6 +3596,7 @@ function renderDisplay() {
   c.imageSmoothingEnabled = false;
   c.drawImage(gridCv, 0, 0, W * k, H * k);
   applyLook(c, 0, 0, W * k, H * k, k);
+  applyCRT(c, 0, 0, W * k, H * k, k, cssW / W * dpr);
   shoreHits = [];
   drawShore(c, afterCv.width, afterCv.height, shoreHits, view.fit && !view.exact);
   if (cmp.on) {
@@ -3113,7 +3610,7 @@ function renderDisplay() {
   $('#cycleInfo').textContent = !S.cycle.on ? '' : G.trueColor ? 'не работает с «Цвета оригинала»' : `в цикле ${G.cycleN || 0} цв.` + ((G.cycleN || 0) < 2 ? ' — расширьте выбор' : '');
   fillGifSizes();
   const ex = exportScale();
-  const extra = [S.light.on ? 'свет' : '', fxActive() ? 'глитч' : ''].filter(Boolean).join(' + ');
+  const extra = [S.light.on ? 'свет' : '', fxActive() ? 'глитч' : '', retroOn() ? RETRO[S.retro.mode].name : '', S.crt.on ? 'CRT' : ''].filter(Boolean).join(' + ');
   $('#info').textContent = `${W}×${H} · ${G.trueColor ? 'цвета оригинала' : G.pal.length + ' цв.'} · ${G.ms} мс${extra ? ' · ' + extra : ''}${anim && anim.on ? ' · ▶ кадр ' + (anim.i + 1) + '/' + S.anim.frames : ''}`;
   $('#expHint').textContent = ex.padX || ex.padY
     ? `Сетка ${W}×${H} ×${ex.k} = ${W * ex.k}×${H * ex.k}: остаток ${ex.padX}×${ex.padY} px уйдёт в тёмные поля. Включите «Ровно в 1080» на вкладке «Пиксели», чтобы полей не было.`
@@ -3187,6 +3684,7 @@ function syncUI() {
   document.querySelectorAll('#aspectSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.aspect === S.aspect)));
   document.querySelectorAll('#lookSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.look === S.pix.look)));
   document.querySelectorAll('#caSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ca === S.fx.caMode)));
+  document.querySelectorAll('#mirrorSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mir === (S.fx.mirror || 'off'))));
   document.querySelectorAll('#styles button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === S.style)));
   $('#customHex').hidden = S.palette.method !== 'custom';
   $('#levelsRow').hidden = S.palette.method !== 'levels'; $('#r-palette-colors').closest('.row').hidden = S.palette.method === 'levels';
@@ -3198,7 +3696,13 @@ function syncUI() {
   const orig = S.palette.method === 'original';
   $('#r-dither-strength').disabled = S.dither.type === 'none' || orig;
   $('#ditherHint').textContent = orig ? 'В режиме «Цвета оригинала» палитры нет — дизеринг не нужен. Нужен дизеринг — выберите палитру «Цвета оригинала ступенями».' : (DITHER_HINTS[S.dither.type] || '');
-  $('#ditherSel').disabled = orig; $('#cleanSel').disabled = orig; $('#r-palette-colors').disabled = orig; $('#spaceSel').disabled = orig;
+  const retro = retroOn();
+  $('#ditherSel').disabled = orig && !retro; $('#cleanSel').disabled = orig || retro; $('#r-palette-colors').disabled = orig || retro; $('#spaceSel').disabled = orig || retro; $('#palSel').disabled = retro;
+  if (retro && orig) { $('#r-dither-strength').disabled = S.dither.type === 'none'; $('#ditherHint').textContent = DITHER_HINTS[S.dither.type] || ''; }
+  $('#retroHint').textContent = retro ? RETRO[S.retro.mode].name + ': ' + RETRO[S.retro.mode].hint + ' Палитра выше сейчас не действует.' : 'Палитра и ограничения старых машин: сколько цветов можно поставить в одну клетку. Получается не «похоже на ретро», а как на настоящем железе.';
+  document.querySelectorAll('#boilSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.boil === S.dither.boilMode)); b.disabled = !(S.dither.boil > 0); });
+  { const dOff = S.dither.type === 'none' || (orig && !retro); $('#r-dither-boil').disabled = dOff || $('#r-dither-boil').hasAttribute('data-randlock'); $('#r-dither-boilEvery').disabled = dOff || !(S.dither.boil > 0); }
+  $('#boilHint').textContent = S.dither.boil > 0 ? ({ shift: 'Сдвиг: узор целиком переезжает на пару пикселей — ровное «кипение», как у рисованной анимации.', noise: 'Шум: в каждом кадре перескакивают отдельные пиксели на переходах — живая плёнка.', wave: 'Волна: по кадру бегут мягкие полосы кипения, цикл замкнут.' })[S.dither.boilMode] + ' Видно при проигрывании (P), в GIF и видео; на картинке — двигайте бегунок таймлайна.' : 'Кипение: узор дизеринга чуть меняется от кадра к кадру — сцена «дышит», даже если в ней ничего не движется.';
   if (!orig) $('#origFix').hidden = true;
   $('#r-fx-sortThr').disabled = !(S.fx.sort > 0);
   $('#r-fx-vhsPos').disabled = !(S.fx.vhs > 0);
@@ -3206,7 +3710,14 @@ function syncUI() {
   $('#r-fog-horizon').disabled = !(S.fog.amount > 0);
   document.querySelectorAll('[data-tab="light"] [data-bind^="light."]').forEach(el => { if (el.id !== 'lightCb') el.disabled = !S.light.on; });
   $('#r-light-rayLen').disabled = $('#r-light-dust').disabled = !(S.light.on && S.light.rays > 0);
+  document.querySelectorAll('#lightTypeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.lt === (S.light.type || 'point'))); b.disabled = !S.light.on; });
+  if (S.light.on && (S.light.type || 'point') === 'point') { $('#r-light-angle').disabled = true; $('#r-light-spread').disabled = true; }
+  $('#lightTypeHint').textContent = LIGHT_HINT[S.light.type] || LIGHT_HINT.point;
+  if (typeof syncLights === 'function') syncLights();
   $('#r-pix-lookStrength').disabled = S.pix.look === 'none';
+  document.querySelectorAll('#crtSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.crt === S.crt.mask)); b.disabled = !S.crt.on; });
+  document.querySelectorAll('#secCrt input[type=range]').forEach(el => { el.disabled = !S.crt.on; });
+  $('#crtHint').textContent = (S.crt.on ? CRT_HINT[S.crt.mask] + ' ' : '') + 'Маска видна, когда пиксель сетки крупнее 3 точек: на экране при увеличении, в PNG 1080 и в полноразмерных GIF и видео. Мерцание, полоса и кабель оживают в анимации. Хорошо сочетается со скан-линиями.';
   $('#fogColor').disabled = !(S.fog.amount > 0);
   $('#toneS').disabled = !(S.tone.shadowsAmt > 0);
   $('#toneH').disabled = !(S.tone.highlightsAmt > 0);
@@ -3244,7 +3755,7 @@ function syncUI() {
     bursts: 'Почти чистая картинка, и в случайных кадрах — резкие срывы. Похоже на сбоящие очки.',
     roll: 'Полоса VHS проезжает сверху вниз за один цикл, строки дёргаются через кадр.',
     still: 'Глитч стоит на месте. Двигаются только ключи ползунков и REC.'
-  })[S.anim.mode] + ` Цикл ${sec.toFixed(1)} с.` + (!fxActive() && !(S.fx.grain > 0) && S.anim.mode !== 'roll' && !(KEYS_READY && tracks().length) && !S.cycle.on && !S.parts.on && !(ELS_READY && elsActive()) ? ' Сейчас ни глитч, ни ключи, ни бегущие цвета, ни частицы, ни элементы не включены — двигаться будет только интерфейс Shore.' : '');
+  })[S.anim.mode] + ` Цикл ${sec.toFixed(1)} с.` + (!fxActive() && !(S.fx.grain > 0) && S.anim.mode !== 'roll' && !(KEYS_READY && tracks().length) && !S.cycle.on && !S.parts.on && !(ELS_READY && elsActive()) && !S.crt.on && !boilOn() && !lightFlickerOn() && !(S.fx.shake > 0) ? ' Сейчас ни глитч, ни ключи, ни бегущие цвета, ни частицы, ни элементы не включены — двигаться будет только интерфейс Shore.' : '');
   $('#seedInfo').textContent = 'вариант #' + S.fx.seed;
   $('#exp1080').textContent = S.aspect === '1:1' ? 'PNG 1080×1080' : 'PNG 1080×1920';
   $('#expGrid').textContent = `PNG сетка ${gridW()}×${gridH()}`;
@@ -3311,6 +3822,9 @@ $('#aspectSeg').addEventListener('click', e => {
     setAi(`План рассчитан на ${plan.camera.format} и сейчас растянут. Нажмите «Нарисовать», чтобы получить план для ${S.aspect}.`);
 });
 $('#lookSeg').addEventListener('click', e => { const b = e.target.closest('button[data-look]'); if (!b) return; S.pix.look = b.dataset.look; S.style = ''; syncUI(); invalidate('D'); });
+$('#boilSeg').addEventListener('click', e => { const b = e.target.closest('button[data-boil]'); if (!b) return; S.dither.boilMode = b.dataset.boil; S.style = ''; syncUI(); invalidate('C'); });
+$('#mirrorSeg').addEventListener('click', e => { const b = e.target.closest('button[data-mir]'); if (!b) return; S.fx.mirror = b.dataset.mir; S.style = ''; syncUI(); invalidate('E'); });
+$('#crtSeg').addEventListener('click', e => { const b = e.target.closest('button[data-crt]'); if (!b || b.disabled) return; S.crt.mask = b.dataset.crt; syncUI(); invalidate('D'); });
 $('#caSeg').addEventListener('click', e => { const b = e.target.closest('button[data-ca]'); if (!b) return; S.fx.caMode = b.dataset.ca; S.style = ''; syncUI(); invalidate('E'); });
 $('#origFixBtn').onclick = () => {
   S.tint = 0; S.vignette = 0; S.tone.shadowsAmt = 0; S.tone.highlightsAmt = 0; S.fog.amount = 0; S.light.on = false; S.glow.bloom = 0; S.gmap.on = false;
@@ -3338,9 +3852,9 @@ $('#styles').addEventListener('click', e => {
   const st = STYLES.find(s => s.id === b.dataset.style);
   const base = JSON.parse(JSON.stringify(DEFAULTS));
   mergeInto(base, st.s);
-  const custom = S.palette.custom, customName = S.palette.customName;
+  const custom = S.palette.custom, customName = S.palette.customName, extra = S.light.extra;
   for (const k of STYLE_KEYS) S[k] = base[k];
-  S.palette.custom = custom; S.palette.customName = customName;
+  S.palette.custom = custom; S.palette.customName = customName; S.light.extra = extra || [];
   S.style = st.id;
   applyTimeline(TL.frame);
   syncUI(); invalidate('B');
@@ -3352,6 +3866,7 @@ function placeLamp() {
   const show = activeTab === 'light' && S.light.on && G.W > 0;
   lampEl.hidden = !show;
   if (show) { lampEl.style.left = S.light.x * 100 + '%'; lampEl.style.top = S.light.y * 100 + '%'; }
+  if (typeof placeLampsX === 'function') placeLampsX();
 }
 (() => {
   let on = false;
@@ -3369,6 +3884,127 @@ function placeLamp() {
     userSet('light.x', quant('light.x', S.light.x + d[0])); userSet('light.y', quant('light.y', S.light.y + d[1])); placeLamp(); syncUI(); invalidate('C');
   });
 })();
+
+/* ---------- тип главной лампы и дополнительные лампы ---------- */
+const isOverlay = t => !!t && (t === handleEl || t === lampEl || t === emitterEl || !!(t.closest && t.closest('.ovh')));
+const LIGHT_HINT = {
+  point: 'Точка: светит во все стороны, как лампочка.',
+  cone: 'Конус: луч фонаря или настольной лампы. «Направление» — куда светит, «Ширина» — угол луча.',
+  strip: 'Неон-полоса: светящаяся трубка, её видно в кадре. «Направление» — наклон трубки, «Ширина» — длина.',
+  window: 'Окно: прямоугольное пятно света с крестом рамы. «Направление» — наклон лучей, «Ширина» — ширина окна, «Радиус» — размер.'
+};
+$('#lightTypeSeg').addEventListener('click', e => { const b = e.target.closest('button[data-lt]'); if (!b || b.disabled) return; S.light.type = b.dataset.lt; S.style = ''; syncUI(); invalidate('C'); });
+function sanitizeLights(arr) {
+  if (!Array.isArray(arr)) return [];
+  const num = (v, d, a, b) => isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d;
+  return arr.filter(l => l && typeof l === 'object').slice(0, MAX_LIGHTS).map(l => ({
+    type: LIGHT_TYPES[l.type] ? l.type : 'point', on: l.on !== false, x: num(l.x, 0.5, -0.2, 1.2), y: num(l.y, 0.5, -0.2, 1.2),
+    color: /^#[0-9a-f]{6}$/i.test(l.color) ? l.color.toLowerCase() : '#9fd8ff', power: num(l.power, 1, 0, 3), radius: num(l.radius, 0.6, 0.1, 2.5),
+    angle: Math.round(num(l.angle, 90, 0, 359)), spread: num(l.spread, 0.5, 0.05, 1), flicker: num(l.flicker, 0, 0, 1)
+  }));
+}
+const LIGHT_PRESETS = [
+  { type: 'point', color: '#7fb4ff', power: 1.1, radius: 0.55, angle: 90, spread: 0.5, flicker: 0.15 },
+  { type: 'strip', color: '#ff4fa8', power: 1.2, radius: 0.45, angle: 0, spread: 0.35, flicker: 0.35 },
+  { type: 'window', color: '#ffe2a8', power: 1, radius: 0.8, angle: 110, spread: 0.5, flicker: 0 }
+];
+function addLight() {
+  const X = S.light.extra || (S.light.extra = []);
+  if (X.length >= MAX_LIGHTS) { toast(`Ламп уже ${MAX_LIGHTS + 1} — это максимум.`); return; }
+  const k = X.length, pr = LIGHT_PRESETS[k % LIGHT_PRESETS.length];
+  X.push({ ...pr, on: true, x: [0.78, 0.2, 0.6][k], y: [0.3, 0.55, 0.75][k] });
+  S.light.on = true; S.style = '';
+  syncUI(); renderLights(); invalidate('C');
+  toast(`Лампа ${k + 2}: ${LIGHT_TYPES[pr.type]}. Тащите кружок с номером по кадру.`);
+}
+function renderLights() {
+  const X = S.light.extra || [], box = $('#lightsList');
+  box.innerHTML = X.map((l, i) => {
+    const n = i + 2, rg = (cls, lab, min, max, st, v, out) => `<label>${lab}<input type="range" class="${cls}" min="${min}" max="${max}" step="${st}" value="${v}" aria-label="${lab}, лампа ${n}"><output>${out}</output></label>`;
+    return `<div class="elrow" data-i="${i}">
+      <div class="elhead lhead">
+        <input type="checkbox" class="l-on" ${l.on !== false ? 'checked' : ''} aria-label="Включить лампу ${n}">
+        <span class="lnum" aria-hidden="true">${n}</span>
+        <select class="l-type" aria-label="Тип лампы ${n}">${Object.entries(LIGHT_TYPES).map(([k, t]) => `<option value="${k}" ${k === l.type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <input type="color" class="l-color" value="${l.color}" aria-label="Цвет лампы ${n}">
+        <button class="tb icon l-del" title="Удалить" aria-label="Удалить лампу ${n}">×</button>
+      </div>
+      <div class="elctl lctl">
+        ${rg('l-power', 'Сила', 0, 3, 0.01, l.power, (+l.power).toFixed(2))}
+        ${rg('l-radius', 'Радиус', 0.1, 2.5, 0.01, l.radius, (+l.radius).toFixed(2))}
+        ${rg('l-angle', 'Направл.', 0, 359, 1, l.angle, l.angle + '°')}
+        ${rg('l-spread', 'Ширина', 0.05, 1, 0.01, l.spread, Math.round(l.spread * 100) + '%')}
+        ${rg('l-flicker', 'Мерцание', 0, 1, 0.01, l.flicker, Math.round(l.flicker * 100) + '%')}
+      </div>
+    </div>`;
+  }).join('');
+  syncLights(); placeLamp();
+}
+function syncLights() {
+  const X = S.light.extra || [];
+  $('#lightAdd').disabled = X.length >= MAX_LIGHTS;
+  $('#lightsCount').textContent = X.length ? `${X.length + 1} из ${MAX_LIGHTS + 1} ламп` + (S.light.on ? '' : ' — свет выключен, включите его выше') : 'Сейчас одна лампа — главная.';
+  document.querySelectorAll('#lightsList .elrow').forEach(r => {
+    const l = X[+r.dataset.i]; if (!l) return; const dis = !S.light.on || l.on === false, pt = l.type === 'point';
+    r.querySelectorAll('.lctl input').forEach(el => { el.disabled = dis || ((el.classList.contains('l-angle') || el.classList.contains('l-spread')) && pt); });
+  });
+}
+$('#lightAdd').onclick = addLight;
+$('#lightsList').addEventListener('input', e => {
+  const row = e.target.closest('.elrow'); if (!row) return;
+  const l = (S.light.extra || [])[+row.dataset.i], c = e.target.classList, v = +e.target.value, out = e.target.nextElementSibling; if (!l) return;
+  if (c.contains('l-power')) { l.power = v; out.textContent = v.toFixed(2); }
+  else if (c.contains('l-radius')) { l.radius = v; out.textContent = v.toFixed(2); }
+  else if (c.contains('l-angle')) { l.angle = Math.round(v); out.textContent = l.angle + '°'; }
+  else if (c.contains('l-spread')) { l.spread = v; out.textContent = Math.round(v * 100) + '%'; }
+  else if (c.contains('l-flicker')) { l.flicker = v; out.textContent = Math.round(v * 100) + '%'; }
+  else if (c.contains('l-color')) l.color = e.target.value;
+  else return;
+  e.stopPropagation(); S.style = ''; invalidate('C');
+}, true);
+$('#lightsList').addEventListener('change', e => {
+  const row = e.target.closest('.elrow'); if (!row) return;
+  const l = (S.light.extra || [])[+row.dataset.i], c = e.target.classList; if (!l) return;
+  if (c.contains('l-on')) l.on = e.target.checked;
+  else if (c.contains('l-type')) l.type = e.target.value;
+  else if (c.contains('l-color')) l.color = e.target.value;
+  else { e.stopPropagation(); return; }
+  e.stopPropagation(); S.style = ''; syncLights(); placeLamp(); invalidate('C');
+}, true);
+$('#lightsList').addEventListener('click', e => {
+  const row = e.target.closest('.elrow'); if (!row || !e.target.closest('.l-del')) return;
+  S.light.extra.splice(+row.dataset.i, 1); renderLights(); syncUI(); invalidate('C');
+});
+// кружки дополнительных ламп на кадре: тянуть мышью или пальцем, стрелки двигают
+const lampXs = [];
+function placeLampsX() {
+  const X = S.light.extra || [], show = activeTab === 'light' && S.light.on && G.W > 0;
+  while (lampXs.length < MAX_LIGHTS) {
+    const i = lampXs.length, el = document.createElement('div');
+    el.className = 'lamp lampx ovh'; el.tabIndex = 0; el.setAttribute('role', 'button'); el.dataset.i = i; el.hidden = true;
+    el.setAttribute('aria-label', `Лампа ${i + 2}: перетащите или двигайте стрелками`); el.textContent = i + 2;
+    frameEl.appendChild(el); lampXs.push(el);
+    let on = false;
+    const setP = ev => {
+      const l = (S.light.extra || [])[i]; if (!l) return; const r = frameEl.getBoundingClientRect();
+      l.x = +clamp((ev.clientX - r.left) / r.width, -0.2, 1.2).toFixed(3); l.y = +clamp((ev.clientY - r.top) / r.height, -0.2, 1.2).toFixed(3);
+      placeLampsX(); invalidate('C');
+    };
+    el.addEventListener('pointerdown', ev => { on = true; el.setPointerCapture(ev.pointerId); ev.stopPropagation(); ev.preventDefault(); });
+    el.addEventListener('pointermove', ev => { if (on) setP(ev); });
+    el.addEventListener('pointerup', () => { on = false; });
+    el.addEventListener('keydown', ev => {
+      const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[ev.key], l = (S.light.extra || [])[i];
+      if (!d || !l) return; ev.preventDefault(); ev.stopPropagation();
+      l.x = +clamp(l.x + d[0], -0.2, 1.2).toFixed(3); l.y = +clamp(l.y + d[1], -0.2, 1.2).toFixed(3); placeLampsX(); invalidate('C');
+    });
+  }
+  lampXs.forEach((el, i) => {
+    const l = X[i]; el.hidden = !(show && l && l.on !== false);
+    if (!el.hidden) { el.style.left = l.x * 100 + '%'; el.style.top = l.y * 100 + '%'; el.style.borderColor = l.color; }
+  });
+}
+renderLights();
 
 /* ---------- режимы ---------- */
 function setMode(m) {
@@ -3444,7 +4080,7 @@ $('#cmpBtn').onclick = () => { cmp.on = !cmp.on; cmp.p = 0.5; applyCmp(); invali
     else { const n = S.shore.notes[h.i]; if (!n) return; if (h.part === 'target') { n.tx = nx; n.ty = ny; } else { n.x = nx; n.y = ny; } }
   };
   frameEl.addEventListener('pointerdown', e => {
-    if (e.target === handleEl || e.target === lampEl || e.button !== 0) return;
+    if (isOverlay(e.target) || e.button !== 0) return;
     const p = pt(e), h = hitAt(p); if (!h) return;
     drag = { h, ox: p.x - h.lx, oy: p.y - h.ly };
     frameEl.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
@@ -3460,7 +4096,7 @@ $('#cmpBtn').onclick = () => { cmp.on = !cmp.on; cmp.p = 0.5; applyCmp(); invali
   frameEl.addEventListener('pointerup', end); frameEl.addEventListener('pointercancel', end);
   // двойной щелчок: по аннотации — правка текста, по пустому месту — новая аннотация в этой точке
   frameEl.addEventListener('dblclick', e => {
-    if (e.target === handleEl || e.target === lampEl) return;
+    if (isOverlay(e.target)) return;
     const p = pt(e), h = hitAt(p);
     if (h && h.type === 'note') { editNote(h.i); return; }
     if (h) return;
@@ -3694,8 +4330,36 @@ $('#redrawBtn').onclick = () => {
 const toastEl = $('#toast'); let toastT = 0;
 function toast(t, err) { toastEl.textContent = t; toastEl.className = 'toast' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.textContent = ''; }, 5000); }
 let modalUrl = '';
+/* «Поделиться» на телефоне: готовый файл уходит в системное меню — Telegram, Instagram, «Фото».
+   Меню открывается только по нажатию, поэтому после сборки файла показываем окно с кнопкой.
+   Если просмотрщик не разрешает (запрет политики), один раз сообщаем и дальше сохраняем как обычно. */
+let shareBroken = false, shareJob = null;
+const shareReady = () => !shareBroken && (COARSE || window.__forceShare) && typeof navigator.share === 'function' && typeof navigator.canShare === 'function';
+function shareFile(blob, name) {
+  try { const f = new File([blob], name, { type: blob.type || 'application/octet-stream' }); return navigator.canShare({ files: [f] }) ? f : null; } catch (e) { return null; }
+}
+const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' МБ' : Math.max(1, Math.round(b / 1024)) + ' КБ';
 async function saveBlob(blob, name) {
-  if (!blob) { toast('Не удалось собрать PNG.', true); return; }
+  if (!blob) { toast('Не удалось собрать файл.', true); return; }
+  if (shareReady()) {
+    const f = shareFile(blob, name);
+    if (f) { shareJob = { blob, name, file: f }; $('#shareTitle').textContent = `${name} · ${fmtSize(blob.size)}`; $('#shareModal').hidden = false; $('#shareGo').focus(); return; }
+  }
+  return saveNow(blob, name);
+}
+$('#shareGo').onclick = async () => {
+  const j = shareJob; if (!j) return;
+  try { await navigator.share({ files: [j.file], title: j.name }); $('#shareModal').hidden = true; toast('Отправлено: ' + j.name); }
+  catch (e) {
+    if (e && e.name === 'AbortError') return;
+    shareBroken = true; $('#shareModal').hidden = true;
+    toast('Здесь системное меню «Поделиться» недоступно — сохраняю файл обычным способом.'); saveNow(j.blob, j.name);
+  }
+};
+$('#shareSave').onclick = () => { const j = shareJob; $('#shareModal').hidden = true; if (j) saveNow(j.blob, j.name); };
+$('#shareClose').onclick = () => { $('#shareModal').hidden = true; };
+$('#shareModal').addEventListener('click', e => { if (e.target.id === 'shareModal') $('#shareModal').hidden = true; });
+async function saveNow(blob, name) {
   const dl = await downloadsPromise;
   if (dl) {
     try { await dl.save({ filename: name, data: blob }); toast('Сохранено: ' + name); return; }
@@ -3714,9 +4378,13 @@ async function saveBlob(blob, name) {
   }
   if (modalUrl) URL.revokeObjectURL(modalUrl);
   modalUrl = URL.createObjectURL(blob);
-  $('#saveImg').src = modalUrl; $('#saveTitle').textContent = name; $('#saveModal').hidden = false; $('#saveClose').focus();
+  const vid = /^video\//.test(blob.type) || /\.(mp4|webm)$/i.test(name);
+  $('#saveImg').hidden = vid; $('#saveVid').hidden = !vid;
+  if (vid) { $('#saveVid').src = modalUrl; $('#saveImg').removeAttribute('src'); } else { $('#saveImg').src = modalUrl; $('#saveVid').removeAttribute('src'); }
+  $('#saveHow').textContent = vid ? 'В этом просмотре скачивание недоступно. Откройте меню видео (⋮ или долгое нажатие) и выберите «Скачать» или «Сохранить».' : 'В этом просмотре скачивание недоступно. Нажмите на картинку правой кнопкой (на телефоне — удерживайте) и выберите «Сохранить изображение».';
+  $('#saveTitle').textContent = name; $('#saveModal').hidden = false; $('#saveClose').focus();
 }
-$('#saveClose').onclick = () => { $('#saveModal').hidden = true; };
+$('#saveClose').onclick = () => { $('#saveModal').hidden = true; $('#saveVid').pause && $('#saveVid').pause(); };
 $('#saveModal').addEventListener('click', e => { if (e.target.id === 'saveModal') $('#saveModal').hidden = true; });
 function exportPng() {
   if (!G.idx) return;
@@ -3727,6 +4395,7 @@ function exportPng() {
   c.imageSmoothingEnabled = false;
   c.drawImage(gridCv, Math.floor(ex.padX / 2), Math.floor(ex.padY / 2), G.W * ex.k, G.H * ex.k);
   applyLook(c, Math.floor(ex.padX / 2), Math.floor(ex.padY / 2), G.W * ex.k, G.H * ex.k, ex.k);
+  applyCRT(c, Math.floor(ex.padX / 2), Math.floor(ex.padY / 2), G.W * ex.k, G.H * ex.k, ex.k);
   drawShore(c, ex.OW, ex.OH, null);
   cv.toBlob(b => saveBlob(b, `pixel3011_${ex.OW}x${ex.OH}.png`), 'image/png');
 }
@@ -3735,11 +4404,12 @@ $('#tbPng').onclick = exportPng;
 $('#expGrid').onclick = () => { if (G.idx) gridCv.toBlob(b => saveBlob(b, `pixel3011_${G.W}x${G.H}.png`), 'image/png'); };
 
 /* ---------- пресеты (текст JSON, без localStorage) ---------- */
-const SAVE_KEYS = ['aspect', 'crop', 'pre', 'fisheye', 'fishMode', 'grid', 'pix', 'palette', 'gmap', 'dither', 'clean', 'outline', 'light', 'glow', 'fog', 'tone', 'tint', 'vignette', 'fx', 'anim', 'keys', 'cycle', 'parts', 'els', 'shore'];
+const SAVE_KEYS = ['aspect', 'crop', 'pre', 'fisheye', 'fishMode', 'grid', 'pix', 'palette', 'gmap', 'dither', 'retro', 'crt', 'clean', 'outline', 'light', 'glow', 'fog', 'tone', 'tint', 'vignette', 'fx', 'anim', 'keys', 'cycle', 'parts', 'els', 'shore'];
 function presetText() {
   const settings = {}; for (const k of SAVE_KEYS) settings[k] = JSON.parse(JSON.stringify(S[k]));
   const o = { app: 'pixel-studio-3011', version: 2, settings, scene: $('#sceneText').value };
   if ($('#presetPlan').checked) o.plan = plan;
+  const spr = ELS_READY ? presetSprites() : null; if (spr) o.sprites = spr;
   return JSON.stringify(o, null, 1);
 }
 function mergeInto(t, s) {
@@ -3758,10 +4428,11 @@ $('#presetCopy').onclick = () => {
   const fallback = () => { ta.focus(); ta.select(); pst.textContent = 'Текст выделен — нажмите Ctrl+C (⌘C).'; pst.className = 'ai'; };
   try { navigator.clipboard.writeText(ta.value).then(done, fallback); } catch (e) { fallback(); }
 };
-$('#presetLoad').onclick = () => {
+$('#presetLoad').onclick = async () => {
   let o;
   try { o = JSON.parse($('#presetText').value); } catch (e) { pst.textContent = 'Это не JSON: ' + e.message; pst.className = 'ai err'; return; }
   if (!o || typeof o.settings !== 'object') { pst.textContent = 'В JSON нет поля settings — это не пресет студии.'; pst.className = 'ai err'; return; }
+  if (o.sprites) { pst.textContent = 'Загружаю спрайты…'; pst.className = 'ai'; await loadPresetSprites(o.sprites); }
   const snap = JSON.parse(JSON.stringify(DEFAULTS));
   mergeInto(snap, o.settings);
   if (!['1:1', '9:16'].includes(snap.aspect)) snap.aspect = '9:16';
@@ -3772,6 +4443,7 @@ $('#presetLoad').onclick = () => {
   { const st = sanitizeStops(o.settings.gmap && o.settings.gmap.stops); if (st) S.gmap.stops = st; }
   { const nn = notesFromPreset(o.settings.shore); if (nn) S.shore.notes = nn; renderNotes(); }
   S.els.list = sanitizeEls(o.settings.els && o.settings.els.list) || []; elSelI = -1; renderEls();
+  S.light.extra = sanitizeLights(o.settings.light && o.settings.light.extra); renderLights();
   TL.frame = Math.min(TL.frame, nFrames() - 1); applyTimeline(TL.frame); renderKeyUI(); renderTimeline();
   S.style = '';
   if (typeof o.scene === 'string') $('#sceneText').value = o.scene;
@@ -3930,12 +4602,12 @@ function animFrame(i, n) {
 }
 function withFrame(fp, fn) {
   const F = S.fx, keep = { ...F }, rec = S.shore.rec;
-  F.seed = fp.seed; F.shift *= fp.m; F.bands *= fp.m; F.blocks *= fp.m; F.sort *= fp.m; F.dead *= fp.m;
+  F.seed = fp.seed; F.shift *= fp.m; F.bands *= fp.m; F.blocks *= fp.m; F.sort *= fp.m; F.dead *= fp.m; F.png *= fp.m; F.tear *= fp.m;
   F.vhs = (S.anim.mode === 'roll' ? fp.vhs : F.vhs * fp.m); F.vhsPos = fp.vhsPos; F.ca = fp.ca;
   S.shore.rec = rec && fp.rec;
   try { return fn(); } finally { Object.assign(F, keep); S.shore.rec = rec; }
 }
-const needCPerFrame = () => S.fx.grain > 0 || (S.light.on && S.light.rays > 0 && S.light.dust > 0);
+const needCPerFrame = () => S.fx.grain > 0 || (S.light.on && S.light.rays > 0 && S.light.dust > 0) || boilOn() || lightFlickerOn();
 
 /* ---------- ключи ползунков ---------- */
 const NOANIM = new Set(['grid.width', 'anim.frames', 'anim.fps', 'anim.loops']);
@@ -4214,6 +4886,7 @@ function drawOut(ctx, sz, w, h, bg) {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(gridCv, sz.ox, sz.oy, G.W * sz.s, G.H * sz.s);
   applyLook(ctx, sz.ox, sz.oy, G.W * sz.s, G.H * sz.s, sz.s);
+  applyCRT(ctx, sz.ox, sz.oy, G.W * sz.s, G.H * sz.s, sz.s);
   drawShore(ctx, w, h, null);
 }
 function updPlay() {
@@ -4553,9 +5226,10 @@ function elRamp(hex, toPal) {
   return r;
 }
 // «кисть» по сетке: точка, линия, кольцо и диск (в том числе сплюснутые), мягкое свечение узором
-function elInk(px, W, H, ramp, cx, flip, pal) {
+function elInk(px, W, H, ramp, cx, flip, pal, ga = 1) {
   const dot = (x, y, k, a) => {
     x = Math.round(x); y = Math.round(y);
+    if (ga < 1) a = (a === undefined ? 1 : a) * ga;
     if (flip) x = 2 * cx - x;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
     if (a !== undefined && a < 1) { if (a <= 0 || (B4[y & 3][x & 3] + 0.5) / 16 >= a) return; }
@@ -4596,6 +5270,7 @@ function elInk(px, W, H, ramp, cx, flip, pal) {
     return pal[v];
   };
   const glow = (cx0, cy0, r, k, amax, sy = 1) => {
+    amax *= ga;
     if (r < 1 || amax <= 0) return;
     const ry = r * sy, c = ramp[k];
     for (let y = Math.floor(-ry); y <= Math.ceil(ry); y++) for (let x = Math.floor(-r); x <= Math.ceil(r); x++) {
@@ -4861,25 +5536,152 @@ function magicCircle(k, e, sy) {
   k.dot(cx, cy, 0);
   if (pul > 0.5) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) k.dot(cx + dx, cy + dy, 1);
 }
+/* Свои спрайты: PNG-лист или GIF становятся элементом. Хранятся отдельно от настроек (в пресет попадают картинкой),
+   элемент ссылается на спрайт по id. Кадры листа проигрываются за цикл элемента, пиксель спрайта = пиксель сетки. */
+const SPRITES = {};
+let spriteSeq = 0;
+const SPRITE_MAX_SIDE = 256, SPRITE_MAX_FRAMES = 64;
+function spriteFrames(sp) {
+  if (sp.frames) return sp.frames;
+  const c = sp.sheet.getContext('2d'), out = [];
+  for (let i = 0; i < sp.n; i++) {
+    const x = (i % sp.cols) * sp.fw, y = Math.floor(i / sp.cols) * sp.fh;
+    out.push(c.getImageData(x, y, sp.fw, sp.fh).data);
+  }
+  return (sp.frames = out);
+}
+function sliceSprite(sp, cols, rows) {
+  sp.cols = cols; sp.rows = rows; sp.fw = Math.floor(sp.sheet.width / cols); sp.fh = Math.floor(sp.sheet.height / rows);
+  sp.n = Math.min(SPRITE_MAX_FRAMES, cols * rows); sp.frames = null;
+}
+// варианты нарезки листа: один кадр, ряд, столбик, сетка из квадратных кадров
+function sliceOptions(sp) {
+  if (sp.gif) return [{ cols: sp.cols, rows: sp.rows, label: `${sp.n} кадр. из GIF` }];
+  const w = sp.sheet.width, h = sp.sheet.height, out = [{ cols: 1, rows: 1, label: '1 кадр' }];
+  for (let k = 2; k <= SPRITE_MAX_FRAMES; k++) if (w % k === 0 && w / k >= 3) out.push({ cols: k, rows: 1, label: `${k} в ряд` });
+  for (let k = 2; k <= SPRITE_MAX_FRAMES; k++) if (h % k === 0 && h / k >= 3) out.push({ cols: 1, rows: k, label: `${k} в столбик` });
+  for (let c = 2; c <= 16; c++) for (let r = 2; r <= 16; r++) if (w % c === 0 && h % r === 0 && w / c === h / r && c * r <= SPRITE_MAX_FRAMES) out.push({ cols: c, rows: r, label: `сетка ${c}×${r}` });
+  return out.slice(0, 40);
+}
+function autoSlice(w, h) {
+  if (w > h && w % h === 0 && w / h <= SPRITE_MAX_FRAMES) return [w / h, 1];
+  if (h > w && h % w === 0 && h / w <= SPRITE_MAX_FRAMES) return [1, h / w];
+  return [1, 1];
+}
+function registerSprite(sheet, name, cols, rows, gif, id) {
+  id = id || 's' + (++spriteSeq) + '_' + Math.floor(Math.random() * 1e4);
+  const sp = { id, name: String(name || 'спрайт').slice(0, 24), sheet, gif: !!gif };
+  sliceSprite(sp, cols, rows);
+  SPRITES[id] = sp;
+  return sp;
+}
+const spriteType = sp => ({ cat: 'mine', name: sp.name, color: '#ffffff', size: sp.fh, min: 4, max: 160, calm: true, pose: 0, box: [sp.fw / sp.fh / 2, sp.fw / sp.fh / 2, 0.5, 0.5], sprite: true });
+// вид элемента: встроенный или свой спрайт
+function elType(el) {
+  if (el && el.type === 'sprite') { const sp = SPRITES[el.sprite]; return sp ? spriteType(sp) : null; }
+  return el ? EL_TYPES[el.type] : null;
+}
+function drawSprite(px, W, H, el, inst, sp, pal, ga) {
+  const frames = spriteFrames(sp); if (!frames.length) return;
+  const f = frames[Math.min(frames.length - 1, Math.floor(efrac(inst.T) * frames.length))];
+  const sc = inst.R / sp.fh, dw = Math.max(1, Math.round(sp.fw * sc)), dh = Math.max(1, Math.round(inst.R));
+  const x0 = inst.cx - Math.floor(dw / 2), y0 = inst.cy - Math.floor(dh / 2), near = new Map();
+  for (let j = 0; j < dh; j++) {
+    const Y = y0 + j; if (Y < 0 || Y >= H) continue;
+    const sy = Math.min(sp.fh - 1, Math.floor(j / sc));
+    for (let i = 0; i < dw; i++) {
+      const X = x0 + i; if (X < 0 || X >= W) continue;
+      let sx = Math.min(sp.fw - 1, Math.floor(i / sc)); if (el.flip) sx = sp.fw - 1 - sx;
+      const so = (sy * sp.fw + sx) * 4; if (f[so + 3] < 128) continue;
+      if (ga < 1 && (B4[Y & 3][X & 3] + 0.5) / 16 >= ga) continue;
+      let r = f[so], g = f[so + 1], b = f[so + 2];
+      if (pal) {
+        const key = (r << 16) | (g << 8) | b; let v = near.get(key);
+        if (v === undefined) { let bd = Infinity; v = 0; for (let k = 0; k < pal.length; k++) { const p = pal[k], d = dist(r, g, b, p[0], p[1], p[2]); if (d < bd) { bd = d; v = k; } } near.set(key, v); }
+        r = pal[v][0]; g = pal[v][1]; b = pal[v][2];
+      }
+      const o = (Y * W + X) * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b;
+    }
+  }
+}
+
+/* Путь элемента: сплайн Кэтмелла–Рома через 2–5 точек, скорость по длине дуги.
+   Режимы: по кругу (замкнутый), туда-обратно, туда (в конце цикла — снова в начало). Кругов за цикл — целое число, шва нет. */
+function pathPoint(pts, closed, s) {
+  const n = pts.length; if (n < 2) return pts[0] || { x: 0.5, y: 0.5 };
+  const segs = closed ? n : n - 1, u = clamp(s, 0, 1) * segs, k = Math.min(segs - 1, Math.floor(u)), f = u - k;
+  const P = i => closed ? pts[((i % n) + n) % n] : pts[clamp(i, 0, n - 1)];
+  const p0 = P(k - 1), p1 = P(k), p2 = P(k + 1), p3 = P(k + 2), f2 = f * f, f3 = f2 * f;
+  const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * f + (2 * a - 5 * b + 4 * c - d) * f2 + (-a + 3 * b - 3 * c + d) * f3);
+  return { x: cr(p0.x, p1.x, p2.x, p3.x), y: cr(p0.y, p1.y, p2.y, p3.y) };
+}
+const pathCache = new WeakMap();
+function pathTable(path, W, H) {
+  const key = JSON.stringify(path.pts) + path.mode + W + 'x' + H; let c = pathCache.get(path);
+  if (c && c.key === key) return c;
+  const closed = path.mode === 'loop', M = 96, pts = [], len = [0];
+  for (let i = 0; i <= M; i++) pts.push(pathPoint(path.pts, closed, i / M));
+  for (let i = 1; i <= M; i++) len.push(len[i - 1] + Math.hypot((pts[i].x - pts[i - 1].x) * W, (pts[i].y - pts[i - 1].y) * H));
+  c = { key, pts, len, total: len[M] || 1, closed }; pathCache.set(path, c); return c;
+}
+function pathAt(path, W, H, s) {
+  const T = pathTable(path, W, H), want = clamp(s, 0, 1) * T.total, L = T.len;
+  let lo = 0, hi = L.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (L[m] <= want) lo = m; else hi = m; }
+  const f = (want - L[lo]) / Math.max(1e-6, L[hi] - L[lo]), a = T.pts[lo], b = T.pts[hi];
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+}
+// доля пути для момента цикла t (0..1) и копии роя j
+function pathS(path, t, j, n) {
+  const v = t * clamp(Math.round(path.laps) || 1, 1, 4) + j / n;
+  if (path.mode === 'pingpong') return (1 - Math.cos(ETAU * efrac(v))) / 2;
+  return efrac(v);
+}
+// копии элемента в кадре: позиция, размер, видимость (0..1) и сдвиг времени
+function elInstances(el, W, H, fc) {
+  const ty = elType(el); if (!ty) return [];
+  const t = fc.n ? fc.i / fc.n : 0, sp = clamp(Math.round(el.speed) || 1, 1, 8), path = el.path && el.path.pts && el.path.pts.length >= 2 ? el.path : null;
+  const n = path ? clamp(Math.round(el.swarm) || 1, 1, 8) : 1, out = [];
+  // видимость: окно цикла с плавным появлением и угасанием (узором)
+  const v0 = el.vis ? clamp(+el.vis[0], 0, 1) : 0, v1 = el.vis ? clamp(+el.vis[1], 0, 1) : 1;
+  let ga = 1;
+  if (v0 > 0 || v1 < 1) {
+    if (t < v0 || t > v1 + 1e-9) ga = 0;
+    else { const fd = Math.min(0.1, (v1 - v0) / 3); ga = Math.min(1, fd > 0 ? Math.min((t - v0) / fd + 0.25, (v1 - t) / fd + 0.25) : 1); }
+  }
+  if (ga <= 0) return out;
+  for (let j = 0; j < n; j++) {
+    let x = el.x, y = el.y, g = 0.5 - 0.5 * Math.cos(ETAU * t);
+    if (path) { const s = pathS(path, t, j, n), p = pathAt(path, W, H, s); x = p.x; y = p.y; if (path.mode === 'once') g = s; }
+    const base = clamp(+el.size || ty.size, ty.min, ty.max), s2 = el.size2 == null ? base : clamp(+el.size2, ty.min, ty.max);
+    const R = Math.round(base + (s2 - base) * g);
+    out.push({ cx: Math.round(x * W), cy: Math.round(y * H), R, T: t * sp + (+el.phase || 0) + j * 0.37, ga, j });
+  }
+  return out;
+}
 // e — элемент из S.els.list; fc — кадр анимации; ramp можно передать (превью без палитры)
 function drawElement(px, W, H, el, fc, ramp) {
-  const ty = EL_TYPES[el.type]; if (!ty) return;
-  const sp = clamp(Math.round(el.speed) || 1, 1, 8), t = fc.n ? fc.i / fc.n : 0, T = t * sp + (+el.phase || 0);
-  const cx = Math.round(el.x * W), cy = Math.round(el.y * H), R = clamp(+el.size || ty.size, ty.min, ty.max);
-  const e = {
-    cx, cy, R, T, sp, u: efrac(T), seed: el.seed || 1, fi: fc.n ? fc.i % fc.n : 0, ci: ((Math.floor(T) % sp) + sp) % sp,
-    loc: ph => { const v = T + ph, ci = ((Math.floor(v) % sp) + sp) % sp; return { w: efrac(v), ci }; }
-  };
+  const ty = elType(el); if (!ty) return;
+  const sp = clamp(Math.round(el.speed) || 1, 1, 8);
   const pal = !ramp && S.els.toPal && !G.trueColor && G.pal && G.pal.length ? G.pal : null;
-  EL_DRAW[el.type](elInk(px, W, H, ramp || elRamp(el.color || ty.color, S.els.toPal), cx, !!el.flip, pal), e);
+  for (const inst of elInstances(el, W, H, fc)) {
+    if (ty.sprite) { drawSprite(px, W, H, el, inst, SPRITES[el.sprite], pal, inst.ga); continue; }
+    const { cx, cy, R, T } = inst;
+    const e = {
+      cx, cy, R, T, sp, u: efrac(T), seed: (el.seed || 1) + inst.j * 7919, fi: fc.n ? fc.i % fc.n : 0, ci: ((Math.floor(T) % sp) + sp) % sp,
+      loc: ph => { const v = T + ph, ci = ((Math.floor(v) % sp) + sp) % sp; return { w: efrac(v), ci }; }
+    };
+    EL_DRAW[el.type](elInk(px, W, H, ramp || elRamp(el.color || ty.color, S.els.toPal), cx, !!el.flip, pal, inst.ga), e);
+  }
 }
 function drawElements(px, W, H, fc) {
   for (const el of S.els.list) if (el.on !== false) drawElement(px, W, H, el, fc);
 }
-// рамка элемента в пикселях сетки (для выбора мышью и обводки)
+// рамка элемента в пикселях сетки (для выбора мышью и обводки) — по первой копии на текущем кадре
 function elBox(el, W, H) {
-  const ty = EL_TYPES[el.type], R = clamp(+el.size || ty.size, ty.min, ty.max), [l, r, t, b] = ty.box, cx = Math.round(el.x * W), cy = Math.round(el.y * H);
-  const L = el.flip ? r : l, Rr = el.flip ? l : r;
+  const ty = elType(el); if (!ty) return { x0: 0, x1: 0, y0: 0, y1: 0 };
+  const fc = KEYS_READY ? frameCtx() : { i: 0, n: 1 }, inst = elInstances(el, W, H, fc)[0];
+  const R = inst ? inst.R : clamp(+el.size || ty.size, ty.min, ty.max), cx = inst ? inst.cx : Math.round(el.x * W), cy = inst ? inst.cy : Math.round(el.y * H);
+  const [l, r, t, b] = ty.box, L = el.flip ? r : l, Rr = el.flip ? l : r;
   return { x0: cx - L * R - 1, x1: cx + Rr * R + 1, y0: cy - t * R - 1, y1: cy + b * R + 1 };
 }
 
@@ -5281,41 +6083,59 @@ const escAttr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').re
 function sanitizeEls(arr) {
   if (!Array.isArray(arr)) return null;
   const num = (v, d, a, b) => isFinite(+v) && v !== null && v !== '' ? clamp(+v, a, b) : d;
-  return arr.filter(e => e && typeof e === 'object' && EL_TYPES[e.type]).slice(0, MAX_ELS).map(e => {
-    const ty = EL_TYPES[e.type];
-    return {
+  return arr.filter(e => e && typeof e === 'object' && elType(e)).slice(0, MAX_ELS).map(e => {
+    const ty = elType(e);
+    const o = {
       type: e.type, x: num(e.x, 0.5, 0, 1), y: num(e.y, 0.5, 0, 1), size: Math.round(num(e.size, ty.size, ty.min, ty.max)),
       color: /^#[0-9a-f]{6}$/i.test(e.color) ? e.color.toLowerCase() : ty.color, speed: Math.round(num(e.speed, 1, 1, 8)),
       phase: +num(e.phase, 0, 0, 0.99).toFixed(2), flip: !!e.flip, on: e.on !== false, seed: Math.round(num(e.seed, 1, 1, 99999))
     };
+    if (e.type === 'sprite') o.sprite = e.sprite;
+    if (e.path && Array.isArray(e.path.pts) && e.path.pts.length >= 2) {
+      o.path = { pts: e.path.pts.slice(0, 5).map(p => ({ x: +num(p && p.x, 0.5, 0, 1).toFixed(5), y: +num(p && p.y, 0.5, 0, 1).toFixed(5) })),
+                 mode: ['loop', 'pingpong', 'once'].includes(e.path.mode) ? e.path.mode : 'pingpong', laps: Math.round(num(e.path.laps, 1, 1, 4)) };
+      o.swarm = Math.round(num(e.swarm, 1, 1, 8));
+    }
+    if (Array.isArray(e.vis)) { const a = num(e.vis[0], 0, 0, 1), b = num(e.vis[1], 1, 0, 1); if (a > 0 || b < 1) o.vis = [+Math.min(a, b).toFixed(2), +Math.max(a, b).toFixed(2)]; }
+    if (e.size2 != null && e.size2 !== '' && isFinite(+e.size2)) o.size2 = Math.round(num(e.size2, o.size, ty.min, ty.max));
+    return o;
   });
 }
 // новый элемент: размер под ширину сетки, сдвиг цикла — чтобы на текущем кадре он был хорошо виден
-function addEl(type, x, y) {
-  const ty = EL_TYPES[type], L = S.els.list;
+function addEl(type, x, y, spriteId) {
+  const sp = type === 'sprite' ? SPRITES[spriteId] : null, ty = sp ? spriteType(sp) : EL_TYPES[type], L = S.els.list;
   if (!ty) return;
   if (L.length >= MAX_ELS) { toast(`Элементов уже ${MAX_ELS} — это максимум.`); return; }
   if (x == null) { const k = L.length % 5; x = 0.5 + [0, -0.18, 0.18, -0.1, 0.1][k]; y = 0.42 + [0, -0.12, 0.1, 0.2, -0.22][k]; }
-  const W = G.W || gridW(), sc = clamp(W / 108, 0.6, 3), n = nFrames(), t = n ? TL.frame / n : 0;
-  L.push({ type, x: +clamp(x, 0, 1).toFixed(4), y: +clamp(y, 0, 1).toFixed(4), size: clamp(Math.round(ty.size * sc), ty.min, ty.max), color: ty.color,
-    speed: 1, phase: +efrac(ty.pose - t).toFixed(2), flip: false, on: true, seed: 1 + Math.floor(Math.random() * 9998) });
+  const W = G.W || gridW(), H = G.H || gridH(), sc = clamp(W / 108, 0.6, 3), n = nFrames(), t = n ? TL.frame / n : 0;
+  const size = sp ? clamp(sp.fh, 4, Math.max(4, Math.min(160, Math.round(H * 0.5)))) : clamp(Math.round(ty.size * sc), ty.min, ty.max);
+  const el = { type, x: +clamp(x, 0, 1).toFixed(4), y: +clamp(y, 0, 1).toFixed(4), size, color: ty.color,
+    speed: 1, phase: sp ? 0 : +efrac(ty.pose - t).toFixed(2), flip: false, on: true, seed: 1 + Math.floor(Math.random() * 9998) };
+  if (sp) el.sprite = sp.id;
+  L.push(el);
   S.els.on = true; elSelI = L.length - 1;
   syncUI(); renderEls(); invalidate('E');
   toast(`«${ty.name}» в кадре — перетащите его мышью. Движение видно при проигрывании (P).`);
 }
 function elPeriod(sp) { const s = nFrames() / Math.max(1, S.anim.fps) / sp; return s.toFixed(s < 1 ? 2 : 1).replace('.', ',') + ' с'; }
+const elOpen = new Set();
+const PATH_MODES = { pingpong: 'туда-обратно', loop: 'по кругу', once: 'туда' };
 function renderEls() {
   const box = $('#elsList'), L = S.els.list;
   if (elSelI >= L.length) elSelI = L.length - 1;
-  const opts = cur => Object.entries(EL_CATS).map(([c, cn]) => `<optgroup label="${cn}">` + Object.entries(EL_TYPES).filter(([, t]) => t.cat === c)
-    .map(([k, t]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${t.name}</option>`).join('') + '</optgroup>').join('');
+  const mine = Object.values(SPRITES);
+  const opts = e => Object.entries(EL_CATS).map(([c, cn]) => `<optgroup label="${cn}">` + Object.entries(EL_TYPES).filter(([, t]) => t.cat === c)
+    .map(([k, t]) => `<option value="${k}" ${k === e.type ? 'selected' : ''}>${t.name}</option>`).join('') + '</optgroup>').join('') +
+    (mine.length ? '<optgroup label="Свои спрайты">' + mine.map(sp => `<option value="sprite:${sp.id}" ${e.type === 'sprite' && e.sprite === sp.id ? 'selected' : ''}>${escAttr(sp.name)}</option>`).join('') + '</optgroup>' : '');
   box.innerHTML = L.length ? L.map((e, i) => {
-    const ty = EL_TYPES[e.type], n = i + 1;
+    const ty = elType(e), n = i + 1, isSp = e.type === 'sprite', sp = isSp ? SPRITES[e.sprite] : null;
+    const v0 = e.vis ? e.vis[0] : 0, v1 = e.vis ? e.vis[1] : 1, s2 = e.size2 == null ? e.size : e.size2, P = e.path;
+    const sl = sp ? sliceOptions(sp) : [];
     return `<div class="elrow${i === elSelI ? ' sel' : ''}" data-i="${i}">
       <div class="elhead">
         <input type="checkbox" class="e-on" ${e.on !== false ? 'checked' : ''} aria-label="Показывать элемент ${n}">
-        <select class="e-type" aria-label="Вид элемента ${n}">${opts(e.type)}</select>
-        <input type="color" class="e-color" value="${escAttr(e.color)}" aria-label="Цвет элемента ${n}">
+        <select class="e-type" aria-label="Вид элемента ${n}">${opts(e)}</select>
+        <input type="color" class="e-color" value="${escAttr(e.color)}" aria-label="Цвет элемента ${n}" ${isSp ? 'disabled title="У спрайта свои цвета"' : ''}>
         <button class="tb icon e-flip" aria-pressed="${!!e.flip}" title="Отразить" aria-label="Отразить элемент ${n}">⇋</button>
         <button class="tb icon e-dup" title="Копия рядом" aria-label="Копия элемента ${n}">⧉</button>
         <button class="tb icon e-del" title="Удалить (Delete)" aria-label="Удалить элемент ${n}">×</button>
@@ -5325,6 +6145,24 @@ function renderEls() {
         <label>Сдвиг<input type="range" class="e-phase" min="0" max="0.95" step="0.05" value="${e.phase}" aria-label="Сдвиг по циклу элемента ${n}"><output>${Math.round(e.phase * 100)}%</output></label>
         <label>Темп<select class="e-speed" aria-label="Темп элемента ${n}">${[1, 2, 3, 4, 6, 8].map(s => `<option value="${s}" ${s === e.speed ? 'selected' : ''}>×${s} · ${elPeriod(s)}</option>`).join('')}</select></label>
       </div>
+      <details class="elx" ${elOpen.has(i) ? 'open' : ''}><summary>Путь, появление, рост${P ? ' · путь' : ''}${e.vis ? ' · окно' : ''}</summary>
+        <div class="elctl">
+          <label>Виден с<input type="range" class="e-v0" min="0" max="0.95" step="0.05" value="${v0}" aria-label="Элемент ${n} появляется на доле цикла"><output>${Math.round(v0 * 100)}%</output></label>
+          <label>по<input type="range" class="e-v1" min="0.05" max="1" step="0.05" value="${v1}" aria-label="Элемент ${n} гаснет на доле цикла"><output>${Math.round(v1 * 100)}%</output></label>
+          <label>Размер в конце<input type="range" class="e-size2" min="${ty.min}" max="${ty.max}" step="1" value="${s2}" aria-label="Размер элемента ${n} в конце"><output>${s2}</output></label>
+        </div>
+        <div class="elpath">
+          <input type="checkbox" class="e-path" id="ePath${i}" ${P ? 'checked' : ''}><label for="ePath${i}">Летит по пути</label>
+          <select class="e-pmode" aria-label="Как летит элемент ${n}" ${P ? '' : 'disabled'}>${Object.entries(PATH_MODES).map(([k, t]) => `<option value="${k}" ${P && P.mode === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+          <select class="e-laps" aria-label="Проходов за цикл, элемент ${n}" ${P ? '' : 'disabled'}>${[1, 2, 3, 4].map(k => `<option value="${k}" ${P && P.laps === k ? 'selected' : ''}>×${k} за цикл</option>`).join('')}</select>
+        </div>
+        ${P ? `<div class="elpath">
+          <button class="btn small e-padd" ${P.pts.length >= 5 ? 'disabled' : ''}>+ точка</button><button class="btn small e-pdel" ${P.pts.length <= 2 ? 'disabled' : ''}>− точка</button>
+          <label>Рой<select class="e-swarm" aria-label="Сколько копий летит по пути, элемент ${n}">${[1, 2, 3, 4, 5, 6, 8].map(k => `<option value="${k}" ${(e.swarm || 1) === k ? 'selected' : ''}>${k === 1 ? 'один' : k + ' копий'}</option>`).join('')}</select></label>
+        </div>` : ''}
+        ${sp && sl.length > 1 ? `<div class="elpath"><label>Нарезка листа<select class="e-slice" aria-label="Кадры спрайта ${escAttr(sp.name)}">${sl.map(o => `<option value="${o.cols}x${o.rows}" ${o.cols === sp.cols && o.rows === sp.rows ? 'selected' : ''}>${o.label}</option>`).join('')}</select></label></div>` : ''}
+        <p class="hint">${P ? 'Точки пути — квадратики с номерами на кадре, их можно тащить. Перетаскивание самого элемента двигает весь путь. «Рой» — копии летят друг за другом.' : 'Путь: элемент летит по кривой через 2–5 точек. Окно «виден с… по…» — когда элемент появляется и гаснет; «размер в конце» — рост или сжатие за цикл.'}</p>
+      </details>
     </div>`;
   }).join('') : '<p class="hint">Элементов пока нет. Нажмите на любую плитку выше — элемент появится в кадре.</p>';
   $('#elsClear').disabled = !L.length;
@@ -5342,32 +6180,76 @@ function delEl(i) {
   L.splice(i, 1); elSelI = L.length ? Math.min(i, L.length - 1) : -1;
   syncUI(); renderEls(); invalidate('E');
 }
-const elSelEl = $('#elSel');
+const elSelEl = $('#elSel'), elPathEl = $('#elPath');
+const pathPts = [];
 function placeElSel() {
-  const e = S.els.list[elSelI], show = activeTab === 'fx' && S.els.on && !!e && e.on !== false && G.W > 0;
+  const e = S.els.list[elSelI], show = activeTab === 'fx' && S.els.on && !!e && e.on !== false && G.W > 0 && !!elType(e);
   elSelEl.hidden = !show;
+  placePath(show ? e : null);
   if (!show) return;
   const b = elBox(e, G.W, G.H);
   elSelEl.style.left = b.x0 / G.W * 100 + '%'; elSelEl.style.top = b.y0 / G.H * 100 + '%';
   elSelEl.style.width = (b.x1 - b.x0) / G.W * 100 + '%'; elSelEl.style.height = (b.y1 - b.y0) / G.H * 100 + '%';
-  elSelEl.setAttribute('aria-label', `Элемент «${EL_TYPES[e.type].name}»: стрелки двигают, Delete удаляет`);
+  elSelEl.setAttribute('aria-label', `Элемент «${elType(e).name}»: стрелки двигают, Delete удаляет`);
+}
+// путь выбранного элемента: линия и точки-квадратики, которые тянутся по кадру
+function placePath(e) {
+  const P = e && e.path && e.path.pts && e.path.pts.length >= 2 ? e.path : null;
+  elPathEl.hidden = !P;
+  if (P) elPathEl.querySelector('polyline').setAttribute('points', pathTable(P, G.W, G.H).pts.map(p => `${(p.x * 100).toFixed(2)},${(p.y * 100).toFixed(2)}`).join(' '));
+  while (pathPts.length < 5) {
+    const k = pathPts.length, h = document.createElement('div');
+    h.className = 'pathpt ovh'; h.tabIndex = 0; h.setAttribute('role', 'button'); h.textContent = k + 1; h.hidden = true;
+    h.setAttribute('aria-label', `Точка пути ${k + 1}: перетащите или двигайте стрелками`);
+    frameEl.appendChild(h); pathPts.push(h);
+    let on = false;
+    const move = (nx, ny) => {
+      const el = S.els.list[elSelI]; if (!el || !el.path || !el.path.pts[k]) return;
+      const q = el.path.pts[k]; q.x = +(clamp(nx, 0, G.W - 1) / G.W).toFixed(5); q.y = +(clamp(ny, 0, G.H - 1) / G.H).toFixed(5);
+      if (k === 0) { el.x = q.x; el.y = q.y; }
+      placeElSel(); invalidate('E');
+    };
+    h.addEventListener('pointerdown', ev => { on = true; h.setPointerCapture(ev.pointerId); ev.stopPropagation(); ev.preventDefault(); });
+    h.addEventListener('pointermove', ev => { if (!on) return; const r = afterCv.getBoundingClientRect(); move(Math.round((ev.clientX - r.left) / r.width * G.W - 0.5), Math.round((ev.clientY - r.top) / r.height * G.H - 0.5)); });
+    h.addEventListener('pointerup', () => { on = false; });
+    h.addEventListener('keydown', ev => {
+      const el = S.els.list[elSelI], st = ev.shiftKey ? 5 : 1, d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[ev.key];
+      if (!d || !el || !el.path || !el.path.pts[k]) return; ev.preventDefault(); ev.stopPropagation();
+      const q = el.path.pts[k]; move(Math.round(q.x * G.W) + d[0], Math.round(q.y * G.H) + d[1]);
+    });
+  }
+  pathPts.forEach((h, k) => {
+    const q = P && P.pts[k]; h.hidden = !q;
+    if (q) { h.style.left = (q.x * G.W + 0.5) / G.W * 100 + '%'; h.style.top = (q.y * G.H + 0.5) / G.H * 100 + '%'; }
+  });
 }
 // галерея: живые плитки 32×32, крутятся только пока открыта вкладка «Эффекты»
 const ELP = 32;
 $('#elsGallery').innerHTML = Object.entries(EL_CATS).map(([c, cn]) => `<div class="elcat">${cn}</div>` + Object.entries(EL_TYPES).filter(([, t]) => t.cat === c)
   .map(([k, t]) => `<button class="elpick" data-el="${k}" title="Добавить: ${t.name} — ${t.calm ? 'спокойный' : 'динамичный'}"><canvas width="${ELP}" height="${ELP}" aria-hidden="true"></canvas><span>${t.name}</span></button>`).join('')).join('');
-const elPrev = { i: 0, timer: 0, items: [...document.querySelectorAll('#elsGallery .elpick')].map(b => {
+const elPrev = { i: 0, timer: 0, mine: [], items: [...document.querySelectorAll('#elsGallery .elpick')].map(b => {
   const ty = EL_TYPES[b.dataset.el], m = Math.max(...ty.box), R = clamp(Math.floor((ELP / 2 - 2) / m), ty.min, ty.size + 6);
   const el = { type: b.dataset.el, x: 0, y: 0, size: R, color: ty.color, speed: 1, phase: 0, on: true, seed: 11 };
   const cy = Math.round(ELP / 2 + (ty.box[2] - ty.box[3]) * R / 2), cx = Math.round(ELP / 2 + (ty.box[0] - ty.box[1]) * R / 2);
   el.x = cx / ELP; el.y = cy / ELP;
   return { el, ctx: b.querySelector('canvas').getContext('2d'), ramp: elRamp(ty.color, false) };
 }) };
+// свои спрайты: плитка загрузки и плитки уже загруженных
+function renderMine() {
+  const box = $('#elsMine'), list = Object.values(SPRITES);
+  box.innerHTML = `<div class="elcat">Свои спрайты</div><button class="elpick elload" id="spriteLoad" title="PNG-лист кадров в ряд или столбик, сетка или GIF"><span class="plus" aria-hidden="true">+</span><span>PNG или GIF</span></button>` +
+    list.map(sp => `<button class="elpick" data-sprite="${sp.id}" title="Добавить: ${escAttr(sp.name)}, кадров: ${sp.n}"><canvas width="${ELP}" height="${ELP}" aria-hidden="true"></canvas><span>${escAttr(sp.name)}</span></button>`).join('');
+  elPrev.mine = [...box.querySelectorAll('.elpick[data-sprite]')].map(b => {
+    const sp = SPRITES[b.dataset.sprite], R = Math.max(4, Math.min(ELP - 2, Math.floor((ELP - 2) * sp.fh / Math.max(sp.fw, sp.fh))));
+    return { el: { type: 'sprite', sprite: sp.id, x: 0.5, y: 0.5, size: R, color: '#ffffff', speed: 1, phase: 0, on: true, seed: 1 }, ctx: b.querySelector('canvas').getContext('2d'), ramp: [[0, 0, 0]] };
+  });
+  drawElPreviews();
+}
 function drawElPreviews() {
   const n = 24;
-  for (const it of elPrev.items) {
+  for (const it of elPrev.items.concat(elPrev.mine)) {
     // у вспышек и падающей звезды пустая часть цикла в плитке пропущена, чтобы плитка не пустовала
-    const fc = { i: elPrev.i % n, n: Math.round(n / (EL_TYPES[it.el.type].act || 1)) };
+    const ty = EL_TYPES[it.el.type], fc = { i: elPrev.i % n, n: Math.round(n / ((ty && ty.act) || 1)) };
     const img = it.ctx.createImageData(ELP, ELP), px = img.data;
     for (let o = 0; o < px.length; o += 4) { px[o] = 11; px[o + 1] = 15; px[o + 2] = 17; px[o + 3] = 255; }
     drawElement(px, ELP, ELP, it.el, fc, it.ramp);
@@ -5381,13 +6263,74 @@ function tickElPreviews() {
 }
 document.addEventListener('visibilitychange', tickElPreviews);
 $('#elsGallery').addEventListener('click', e => { const b = e.target.closest('.elpick'); if (b) addEl(b.dataset.el); });
+$('#elsMine').addEventListener('click', e => {
+  if (e.target.closest('#spriteLoad')) { $('#spriteFile').click(); return; }
+  const b = e.target.closest('.elpick[data-sprite]'); if (b) addEl('sprite', null, null, b.dataset.sprite);
+});
+$('#spriteFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) loadSpriteFile(f); });
+// загрузка спрайта: GIF — кадры GIF; картинка — ряд или столбик квадратных кадров, иначе один кадр (нарезку можно сменить)
+async function loadSpriteFile(f) {
+  try {
+    const name = (f.name || 'спрайт').replace(/\.[^.]+$/, '');
+    let sp;
+    if (/gif/i.test(f.type) || /\.gif$/i.test(f.name || '')) {
+      const g = decodeGif(new Uint8Array(await f.arrayBuffer())), n = Math.min(SPRITE_MAX_FRAMES, g.frames.length);
+      const fw = g.frames[0].cv.width, fh = g.frames[0].cv.height;
+      if (Math.max(fw, fh) > SPRITE_MAX_SIDE) throw new Error(`кадр GIF ${fw}×${fh} — для спрайта нужно не больше ${SPRITE_MAX_SIDE} точек по стороне`);
+      const cols = Math.min(n, 8), rows = Math.ceil(n / cols), sheet = document.createElement('canvas');
+      sheet.width = fw * cols; sheet.height = fh * rows;
+      const c = sheet.getContext('2d'); g.frames.slice(0, n).forEach((fr, i) => c.drawImage(fr.cv, (i % cols) * fw, Math.floor(i / cols) * fh));
+      sp = registerSprite(sheet, name, cols, rows, true); sp.n = n;
+    } else {
+      const img = await blobImage(f), w = img.width, h = img.height;
+      if (!w || !h) throw new Error('пустая картинка');
+      let [cols, rows] = autoSlice(w, h);
+      const fw0 = w / cols, fh0 = h / rows, fac = Math.ceil(Math.max(fw0, fh0) / SPRITE_MAX_SIDE);
+      const fw = Math.max(1, Math.floor(fw0 / fac)), fh = Math.max(1, Math.floor(fh0 / fac)), sheet = document.createElement('canvas');
+      sheet.width = fw * cols; sheet.height = fh * rows;
+      const c = sheet.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(img, 0, 0, sheet.width, sheet.height);
+      sp = registerSprite(sheet, name, cols, rows, false);
+      if (fac > 1) toast(`Спрайт уменьшен в ${fac} раза — кадр до ${SPRITE_MAX_SIDE} точек.`);
+    }
+    renderMine(); addEl('sprite', null, null, sp.id);
+    if (sp.n > 1) toast(`«${sp.name}»: ${sp.n} кадров, проигрываются за цикл. Нарезку листа можно сменить в строке элемента.`);
+    else toast(`«${sp.name}» в кадре. Если это лист кадров — выберите нарезку в строке элемента («Путь, появление, рост»).`);
+  } catch (err) { console.warn(err); toast('Не удалось открыть спрайт: ' + (err && err.message || err), true); }
+}
+// спрайты из пресета: картинки-листы в data:URL
+async function loadPresetSprites(o) {
+  if (!o || typeof o !== 'object') return;
+  for (const [id, d] of Object.entries(o).slice(0, 32)) {
+    if (SPRITES[id] || !d || typeof d.png !== 'string' || !/^data:image\/(png|webp|gif);base64,/.test(d.png)) continue;
+    try {
+      const img = new Image(); img.src = d.png; await img.decode();
+      const sheet = document.createElement('canvas'); sheet.width = img.width; sheet.height = img.height; sheet.getContext('2d').drawImage(img, 0, 0);
+      const cols = clamp(Math.round(+d.cols) || 1, 1, SPRITE_MAX_FRAMES), rows = clamp(Math.round(+d.rows) || 1, 1, SPRITE_MAX_FRAMES);
+      const sp = registerSprite(sheet, d.name, cols, rows, !!d.gif, id); sp.n = clamp(Math.round(+d.n) || cols * rows, 1, Math.min(SPRITE_MAX_FRAMES, cols * rows));
+    } catch (e) { console.warn('спрайт из пресета не открылся', e); }
+  }
+  renderMine();
+}
+function presetSprites() {
+  const ids = [...new Set(S.els.list.filter(e => e.type === 'sprite').map(e => e.sprite))].filter(id => SPRITES[id]);
+  return ids.length ? Object.fromEntries(ids.map(id => { const sp = SPRITES[id]; return [id, { name: sp.name, cols: sp.cols, rows: sp.rows, n: sp.n, gif: sp.gif, png: sp.sheet.toDataURL('image/png') }]; })) : null;
+}
 $('#elsClear').onclick = () => { S.els.list = []; elSelI = -1; syncUI(); renderEls(); invalidate('E'); toast('Все элементы убраны. Отменить — Ctrl+Z.'); };
+$('#elsList').addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('elx')) return; const i = +d.closest('.elrow').dataset.i; if (d.open) elOpen.add(i); else elOpen.delete(i); }, true);
 $('#elsList').addEventListener('input', e => {
   const row = e.target.closest('.elrow'); if (!row) return;
-  const i = +row.dataset.i, el = S.els.list[i], c = e.target.classList; if (!el) return;
-  if (c.contains('e-size')) { el.size = +e.target.value; e.target.nextElementSibling.textContent = el.size; }
-  else if (c.contains('e-phase')) { el.phase = +(+e.target.value).toFixed(2); e.target.nextElementSibling.textContent = Math.round(el.phase * 100) + '%'; }
+  const i = +row.dataset.i, el = S.els.list[i], c = e.target.classList, out = e.target.nextElementSibling; if (!el) return;
+  if (c.contains('e-size')) { el.size = +e.target.value; out.textContent = el.size; }
+  else if (c.contains('e-phase')) { el.phase = +(+e.target.value).toFixed(2); out.textContent = Math.round(el.phase * 100) + '%'; }
   else if (c.contains('e-color')) el.color = e.target.value;
+  else if (c.contains('e-v0') || c.contains('e-v1')) {
+    const v = +(+e.target.value).toFixed(2); let a = el.vis ? el.vis[0] : 0, b = el.vis ? el.vis[1] : 1;
+    if (c.contains('e-v0')) { a = v; if (b < a + 0.05) b = Math.min(1, +(a + 0.05).toFixed(2)); } else { b = v; if (a > b - 0.05) a = Math.max(0, +(b - 0.05).toFixed(2)); }
+    if (a <= 0 && b >= 1) delete el.vis; else el.vis = [a, b];
+    row.querySelector('.e-v0').value = a; row.querySelector('.e-v0').nextElementSibling.textContent = Math.round(a * 100) + '%';
+    row.querySelector('.e-v1').value = b; row.querySelector('.e-v1').nextElementSibling.textContent = Math.round(b * 100) + '%';
+  }
+  else if (c.contains('e-size2')) { const v = +e.target.value; if (v === el.size) delete el.size2; else el.size2 = v; out.textContent = v; }
   else return;
   if (elSelI !== i) selectEl(i);
   placeElSel(); invalidate('E');
@@ -5398,12 +6341,34 @@ $('#elsList').addEventListener('change', e => {
   if (c.contains('e-on')) { el.on = e.target.checked; syncUI(); }
   else if (c.contains('e-speed')) el.speed = +e.target.value;
   else if (c.contains('e-type')) {
-    const old = EL_TYPES[el.type], ty = EL_TYPES[e.target.value];
-    if (el.color === old.color) el.color = ty.color;
-    el.size = clamp(Math.round(el.size * ty.size / old.size), ty.min, ty.max);
-    el.type = e.target.value; elSelI = i; renderEls();
+    const old = elType(el), v = e.target.value, isSp = v.startsWith('sprite:'), sp = isSp ? SPRITES[v.slice(7)] : null, ty = sp ? spriteType(sp) : EL_TYPES[v];
+    if (!ty) return;
+    if (!isSp && (el.type === 'sprite' || el.color === old.color)) el.color = ty.color;
+    el.size = sp ? clamp(sp.fh, ty.min, Math.max(ty.min, Math.min(ty.max, Math.round((G.H || gridH()) * 0.5)))) : clamp(Math.round(el.size * ty.size / old.size), ty.min, ty.max);
+    if (el.size2 != null) el.size2 = clamp(el.size2, ty.min, ty.max);
+    if (sp) { el.type = 'sprite'; el.sprite = sp.id; } else { el.type = v; delete el.sprite; }
+    elSelI = i; renderEls();
     $(`#elsList .elrow[data-i="${i}"] .e-type`).focus();
-  } else return;
+  }
+  else if (c.contains('e-path')) {
+    if (e.target.checked) {
+      const W = G.W || gridW(), H = G.H || gridH(), x = el.x, y = el.y;
+      el.path = { pts: [{ x, y }, { x: +clamp(x + (x > 0.6 ? -0.3 : 0.3), 0, 1).toFixed(5), y: +clamp(y - 0.12, 0, 1).toFixed(5) }], mode: 'pingpong', laps: 1 };
+      el.swarm = 1; void W; void H;
+      toast('Путь из двух точек: тащите квадратики 1 и 2 по кадру, добавьте точки кнопкой «+ точка».');
+    } else { delete el.path; delete el.swarm; }
+    elOpen.add(i); elSelI = i; renderEls();
+  }
+  else if (c.contains('e-pmode')) { if (el.path) el.path.mode = e.target.value; }
+  else if (c.contains('e-laps')) { if (el.path) el.path.laps = +e.target.value; }
+  else if (c.contains('e-swarm')) el.swarm = +e.target.value;
+  else if (c.contains('e-slice')) {
+    const sp = SPRITES[el.sprite], [cc, rr] = e.target.value.split('x').map(Number); if (!sp) return;
+    sliceSprite(sp, cc, rr);
+    for (const o of S.els.list) if (o.type === 'sprite' && o.sprite === sp.id) o.size = clamp(sp.fh, 4, Math.max(4, Math.min(160, Math.round((G.H || gridH()) * 0.5))));
+    renderEls(); renderMine();
+  }
+  else return;
   placeElSel(); invalidate('E');
 });
 $('#elsList').addEventListener('click', e => {
@@ -5413,11 +6378,25 @@ $('#elsList').addEventListener('click', e => {
   if (e.target.closest('.e-flip')) { el.flip = !el.flip; e.target.closest('.e-flip').setAttribute('aria-pressed', String(el.flip)); selectEl(i); invalidate('E'); return; }
   if (e.target.closest('.e-dup')) {
     if (S.els.list.length >= MAX_ELS) { toast(`Элементов уже ${MAX_ELS} — это максимум.`); return; }
-    const W = G.W || gridW(), H = G.H || gridH(), cp = { ...el, x: +clamp(el.x + 6 / W, 0, 1).toFixed(4), y: +clamp(el.y + 4 / H, 0, 1).toFixed(4), seed: 1 + Math.floor(Math.random() * 9998), phase: +efrac(el.phase + 0.35).toFixed(2) };
+    const W = G.W || gridW(), H = G.H || gridH(), dx = 6 / W, dy = 4 / H, cp = JSON.parse(JSON.stringify(el));
+    Object.assign(cp, { x: +clamp(el.x + dx, 0, 1).toFixed(4), y: +clamp(el.y + dy, 0, 1).toFixed(4), seed: 1 + Math.floor(Math.random() * 9998), phase: +efrac(el.phase + 0.35).toFixed(2) });
+    if (cp.path) cp.path.pts = cp.path.pts.map(q => ({ x: +clamp(q.x + dx, 0, 1).toFixed(5), y: +clamp(q.y + dy, 0, 1).toFixed(5) }));
     S.els.list.splice(i + 1, 0, cp); elSelI = i + 1; renderEls(); invalidate('E'); return;
   }
+  if (e.target.closest('.e-padd') && el.path && el.path.pts.length < 5) {
+    const P = el.path.pts, a = P[P.length - 1], b = P[P.length - 2];
+    P.push({ x: +clamp(a.x + (a.x - b.x) * 0.6 || 0.1, 0.02, 0.98).toFixed(5), y: +clamp(a.y + (a.y - b.y) * 0.6 + 0.08, 0.02, 0.98).toFixed(5) });
+    renderEls(); placeElSel(); invalidate('E'); return;
+  }
+  if (e.target.closest('.e-pdel') && el.path && el.path.pts.length > 2) { el.path.pts.pop(); renderEls(); placeElSel(); invalidate('E'); return; }
   if (elSelI !== i) selectEl(i);
 });
+// сдвиг элемента целиком (вместе с путём) на dx, dy пикселей сетки от исходного положения
+function moveEl(el, from, dx, dy) {
+  const W = G.W, H = G.H, mv = (x, y) => ({ x: +(clamp(Math.round(x * W) + dx, 0, W - 1) / W).toFixed(5), y: +(clamp(Math.round(y * H) + dy, 0, H - 1) / H).toFixed(5) });
+  const p = mv(from.x, from.y); el.x = p.x; el.y = p.y;
+  if (el.path && from.pts) el.path.pts = from.pts.map(q => mv(q.x, q.y));
+}
 // перетаскивание по кадру — на вкладке «Эффекты», раньше Shore и аннотаций
 (() => {
   let drag = null;
@@ -5426,15 +6405,15 @@ $('#elsList').addEventListener('click', e => {
     if (activeTab !== 'fx' || !S.els.on || !G.W) return -1;
     const L = S.els.list, order = L.map((_, i) => i).reverse();
     if (elSelI >= 0) { order.splice(order.indexOf(elSelI), 1); order.unshift(elSelI); }
-    for (const i of order) { const e = L[i]; if (!e || e.on === false) continue; const b = elBox(e, G.W, G.H); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return i; }
+    for (const i of order) { const e = L[i]; if (!e || e.on === false || !elType(e)) continue; const b = elBox(e, G.W, G.H); if (p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1) return i; }
     return -1;
   };
-  const busy = t => t === handleEl || t === lampEl || t === emitterEl;
+  const busy = t => isOverlay(t);
   frameEl.addEventListener('pointerdown', e => {
     if (e.button !== 0 || busy(e.target)) return;
     const p = gpt(e), i = hit(p); if (i < 0) return;
     const el = S.els.list[i];
-    drag = { i, ox: p.x - el.x * G.W, oy: p.y - el.y * G.H, moved: false };
+    drag = { i, sx: p.x, sy: p.y, from: { x: el.x, y: el.y, pts: el.path ? el.path.pts.map(q => ({ ...q })) : null }, dx: 0, dy: 0 };
     selectEl(i, true);
     frameEl.setPointerCapture(e.pointerId); e.preventDefault(); e.stopImmediatePropagation();
   }, true);
@@ -5443,23 +6422,24 @@ $('#elsList').addEventListener('click', e => {
     if (!drag) { if (hit(p) >= 0) { frameEl.style.cursor = 'grab'; e.stopImmediatePropagation(); } return; }
     e.stopImmediatePropagation();
     const el = S.els.list[drag.i]; if (!el) return;
-    const nx = clamp(Math.round(p.x - drag.ox), 0, G.W - 1), ny = clamp(Math.round(p.y - drag.oy), 0, G.H - 1);
-    if (Math.round(el.x * G.W) === nx && Math.round(el.y * G.H) === ny) return;
-    el.x = +(nx / G.W).toFixed(5); el.y = +(ny / G.H).toFixed(5); drag.moved = true;
+    const dx = Math.round(p.x - drag.sx), dy = Math.round(p.y - drag.sy);
+    if (dx === drag.dx && dy === drag.dy) return;
+    drag.dx = dx; drag.dy = dy; moveEl(el, drag.from, dx, dy);
     frameEl.style.cursor = 'grabbing'; placeElSel(); invalidate('E');
   }, true);
   const end = e => { if (!drag) return; drag = null; frameEl.style.cursor = ''; if (e) e.stopImmediatePropagation(); };
   frameEl.addEventListener('pointerup', end, true); frameEl.addEventListener('pointercancel', end, true);
-  frameEl.addEventListener('dblclick', e => { if (hit(gpt(e)) >= 0) e.stopImmediatePropagation(); }, true);
+  frameEl.addEventListener('dblclick', e => { if (isOverlay(e.target) || hit(gpt(e)) >= 0) e.stopImmediatePropagation(); }, true);
   elSelEl.addEventListener('keydown', e => {
     const el = S.els.list[elSelI]; if (!el) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); delEl(elSelI); if (!elSelEl.hidden) elSelEl.focus({ preventScroll: true }); return; }
     const st = e.shiftKey ? 5 : 1, d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; if (!d) return;
     e.preventDefault(); e.stopPropagation();
-    el.x = +(clamp(Math.round(el.x * G.W) + d[0], 0, G.W - 1) / G.W).toFixed(5); el.y = +(clamp(Math.round(el.y * G.H) + d[1], 0, G.H - 1) / G.H).toFixed(5);
+    moveEl(el, { x: el.x, y: el.y, pts: el.path ? el.path.pts.map(q => ({ ...q })) : null }, d[0], d[1]);
     placeElSel(); invalidate('E');
   });
 })();
+renderMine();
 renderEls();
 var ELS_READY = true;
 
@@ -5552,7 +6532,7 @@ function histGo(d) {
   const o = JSON.parse(HIST.stack[j]);
   for (const k of SAVE_KEYS) S[k] = o.s[k];
   S.style = o.style; HIST.cur = HIST.stack[j]; HIST.sig = '';
-  HIST.lock = true; applyTimeline(TL.frame); syncUI(); renderKeyUI(); renderTimeline(); renderNotes(); renderEls(); drawCrop(); invalidate('A'); HIST.lock = false;
+  HIST.lock = true; applyTimeline(TL.frame); syncUI(); renderKeyUI(); renderTimeline(); renderNotes(); renderEls(); renderLights(); drawCrop(); invalidate('A'); HIST.lock = false;
   updHist(); toast(d < 0 ? 'Отменено.' : 'Повторено.');
 }
 $('#undoBtn').onclick = () => histGo(-1);
@@ -5612,8 +6592,8 @@ window.addEventListener('keydown', e => {
   const t = e.target, tag = (t.tagName || '').toLowerCase();
   const typing = tag === 'textarea' || tag === 'select' || t.isContentEditable || (tag === 'input' && !['range', 'checkbox', 'color', 'button', 'file'].includes(t.type));
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
-  if (e.key === 'Escape') { if (!$('#busy').hidden) { if (gifJob) gifJob.cancel = true; if (vidJob) vidJob.cancel = true; return; } if (!$('#varModal').hidden) { $('#varModal').hidden = true; return; } if (!$('#helpModal').hidden) toggleHelp(false); if (!$('#saveModal').hidden) $('#saveModal').hidden = true; if (anim.on) stopPreview(); return; }
-  if (!$('#helpModal').hidden || !$('#saveModal').hidden || !$('#busy').hidden || !$('#varModal').hidden) return;
+  if (e.key === 'Escape') { if (!$('#busy').hidden) { if (gifJob) gifJob.cancel = true; if (vidJob) vidJob.cancel = true; return; } if (!$('#varModal').hidden) { $('#varModal').hidden = true; return; } if (!$('#helpModal').hidden) toggleHelp(false); if (!$('#saveModal').hidden) $('#saveModal').hidden = true; if (!$('#shareModal').hidden) $('#shareModal').hidden = true; if (anim.on) stopPreview(); return; }
+  if (!$('#helpModal').hidden || !$('#saveModal').hidden || !$('#shareModal').hidden || !$('#busy').hidden || !$('#varModal').hidden) return;
   if (mod) {
     if (k === 'z' && !typing) { e.preventDefault(); histGo(e.shiftKey ? 1 : -1); }
     else if (k === 'y' && !typing) { e.preventDefault(); histGo(1); }

@@ -1399,6 +1399,275 @@ async function makeFixtures(browser) {
     await check('ошибок в консоли нет', async () => noErrors(p));
   }
 
+  if (want('ярус')) {
+    section('16в. Ярус S: кипение, ретро-железо, лампы, глитчи, CRT, пути, спрайты, «Поделиться»');
+    const quiet = { fx: { ca: 0, shift: 0, bands: 0, blocks: 0, sort: 0, vhs: 0, dead: 0, grain: 0, toPalette: false, mirror: 'off', spiral: 0, png: 0, tear: 0, shake: 0 },
+      parts: { on: false }, cycle: { on: false }, crt: { on: false }, retro: { mode: 'off' }, light: { on: false, flicker: 0, extra: [] },
+      dither: { type: 'bayer4', strength: 0.6, boil: 0 }, palette: { method: 'gnet' }, anim: { mode: 'still', frames: 16 } };
+    await setP(p, quiet, 'A');
+    await p.evaluate(() => { S.els.list = []; renderEls(); renderLights(); });
+    // хэш сетки кадра i из n: от палитры (стадия C) или только эффекты (E)
+    const fr = (i, n = 16, from = 'C') => p.evaluate(([i, n, from]) => { ANIM_CTX = { i, n, fps: 10 }; try { if (from === 'C') quantize(); applyEffects(); } finally { ANIM_CTX = null; } let a = 2166136261; for (let k = 0; k < G.out.length; k += 3) a = Math.imul(a ^ G.out[k], 16777619); return a >>> 0; }, [i, n, from]);
+    const frames = async (n, from, cnt = 4) => { const out = []; for (let i = 0; i < cnt; i++) out.push(await fr(i, n, from)); return out; };
+
+    await check('кипение выключено — кадры дизеринга одинаковые', async () => { const h = await frames(16, 'C'); eq(new Set(h).size, 1); });
+    for (const [mode, type] of [['shift', 'bayer4'], ['noise', 'bayer8'], ['wave', 'blue'], ['noise', 'fs'], ['shift', 'checker']]) {
+      await check(`кипение «${mode}» на «${type}»: кадры разные, цикл замкнут`, async () => {
+        await setP(p, { dither: { type, boil: 0.7, boilMode: mode, boilEvery: 1 } }, 'C');
+        const h = await frames(16, 'C'); ok(new Set(h).size >= (type === 'checker' ? 2 : 3), 'разных кадров ' + new Set(h).size);
+        eq(await fr(16, 16, 'C'), h[0], 'кадр 16 = кадр 0');
+      });
+    }
+    await check('«кадров на смену» 2: кадры меняются парами', async () => {
+      await setP(p, { dither: { type: 'bayer4', boil: 0.7, boilMode: 'shift', boilEvery: 2 } }, 'C');
+      const h = await frames(16, 'C'); ok(h[0] === h[1] && h[2] === h[3] && h[1] !== h[2], h.join(' '));
+    });
+    await check('кипение: контролы и подсказка, видно «на картинке» при сдвиге бегунка', async () => {
+      const r = await p.evaluate(() => [$('#boilSeg').querySelectorAll('button[aria-pressed="true"]').length, $('#r-dither-boilEvery').disabled, $('#boilHint').textContent.length > 20, needCPerFrame()]);
+      eq(r, [1, false, true, true]);
+      await setP(p, { dither: { type: 'none' } }, 'C'); ok(await p.evaluate(() => $('#r-dither-boil').disabled && !needCPerFrame()), 'без дизеринга кипение должно выключаться');
+      await setP(p, { dither: { type: 'bayer4', strength: 0.6, boil: 0, boilEvery: 1 } }, 'C');
+    });
+
+    // ретро-железо: цвета из палитры машины и ограничения клетки
+    const cells = (cw, ch, fat) => p.evaluate(([cw, ch, fat]) => {
+      const W = G.W, H = G.H, d = gridCv.getContext('2d').getImageData(0, 0, W, H).data, key = (x, y) => { const o = (y * W + x) * 4; return (d[o] << 16) | (d[o + 1] << 8) | d[o + 2]; };
+      let maxc = 0, fatBad = 0; const all = new Set();
+      for (let cy = 0; cy < H; cy += ch) for (let cx = 0; cx < W; cx += cw) { const s = new Set(); for (let y = cy; y < Math.min(H, cy + ch); y++) for (let x = cx; x < Math.min(W, cx + cw); x++) { s.add(key(x, y)); all.add(key(x, y)); } maxc = Math.max(maxc, s.size); }
+      if (fat) for (let y = 0; y < H; y++) for (let x = 0; x + 1 < W; x += 2) if (key(x, y) !== key(x + 1, y)) fatBad++;
+      const pal = new Set(RETRO[S.retro.mode].pal.map(c => (c[0] << 16) | (c[1] << 8) | c[2]));
+      return { maxc, fatBad, outside: [...all].filter(c => !pal.has(c)).length, colors: all.size };
+    }, [cw, ch, fat]);
+    for (const [mode, cw, ch, k, fat] of [['zx', 8, 8, 2], ['c64', 8, 8, 4, true], ['nes', 16, 16, 4], ['gb', 1e4, 1e4, 4], ['cga1', 1e4, 1e4, 4], ['cga0', 1e4, 1e4, 4]]) {
+      await check(`ретро «${mode}»: только цвета машины, в клетке не больше ${k}${fat ? ', пиксели вдвое шире' : ''}`, async () => {
+        await setP(p, { retro: { mode } }, 'C');
+        const r = await cells(cw, ch, fat);
+        eq(r.outside, 0, 'чужих цветов'); ok(r.maxc <= k, `в клетке ${r.maxc} цв.`); eq(r.fatBad, 0, 'широкие пиксели');
+        return `${r.colors} цв. в кадре`;
+      });
+    }
+    await check('ZX: цвета клетки одной яркости (чёрный общий)', async () => {
+      await setP(p, { retro: { mode: 'zx' }, dither: { type: 'fs', strength: 0.8 } }, 'C');
+      const bad = await p.evaluate(() => {
+        const W = G.W, H = G.H, d = gridCv.getContext('2d').getImageData(0, 0, W, H).data, pal = RETRO.zx.pal.map(c => (c[0] << 16) | (c[1] << 8) | c[2]);
+        let bad = 0;
+        for (let cy = 0; cy < H; cy += 8) for (let cx = 0; cx < W; cx += 8) {
+          const g = new Set();
+          for (let y = cy; y < Math.min(H, cy + 8); y++) for (let x = cx; x < Math.min(W, cx + 8); x++) { const o = (y * W + x) * 4, i = pal.indexOf((d[o] << 16) | (d[o + 1] << 8) | d[o + 2]); if (i > 0) g.add(i >= 8 ? 'b' : 'n'); }
+          if (g.size > 1) bad++;
+        }
+        return bad;
+      });
+      eq(bad, 0, 'клеток со смешанной яркостью');
+    });
+    await check('ретро: палитра выше заблокирована, подсказка и строка состояния говорят о машине', async () => {
+      const r = await p.evaluate(() => [$('#palSel').disabled, $('#retroHint').textContent.includes('ZX'), $('#info').textContent.includes('ZX Spectrum')]);
+      eq(r, [true, true, true]);
+      await setP(p, { retro: { mode: 'off' }, dither: { type: 'bayer4', strength: 0.6 } }, 'C');
+      ok(await p.evaluate(() => !$('#palSel').disabled), 'палитра снова доступна');
+    });
+    await check('ретро с «Цвета оригинала»: железо главнее, дизеринг доступен', async () => {
+      await setP(p, { retro: { mode: 'gb' }, palette: { method: 'original' } }, 'C');
+      const r = await p.evaluate(() => [G.trueColor, G.pal.length, $('#ditherSel').disabled]); eq(r, [false, 4, false]);
+      await setP(p, { retro: { mode: 'off' }, palette: { method: 'gnet' } }, 'C');
+    });
+
+    // лампы
+    await tab(p, 'light');
+    await setP(p, { light: { on: true, type: 'point', power: 1.3, radius: 0.85, extra: [] } }, 'C');
+    for (const t of ['cone', 'strip', 'window']) await check(`главная лампа «${t}» меняет свет`, async () => {
+      ok(await changes(p, () => p.click(`#lightTypeSeg button[data-lt="${t}"]`)), 'картинка не изменилась');
+      ok(await p.evaluate(() => !$('#r-light-angle').disabled), 'направление недоступно');
+    });
+    await check('у точки направление и ширина выключены', async () => { await p.click('#lightTypeSeg button[data-lt="point"]'); await settle(p); eq(await p.evaluate(() => [$('#r-light-angle').disabled, $('#r-light-spread').disabled]), [true, true]); });
+    await check('«+ Лампа» добавляет лампу, кружок с номером на кадре, до трёх', async () => {
+      ok(await changes(p, () => p.click('#lightAdd')), 'вторая лампа не светит');
+      await p.click('#lightAdd'); await p.click('#lightAdd'); await settle(p);
+      const r = await p.evaluate(() => [S.light.extra.length, $('#lightAdd').disabled, [...document.querySelectorAll('.lampx')].filter(e => !e.hidden).length, $('#lightsList').querySelectorAll('.elrow').length]);
+      eq(r, [3, true, 3, 3]);
+    });
+    await check('кружок лампы тянется мышью', async () => {
+      const b = await p.$eval('.lampx[data-i="0"]', e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      const x0 = await p.evaluate(() => S.light.extra[0].x);
+      await p.mouse.move(b[0], b[1]); await p.mouse.down(); await p.mouse.move(b[0] - 60, b[1] + 30, { steps: 4 }); await p.mouse.up(); await settle(p);
+      ok(await p.evaluate(x0 => S.light.extra[0].x < x0 - 0.05, x0), 'лампа не сдвинулась');
+    });
+    await check('ползунки и тип в строке лампы меняют свет; выключенная лампа не светит', async () => {
+      ok(await changes(p, () => p.evaluate(() => { const r = $('#lightsList .l-power'); r.value = 2.6; r.dispatchEvent(new Event('input', { bubbles: true })); })), 'сила');
+      ok(await changes(p, () => p.evaluate(() => { const s = $('#lightsList .l-type'); s.value = 'cone'; s.dispatchEvent(new Event('change', { bubbles: true })); })), 'тип');
+      ok(await changes(p, () => p.evaluate(() => { const c = $('#lightsList .l-on'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); })), 'выключение');
+    });
+    await check('мерцание: кадры разные, цикл замкнут', async () => {
+      await setP(p, { light: { flicker: 0.9 } }, 'C');
+      const h = await frames(16, 'C', 16); ok(new Set(h).size >= 2, 'кадры одинаковые'); eq(await fr(16, 16, 'C'), h[0]);
+      await setP(p, { light: { flicker: 0 } }, 'C');
+    });
+    await check('лампы переживают пресет, отмену и смену стиля', async () => {
+      const lx = () => p.evaluate(() => JSON.stringify(S.light.extra.map(l => Object.keys(l).sort().map(k => [k, l[k]]))));
+      const before = await lx();
+      await tab(p, 'file'); await p.click('#presetMake'); await p.evaluate(() => { S.light.extra = []; renderLights(); }); await p.click('#presetLoad'); await settle(p, 200); await tab(p, 'light');
+      eq(await lx(), before, 'пресет');
+      await p.click('#lightsList .l-del'); await settle(p, 500); eq(await p.evaluate(() => S.light.extra.length), 2);
+      await p.click('#undoBtn'); await settle(p); eq(await p.evaluate(() => S.light.extra.length), 3, 'отмена');
+      await p.click('#styles button[data-style]'); await settle(p); eq(await p.evaluate(() => S.light.extra.length), 3, 'стиль');
+      await setP(p, quiet, 'A'); await p.evaluate(() => renderLights());
+    });
+
+    // глитчи
+    await tab(p, 'fx');
+    for (const [id, v] of [['r-fx-spiral', 0.6], ['r-fx-png', 0.7], ['r-fx-tear', 0.7], ['r-fx-shake', 0.8]]) await check(`«${id.slice(5)}» меняет картинку`, async () => {
+      ok(await changes(p, () => slide(p, id, v)), 'без изменений'); await slide(p, id, 0);
+    });
+    for (const m of ['h', 'v', 'quad', 'kaleido']) await check(`зеркало «${m}»`, async () => {
+      ok(await changes(p, () => p.click(`#mirrorSeg button[data-mir="${m}"]`)), 'без изменений');
+      if (m === 'h') ok(await p.evaluate(() => { const W = G.W, d = G.out; for (let y = 0; y < G.H; y += 7) for (let x = 0; x < W / 2; x++) { const a = (y * W + x) * 4, b = (y * W + W - 1 - x) * 4; if (d[a] !== d[b] || d[a + 1] !== d[b + 1]) return false; } return true; }), 'не симметрично');
+    });
+    await check('дрожь кадра движется по кадрам и замыкает цикл, разрыв вспыхивает с глитчем', async () => {
+      await p.click('#mirrorSeg button[data-mir="off"]'); await setP(p, { fx: { shake: 0.8 } }, 'E');
+      const h = await frames(16, 'E', 8); ok(new Set(h).size >= 4, 'мало разных кадров'); eq(await fr(16, 16, 'E'), h[0]);
+      eq(await p.evaluate(() => [fxActive(), $('#toPal').disabled]), [true, false]);
+      await setP(p, { fx: { shake: 0 } }, 'E');
+    });
+
+    // CRT
+    await tab(p, 'pix');
+    await check('CRT меняет показ, но не сетку; маски разные', async () => {
+      const a = await hash(p); await p.check('#crtCb'); await settle(p); const b = await hash(p);
+      eq(b.g, a.g, 'сетка'); ok(a.a !== b.a, 'показ не изменился');
+      const hs = [b.a]; for (const m of ['slot', 'shadow']) { await p.click(`#crtSeg button[data-crt="${m}"]`); await settle(p); hs.push((await hash(p)).a); }
+      eq(new Set(hs).size, 3, 'маски одинаковые');
+    });
+    await check('CRT: полоса, мерцание и кабель меняются по кадрам GIF', async () => {
+      await setP(p, { crt: { roll: 0.8, flicker: 0.8, cable: 0.6 } }, 'D');
+      const r = await p.evaluate(() => { const cv = document.createElement('canvas'); cv.width = G.W * 3; cv.height = G.H * 3; const c = cv.getContext('2d'), out = [];
+        for (const i of [0, 4, 8]) { ANIM_CTX = { i, n: 16, fps: 10 }; drawOut(c, { s: 3, ox: 0, oy: 0 }, cv.width, cv.height); ANIM_CTX = null; out.push(cv.toDataURL().slice(-60)); } return new Set(out).size; });
+      ok(r === 3, 'кадров ' + r);
+    });
+    await check('PNG 1080 с CRT собирается', async () => {
+      await tab(p, 'file'); await p.click('#exp1080'); await waitSaved(p); const f = (await saved(p))[0]; eq(pngSize(f.buf)[0], 1080); await tab(p, 'pix');
+      await setP(p, { crt: { on: false, roll: 0, flicker: 0, cable: 0 } }, 'D');
+    });
+
+    // пути элементов
+    await tab(p, 'fx');
+    await check('путь: элемент летит по точкам, «туда-обратно» и «по кругу» замкнуты, «туда» возвращается', async () => {
+      const r = await p.evaluate(() => {
+        const out = [], W = 108, H = 192;
+        for (const mode of ['pingpong', 'loop', 'once']) {
+          const el = { type: 'glow', x: 0.2, y: 0.2, size: 6, color: '#ffcf6b', speed: 1, phase: 0, on: true, seed: 3, path: { pts: [{ x: 0.2, y: 0.2 }, { x: 0.8, y: 0.3 }, { x: 0.5, y: 0.8 }], mode, laps: 1 } };
+          const pos = Array.from({ length: 17 }, (_, i) => elInstances(el, W, H, { i, n: 16 })[0]);
+          const xs = new Set(pos.map(q => q.cx + ',' + q.cy)).size;
+          out.push([mode, xs >= 8, pos[16].cx === pos[0].cx && pos[16].cy === pos[0].cy]);
+        }
+        return out;
+      });
+      eq(r, [['pingpong', true, true], ['loop', true, true], ['once', true, true]]);
+    });
+    await check('рой, окно видимости и размер в конце', async () => {
+      const r = await p.evaluate(() => {
+        const W = 108, H = 192, cnt = el => { const px = new Uint8ClampedArray(W * H * 4); drawElement(px, W, H, el, { i: 2, n: 16 }); let c = 0; for (let k = 0; k < px.length; k += 4) if (px[k]) c++; return c; };
+        const base = { type: 'glow', x: 0.5, y: 0.5, size: 6, color: '#fff1a8', speed: 1, phase: 0.5, on: true, seed: 3, path: { pts: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }], mode: 'loop', laps: 1 } };
+        const one = cnt(base), five = cnt({ ...base, swarm: 5 }), hid = cnt({ ...base, vis: [0.5, 1] }), vis = cnt({ ...base, vis: [0, 0.5] });
+        const R0 = elInstances({ ...base, size2: 14 }, W, H, { i: 0, n: 16 })[0].R, R8 = elInstances({ ...base, size2: 14 }, W, H, { i: 8, n: 16 })[0].R;
+        return [five > one * 3 || [one, five], hid, vis > 0, R0, R8];
+      });
+      eq(r, [true, 0, true, 6, 14]);
+    });
+    await check('интерфейс пути: галочка, точки на кадре тянутся, «+ точка», перетаскивание элемента двигает путь', async () => {
+      await p.evaluate(() => { S.els.list = []; renderEls(); }); await p.click('#elsGallery .elpick[data-el="glow"]'); await settle(p);
+      await p.evaluate(() => { const d = $('#elsList .elx'); d.open = true; });
+      await p.check('#elsList .e-path'); await settle(p);
+      eq(await p.evaluate(() => [S.els.list[0].path.pts.length, [...document.querySelectorAll('.pathpt')].filter(e => !e.hidden).length, !$('#elPath').hidden]), [2, 2, true]);
+      const b = await p.$eval('.pathpt:nth-of-type(2), .pathpt', () => { const e = [...document.querySelectorAll('.pathpt')][1], r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      const q0 = await p.evaluate(() => ({ ...S.els.list[0].path.pts[1] }));
+      await p.mouse.move(b[0], b[1]); await p.mouse.down(); await p.mouse.move(b[0] + 40, b[1] + 50, { steps: 4 }); await p.mouse.up(); await settle(p);
+      ok(await p.evaluate(q0 => { const q = S.els.list[0].path.pts[1]; return q.y > q0.y + 0.02; }, q0), 'точка не сдвинулась');
+      await p.click('#elsList .e-padd'); await settle(p); eq(await p.evaluate(() => S.els.list[0].path.pts.length), 3);
+      const before = await p.evaluate(() => JSON.stringify(S.els.list[0].path.pts));
+      await p.evaluate(() => { $('#elSel').focus(); }); await p.keyboard.press('ArrowRight'); await settle(p);
+      ok(await p.evaluate(b => JSON.stringify(S.els.list[0].path.pts) !== b, before), 'стрелка не сдвинула путь');
+      const h = await frames(16, 'E', 6); ok(new Set(h).size >= 5, 'элемент стоит');
+    });
+    await check('путь и окно сохраняются в пресете', async () => {
+      await p.evaluate(() => { S.els.list[0].vis = [0.1, 0.8]; S.els.list[0].swarm = 3; S.els.list[0].size2 = 12; });
+      const a = await p.evaluate(() => JSON.stringify(S.els.list));
+      await tab(p, 'file'); await p.click('#presetMake'); await p.evaluate(() => { S.els.list = []; renderEls(); }); await p.click('#presetLoad'); await settle(p, 200); await tab(p, 'fx');
+      eq(await p.evaluate(() => JSON.stringify(S.els.list)), a);
+    });
+
+    // свои спрайты
+    await check('PNG-лист 4 кадра в ряд → спрайт-элемент, анимирован, пиксели 1:1, плитка в «Свои спрайты»', async () => {
+      await p.evaluate(() => { S.els.list = []; renderEls(); });
+      const r = await p.evaluate(async () => {
+        const cv = document.createElement('canvas'); cv.width = 64; cv.height = 16; const c = cv.getContext('2d');
+        ['#ff0000', '#00ff00', '#0000ff', '#ffff00'].forEach((col, i) => { c.fillStyle = col; c.fillRect(i * 16 + 4, 4, 8, 8); });
+        const b = await new Promise(r => cv.toBlob(r)); await loadSpriteFile(new File([b], 'кубик.png', { type: 'image/png' }));
+        const el = S.els.list[0], sp = SPRITES[el.sprite];
+        const W = 108, H = 192, cols = [];
+        for (let i = 0; i < 4; i++) { const px = new Uint8ClampedArray(W * H * 4); drawElement(px, W, H, el, { i: i * 4, n: 16 }); const cx = Math.round(el.x * W), cy = Math.round(el.y * H), o = (cy * W + cx) * 4; cols.push([px[o], px[o + 1], px[o + 2]].join()); let n = 0; for (let k = 0; k < px.length; k += 4) if (px[k] || px[k + 1] || px[k + 2]) n++; cols.push(n); }
+        return { type: el.type, n: sp.n, fw: sp.fw, size: el.size, cols, tiles: document.querySelectorAll('#elsMine .elpick[data-sprite]').length };
+      });
+      eq([r.type, r.n, r.fw, r.size, r.tiles], ['sprite', 4, 16, 16, 1]);
+      eq(r.cols, ['255,0,0', 64, '0,255,0', 64, '0,0,255', 64, '255,255,0', 64]);
+    });
+    await check('нарезка листа меняется в строке элемента', async () => {
+      await p.evaluate(() => { const d = $('#elsList .elx'); d.open = true; });
+      const opts = await p.$$eval('#elsList .e-slice option', o => o.map(x => x.value));
+      ok(opts.includes('1x1') && opts.includes('4x1'), opts.join(' '));
+      await p.selectOption('#elsList .e-slice', '1x1'); await settle(p);
+      eq(await p.evaluate(() => { const sp = SPRITES[S.els.list[0].sprite]; return [sp.n, sp.fw, sp.fh]; }), [1, 64, 16]);
+      await p.selectOption('#elsList .e-slice', '4x1'); await settle(p);
+    });
+    await check('GIF как спрайт: кадры GIF, прозрачность сохраняется', async () => {
+      if (!HAVE.gifs) throw new Skip('нет тестовых GIF (Pillow)');
+      await p.setInputFiles('#spriteFile', FIXP('trans.gif')); await p.waitForFunction(() => S.els.list.length >= 2); await settle(p);
+      const r = await p.evaluate(() => { const el = S.els.list[S.els.list.length - 1], sp = SPRITES[el.sprite], f = spriteFrames(sp)[0]; let tr = 0; for (let k = 3; k < f.length; k += 4) if (f[k] < 128) tr++; return [sp.n, sp.fw, sp.fh, tr > 0]; });
+      eq(r, [4, 80, 60, true]);
+    });
+    await check('спрайты переживают пресет (лист в data:URL), отмену и «в цветах палитры»', async () => {
+      const a = await p.evaluate(() => JSON.stringify(S.els.list));
+      await tab(p, 'file'); await p.click('#presetMake'); ok((await p.inputValue('#presetText')).includes('"sprites"'), 'в пресете нет спрайтов');
+      await p.evaluate(() => { for (const k in SPRITES) delete SPRITES[k]; S.els.list = []; renderMine(); renderEls(); });
+      await p.click('#presetLoad'); await p.waitForFunction(() => S.els.list.length >= 2); await settle(p, 200);
+      eq(await p.evaluate(() => JSON.stringify(S.els.list)), a, 'список');
+      eq(await p.evaluate(() => Object.keys(SPRITES).length), 2, 'спрайты');
+      await tab(p, 'fx');
+      ok(await changes(p, () => p.click('#elsPal')), 'в цветах палитры');
+      await p.click('#elsPal'); await settle(p);
+    });
+    await check('ошибка в файле спрайта — понятное сообщение', async () => {
+      await p.evaluate(async () => loadSpriteFile(new File([new Uint8Array([71, 73, 70, 56, 57, 97, 0, 0])], 'битый.gif', { type: 'image/gif' })));
+      ok(/спрайт/.test(await p.textContent('#toast')), await p.textContent('#toast'));
+      await p.evaluate(() => { S.els.list = []; renderEls(); }); await settle(p);
+    });
+
+    // «Поделиться»
+    await tab(p, 'file');
+    await check('«Поделиться»: окно после сборки, файл уходит в системное меню', async () => {
+      await p.evaluate(() => { window.__forceShare = true; window.__shared = []; navigator.canShare = () => true; navigator.share = async d => { window.__shared.push(d.files[0].name + ':' + d.files[0].size); }; });
+      await p.click('#exp1080'); await p.waitForFunction(() => !$('#shareModal').hidden);
+      ok(/pixel3011_1080x/.test(await p.textContent('#shareTitle')), await p.textContent('#shareTitle'));
+      await p.click('#shareGo'); await p.waitForFunction(() => window.__shared.length === 1);
+      ok(await p.evaluate(() => $('#shareModal').hidden), 'окно не закрылось');
+    });
+    await check('«Поделиться» запрещено просмотрщиком — файл сохраняется обычным способом, дальше без окна', async () => {
+      await p.evaluate(() => { navigator.share = async () => { throw new DOMException('policy', 'NotAllowedError'); }; });
+      await p.click('#exp1080'); await p.waitForFunction(() => !$('#shareModal').hidden); await p.click('#shareGo'); await waitSaved(p);
+      eq((await saved(p)).length, 1);
+      await p.click('#exp1080'); await waitSaved(p); ok(await p.evaluate(() => $('#shareModal').hidden), 'окно снова открылось');
+      await saved(p);
+    });
+    await check('«Сохранить» в окне и отмена меню', async () => {
+      await p.evaluate(() => { shareBroken = false; navigator.share = async () => { throw new DOMException('x', 'AbortError'); }; });
+      await p.click('#expGrid'); await p.waitForFunction(() => !$('#shareModal').hidden); await p.click('#shareGo'); await p.waitForTimeout(100);
+      ok(await p.evaluate(() => !$('#shareModal').hidden), 'после отмены окно должно остаться');
+      await p.click('#shareSave'); await waitSaved(p); eq((await saved(p)).length, 1);
+      await p.evaluate(() => { window.__forceShare = false; });
+    });
+    await setP(p, quiet, 'A');
+    await check('ошибок в консоли нет', async () => noErrors(p));
+  }
+
   if (want('экспорт')) {
     section('17. Экспорт');
     for (const asp of ['9:16', '1:1']) {
