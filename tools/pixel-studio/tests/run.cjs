@@ -78,7 +78,12 @@ async function open(browser, opt = {}) {
     } };
     window.claude = { use: async n => n === 'sample' ? (o.noSample ? null : sample) : n === 'downloads' ? (o.noDownloads ? null : downloads) : null };
   }, opt);
-  await p.goto(PAGE);
+  // телефон: страница с <meta viewport>, как её отдаёт claude.ai (в самом файле этой строки нет — её добавляет обёртка артефакта)
+  if (opt.device) {
+    const ph = path.join(__dirname, 'out', 'phone-page.html'); fs.mkdirSync(path.dirname(ph), { recursive: true });
+    fs.writeFileSync(ph, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' + fs.readFileSync(PAGE.slice(7), 'utf8'));
+    await p.goto('file://' + ph);
+  } else await p.goto(PAGE);
   await p.waitForFunction(() => typeof G !== 'undefined' && G.rgb && G.W > 0, null, { timeout: 20000 });
   await settle(p);
   return p;
@@ -1754,6 +1759,44 @@ async function makeFixtures(browser) {
         eq(await r.evaluate(() => window.__bigCanvas), [], 'холсты сверх предела');
         await noErrors(r); await r.context().close();
         return `dpr ${info[0]}, холст ${(info[1] / 1e6).toFixed(1)} Мп`;
+      });
+    }
+    for (const dev of ['iPhone SE', 'iPhone 14', 'Pixel 7']) {
+      await check(`${dev}: приложение на весь экран — панели не наезжают, лист открывается вкладкой и ручкой, «Сохранить», чип кадров, два пальца`, async () => {
+        const r = await open(browser, { device: dev });
+        const geo = await r.evaluate(() => {
+          const bx = s => { const b = document.querySelector(s).getBoundingClientRect(); return { s, l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
+          const rows = [['#tgFile', '.tabs', '#tgOut'], ['#tgView', '#tlChip', '#tgZoom']].map(row => row.map(bx));
+          const over = []; for (const row of rows) for (let i = 0; i + 1 < row.length; i++) if (row[i].r > row[i + 1].l + 0.5) over.push(row[i].s + '/' + row[i + 1].s);
+          const nav = bx('.ptabs'), st = bx('#stage'), pn = bx('#panel');
+          return { over, wide: document.documentElement.scrollWidth - innerWidth, navBottom: Math.round(innerHeight - nav.b), stageH: Math.round(st.b - st.t), sheet: document.body.dataset.sheet, inView: rows.flat().every(b => b.l >= 0 && b.r <= innerWidth), panelTop: Math.round(pn.t) };
+        });
+        eq(geo.over, [], 'наезжают'); ok(geo.wide <= 0, 'прокрутка вбок'); ok(geo.inView, 'кнопки за краем'); eq(geo.navBottom, 0, 'навигация не у низа'); eq(geo.sheet, 'peek');
+        ok(geo.stageH > 250, 'холст ' + geo.stageH);
+        const sheetH = () => r.evaluate(() => Math.round($('#panel').getBoundingClientRect().height));
+        const h0 = await sheetH();
+        await r.tap('.ptabs [data-tab="pix"]'); await r.waitForTimeout(500);
+        eq(await r.evaluate(() => [document.body.dataset.sheet, activeTab]), ['half', 'pix']); const h1 = await sheetH(); ok(h1 > h0 + 100, `лист ${h0}→${h1}`);
+        ok(await r.evaluate(() => { const a = $('#after').getBoundingClientRect(), s = $('#stage').getBoundingClientRect(); return a.top >= s.top - 1 && a.bottom <= s.bottom + 1 && a.height > 100; }), 'картинка не помещается над листом');
+        await r.tap('.ptabs [data-tab="pix"]'); await r.waitForTimeout(450); eq(await r.evaluate(() => document.body.dataset.sheet), 'peek', 'повторное нажатие сворачивает');
+        const g = await r.locator('#sheetGrab').boundingBox();
+        await r.mouse.move(g.x + g.width / 2, g.y + 10); await r.mouse.down(); await r.mouse.move(g.x + g.width / 2, g.y - 600, { steps: 10 }); await r.mouse.up(); await r.waitForTimeout(450);
+        eq(await r.evaluate(() => document.body.dataset.sheet), 'full', 'ручка');
+        ok(await r.evaluate(() => $('#stage').getBoundingClientRect().height >= 170), 'в полном листе холст исчез');
+        await r.evaluate(() => setSheet('peek')); await r.waitForTimeout(400);
+        await r.tap('#tlChip'); await r.waitForTimeout(150); ok(await r.isVisible('#tlFrames'), 'таймлайн не раскрылся'); await r.tap('#tlChip');
+        await r.tap('#tbSave'); await r.waitForTimeout(250); eq(await r.$$eval('#expModal [data-go]', b => b.map(x => x.dataset.go)), ['tbPng', 'tbGif', 'tbMp4', 'expGrid']);
+        await r.tap('#expModal [data-go="tbPng"]'); await waitSaved(r); const f = (await saved(r))[0]; eq(pngSize(f.buf)[0], 1080); ok(await r.evaluate(() => $('#expModal').hidden));
+        const k = await r.evaluate(async () => {
+          const s = $('#stage').getBoundingClientRect(), cx = s.left + s.width / 2, cy = s.top + s.height / 2, ev = (t, id, x) => stageEl.dispatchEvent(new PointerEvent(t, { pointerId: id, pointerType: 'touch', isPrimary: id === 11, clientX: x, clientY: cy, bubbles: true, cancelable: true }));
+          ev('pointerdown', 11, cx - 30); ev('pointerdown', 12, cx + 30);
+          for (let d = 30; d <= 150; d += 20) { ev('pointermove', 11, cx - d); ev('pointermove', 12, cx + d); }
+          ev('pointerup', 11, cx - 150); ev('pointerup', 12, cx + 150);
+          await new Promise(res => setTimeout(res, 100)); return [view.fit, view.k];
+        });
+        eq(k[0], false, 'два пальца не увеличили'); ok(k[1] >= 4, 'масштаб ' + k[1]);
+        await noErrors(r); await r.context().close();
+        return `холст ${geo.stageH} px, лист ${h0}→${h1}`;
       });
     }
     await check('при открытой справке горячие клавиши не трогают студию', async () => { await p.locator('#info').click(); const before = await p.evaluate(() => [activeTab, S.light.on, S.shore.on]); await p.keyboard.press('?'); for (const k of ['3', 'l', 'h', 'p']) await p.keyboard.press(k); const after = await p.evaluate(() => [activeTab, S.light.on, S.shore.on, anim.on]); await p.keyboard.press('Escape'); eq(after, [...before, false]); });
