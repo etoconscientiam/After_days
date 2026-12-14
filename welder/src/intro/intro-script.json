@@ -43,14 +43,14 @@
       "id": "winter",
       "frames": [
         "06_window",
-        "07_street"
+        "07_street",
+        "08_nails"
       ],
       "end": "black"
     },
     {
       "id": "name",
       "frames": [
-        "08_nails",
         "09_ignite"
       ],
       "end": "white"
