@@ -551,6 +551,66 @@ details.sub,.elrow,.clipbox,.kedit{border-radius:var(--r-m)}
   .modal .line .btn{flex:1 1 auto}
   .vgrid{gap:8px}
 }
+/* ---------- экран «Персонаж» ---------- */
+.cws{position:fixed;inset:0;z-index:19;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);color:var(--fg)}
+.cws[hidden]{display:none}
+.cws-head{display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);background:var(--surface)}
+.cws-head strong{font-size:14px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cws-head .tb.icon .ico,.cws-pb .ico{width:20px;height:20px;vertical-align:middle}
+.cws-head .btn .ico{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.cws-main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.cws-view{display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:8px;padding:12px;min-height:0;min-width:0}
+.cws-stage{position:relative;display:grid;place-items:center;min-height:0;padding:8px 8px 48px;border-radius:var(--r-l,10px);background:#0d1110;overflow:hidden;border:1px solid var(--line)}
+#cwsCv{image-rendering:pixelated;--ck:8px;background-color:#1d2327;background-image:conic-gradient(#272e33 25%,transparent 0 50%,#272e33 0 75%,transparent 0);background-size:calc(var(--ck)*2) calc(var(--ck)*2);cursor:pointer;border-radius:3px}
+#cwsCv[hidden]{display:none}
+.cws-empty{display:grid;gap:10px;justify-items:center;text-align:center;padding:20px;max-width:440px}
+.cws-empty[hidden]{display:none}
+.cws-empty p{margin:0}
+.cws-empty .line{justify-content:center}
+.cws-bar{position:absolute;left:8px;right:8px;bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.cws-bar>*{pointer-events:auto}
+.cws-info{font:11.5px var(--f-mono);color:var(--muted);background:rgba(12,16,15,.72);padding:4px 7px;border-radius:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cws-info:empty{visibility:hidden}
+.cws-pb{display:flex;align-items:center;gap:0;background:rgba(12,16,15,.72);border-radius:10px;padding:2px;flex:none}
+.cws-pb .tb.icon{width:34px;height:32px;padding:0;display:grid;place-items:center}
+.cws-pb output{font:11.5px var(--f-mono);color:var(--muted);min-width:44px;text-align:center}
+.cws:not(:has(#cwsCv:not([hidden]))) .cws-pb{display:none}
+.cws-anims{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding:1px}
+.cws-anims::-webkit-scrollbar,.cws-views::-webkit-scrollbar{display:none}
+.cws-anims button{padding:8px 13px;font:500 13px var(--f-sans,inherit);flex:none;border-radius:999px}
+.cws-anims:empty{display:none}
+.cws-views{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px}
+.cws-views[hidden]{display:none}
+.cws-views button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;height:58px;padding:4px 8px;border:1px solid var(--line-2);border-radius:10px;display:grid;place-items:center;background:var(--surface)}
+.cws-views button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cws-views button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cws-views canvas{height:48px;width:auto;image-rendering:pixelated}
+.cws-panel{border-left:1px solid var(--line);overflow-y:auto;background:var(--surface);overscroll-behavior:contain;padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+.cws-panel .line>label:first-child{min-width:78px;color:var(--muted);font-size:12.5px}
+.cws-panel select{flex:1;min-width:0}
+.cws-panel .seg.sm button{padding:5px 9px}
+.cws-checks{gap:14px}
+.cws-checks label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--fg)}
+.cws-panel .line:has(>.btn.primary){gap:6px}
+.cws[data-kind="hero"] [data-only="coin"],.cws[data-kind="coin"] [data-only="hero"]{display:none}
+.cws.busy .cws-stage::after{content:"";position:absolute;top:0;left:0;height:2px;width:40%;background:var(--accent);animation:cwsbusy 1s linear infinite}
+@keyframes cwsbusy{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#cwsSaveSec.flash{animation:flash .9s ease-out}
+body.cws-on{overflow:hidden}
+@media (max-width:719px){
+  .cws-main{display:block;overflow-y:auto;overscroll-behavior:contain}
+  .cws-view{position:sticky;top:0;z-index:2;background:var(--bg);height:min(60vh,520px);padding:8px 10px;gap:6px}
+  .cws-panel{border-left:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;position:relative;z-index:1}
+  .cws-head{gap:6px;padding-left:6px;padding-right:8px}
+  .cws-head strong{font-size:13.5px}
+  #cwsSave .lbl{display:none}
+  #cwsSave{padding:6px 8px}
+  #cwsSave .ico{margin:0}
+  .cws-views button{height:50px}
+  .cws-views canvas{height:40px}
+}
+@media (max-width:389px){ .cws-head strong{display:none} .cws-head .seg{margin-right:auto} }
+.cws-tostudio{justify-content:center;width:100%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -589,6 +649,7 @@ details.sub,.elrow,.clipbox,.kedit{border-radius:var(--r-m)}
     <div class="tabs" role="tablist" aria-label="Режим">
       <button role="tab" id="tabImage" aria-selected="true" data-ico="image"><span class="lbl">Из картинки</span></button>
       <button role="tab" id="tabText" aria-selected="false" data-ico="text"><span class="lbl">Из текста</span></button>
+      <button role="tab" id="tabChar" aria-selected="false" data-ico="hero" title="Персонаж для игры: картинка → пиксельный спрайт, монетка, анимации"><span class="lbl">Персонаж</span></button>
     </div>
   </header>
 
@@ -1277,6 +1338,90 @@ details.sub,.elrow,.clipbox,.kedit{border-radius:var(--r-m)}
   </div>
 </div>
 
+<div class="cws" id="charWs" hidden role="dialog" aria-modal="true" aria-labelledby="cwsTitle" data-kind="hero">
+  <div class="cws-head">
+    <button class="tb icon" id="cwsBack" aria-label="Назад в студию" data-ico="back"></button>
+    <strong id="cwsTitle">Персонаж для игры</strong>
+    <div class="seg sm" id="cwsKind" role="group" aria-label="Что делаем">
+      <button data-kind="hero" aria-pressed="true">Персонаж</button>
+      <button data-kind="coin" aria-pressed="false">Монетка</button>
+    </div>
+    <button class="btn small primary" id="cwsSave" data-ico="save"><span class="lbl">Сохранить</span></button>
+  </div>
+  <div class="cws-main">
+    <div class="cws-view">
+      <div class="cws-stage" id="cwsStage">
+        <canvas id="cwsCv" hidden aria-label="Превью анимации. Нажмите, чтобы остановить или продолжить"></canvas>
+        <div class="cws-empty" id="cwsEmpty">
+          <p><b>Картинка → пиксельный персонаж → анимации</b></p>
+          <p class="hint">Фото, рисунок или лист персонажа из Gemini. Фон уберётся сам, виды (спереди, сбоку, сзади) найдутся отдельно.</p>
+          <div class="line"><label class="btn primary" for="cwsFile">Выбрать картинку</label><button class="btn" id="cwsFromStudio">Взять из студии</button></div>
+        </div>
+        <div class="cws-bar">
+          <span class="cws-info" id="cwsInfo"></span>
+          <span class="cws-pb"><button class="tb icon" id="cwsPrev" aria-label="Кадр назад" data-ico="prev"></button><button class="tb icon" id="cwsPlay" aria-label="Пауза" data-ico="stop"></button><button class="tb icon" id="cwsNext" aria-label="Кадр вперёд" data-ico="next"></button><output id="cwsFrame"></output></span>
+        </div>
+      </div>
+      <div class="chips cws-anims" id="cwsAnims" role="group" aria-label="Анимация"></div>
+      <div class="cws-views" id="cwsViews" role="group" aria-label="Вид персонажа" hidden></div>
+    </div>
+    <div class="cws-panel" id="cwsPanel">
+      <section class="sec">
+        <h2>Картинка</h2>
+        <div class="body">
+          <div class="line"><label class="btn small" for="cwsFile">Другая картинка</label><button class="btn small" id="cwsFromStudio2">Из студии</button><input type="file" id="cwsFile" accept="image/*" hidden></div>
+          <p class="hint" id="cwsSrcInfo">Картинка не загружена.</p>
+          <div class="row"><label for="cwsTol">Фон</label><input type="range" id="cwsTol" min="0.015" max="0.12" step="0.005"><output></output><span></span></div>
+          <div class="row"><label for="cwsRim">Блики края</label><input type="range" id="cwsRim" min="0" max="2.5" step="0.1"><output></output><span></span></div>
+          <p class="hint">«Фон» — насколько смело убирать похожее на фон: если съело часть персонажа, двигайте влево. «Блики края» — сколько отступать от края силуэта, где студийный свет и смесь с фоном.</p>
+          <details class="sub"><summary>Что просить у Gemini</summary><div><p class="hint" id="cwsHintTxt"></p><button class="btn small" id="cwsCopy">Скопировать</button></div></details>
+        </div>
+      </section>
+      <section class="sec">
+        <h2>Пиксели</h2>
+        <div class="body">
+          <div class="line" data-only="hero"><label>Высота</label><div class="chips" id="cwsHeight" role="group" aria-label="Высота персонажа в пикселях"><button data-v="32">32</button><button data-v="48">48</button><button data-v="64">64</button><button data-v="96">96</button><button data-v="128">128</button></div></div>
+          <div class="row"><label for="cwsColors">Цвета</label><input type="range" id="cwsColors" min="4" max="32" step="1"><output></output><span></span></div>
+          <div class="row"><label for="cwsSimp">Упрощение</label><input type="range" id="cwsSimp" min="0" max="2" step="0.1"><output></output><span></span></div>
+          <div class="row"><label for="cwsSat">Сочность</label><input type="range" id="cwsSat" min="0.6" max="2" step="0.05"><output></output><span></span></div>
+          <div class="line"><label>Контур</label><div class="seg sm" id="cwsOutline" role="group" aria-label="Контур"><button data-v="none">нет</button><button data-v="dark">тёмный</button><button data-v="shade">цветной</button></div></div>
+        </div>
+      </section>
+      <section class="sec" data-only="coin">
+        <h2>Монетка</h2>
+        <div class="body">
+          <div class="line"><label>Размер</label><div class="chips" id="cwsCoinSize" role="group" aria-label="Диаметр монетки в пикселях"><button data-v="24">24</button><button data-v="32">32</button><button data-v="48">48</button><button data-v="64">64</button></div></div>
+          <div class="line"><label>Металл</label><div class="seg sm" id="cwsMetal" role="group" aria-label="Металл"><button data-v="bronze">бронза</button><button data-v="silver">серебро</button><button data-v="gold">золото</button><button data-v="crystal">кристалл</button></div></div>
+          <div class="line"><label>В монетке</label><div class="seg sm" id="cwsPart" role="group" aria-label="Какая часть персонажа"><button data-v="head">голова</button><button data-v="bust">по пояс</button><button data-v="full">целиком</button></div></div>
+          <div class="line"><label>Персонаж</label><div class="seg sm" id="cwsRelief" role="group" aria-label="Как выглядит персонаж"><button data-v="color">цветной</button><button data-v="mono">чеканка</button></div></div>
+          <div class="line"><label for="cwsBackSel">Обратная сторона</label><select id="cwsBackSel"><option value="-1">зеркально (та же сторона)</option></select></div>
+          <p class="hint">Левелап монетки поднимает металл: бронза → серебро → золото → кристалл. Для вращения можно выбрать вид сзади.</p>
+        </div>
+      </section>
+      <section class="sec">
+        <h2>Анимация</h2>
+        <div class="body">
+          <div class="row"><label for="cwsPower">Сила</label><input type="range" id="cwsPower" min="0.3" max="2" step="0.05"><output></output><span></span></div>
+          <div class="row"><label for="cwsSpeed">Скорость</label><input type="range" id="cwsSpeed" min="0.25" max="3" step="0.05"><output></output><span></span></div>
+          <div class="line"><label for="cwsFx">Цвет эффекта</label><input type="color" id="cwsFx"></div>
+          <div class="line cws-checks"><label><input type="checkbox" id="cwsShadow"> тень</label><label><input type="checkbox" id="cwsLabel"> надписи</label><label><input type="checkbox" id="cwsFlip"> отразить</label></div>
+        </div>
+      </section>
+      <section class="sec" id="cwsSaveSec">
+        <h2>Сохранить</h2>
+        <div class="body">
+          <div class="line"><label>Что</label><div class="seg sm" id="cwsWhat" role="group" aria-label="Что сохранить"><button data-v="one">эту анимацию</button><button data-v="all">все анимации</button></div></div>
+          <div class="line"><label>Масштаб</label><div class="chips" id="cwsScale" role="group" aria-label="Масштаб"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button><button data-v="8">×8</button></div></div>
+          <button class="btn primary cws-tostudio" id="cwsToStudio">На фото или видео в студии</button>
+          <p class="hint">Текущая анимация станет элементом на вкладке «Эффекты»: её можно поставить поверх любого фото или видео, двигать, задать путь и темп.</p>
+          <div class="line"><button class="btn primary" id="cwsPng">Спрайт-лист PNG</button><button class="btn" id="cwsJson">JSON</button><button class="btn" id="cwsGif">GIF</button><button class="btn" id="cwsFramePng">Кадр PNG</button></div>
+          <p class="hint">Для игры: спрайт-лист ×1 (строка — анимация, столбец — кадр) и JSON к нему в формате Aseprite (frames + frameTags, длительность кадров, точка привязки) — его читают импортёры Godot, Unity, Phaser, Defold. GIF — прозрачный, для показа.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
 <script>
 'use strict';
 /* ================================================================
@@ -1290,6 +1435,10 @@ const $ = s => document.querySelector(s);
 
 /* ---------- иконки: встроенный SVG (маски CSS на части телефонов не рисуются) ---------- */
 var ICO = {"open": "<path d='M4 19.5V6a2 2 0 0 1 2-2h3.6l2 2H18a2 2 0 0 1 2 2v1.5'/><path d='M4 19.5 6.4 11.4A2 2 0 0 1 8.3 10H21l-2.6 8.5a2 2 0 0 1-1.9 1.5H4z'/>", "undo": "<path d='M9 14 4 9l5-5'/><path d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/>", "redo": "<path d='m15 14 5-5-5-5'/><path d='M20 9H9.5a5.5 5.5 0 0 0 0 11H13'/>", "cmp": "<rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M12 2.5v19'/><path d='M5.5 5h6.5v14H5.5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5.5 5z' fill='currentColor' stroke='none'/>", "play": "<path d='M7.5 4.8v14.4a1 1 0 0 0 1.5.9l11.2-7.2a1 1 0 0 0 0-1.7L9 4a1 1 0 0 0-1.5.8z' fill='currentColor' stroke='none'/>", "stop": "<rect x='6' y='6' width='12' height='12' rx='2' fill='currentColor' stroke='none'/>", "var": "<rect x='3.5' y='3.5' width='7' height='7' rx='1.6'/><rect x='13.5' y='3.5' width='7' height='7' rx='1.6'/><rect x='3.5' y='13.5' width='7' height='7' rx='1.6'/><rect x='13.5' y='13.5' width='7' height='7' rx='1.6'/>", "minus": "<path d='M6 12h12'/>", "plus": "<path d='M12 6v12M6 12h12'/>", "help": "<circle cx='12' cy='12' r='9'/><path d='M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .9-1 1.6v.4'/><path d='M12 17h.01'/>", "save": "<path d='M12 3.5v11'/><path d='m7.5 10 4.5 4.5 4.5-4.5'/><path d='M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5'/>", "src": "<rect x='3' y='4' width='18' height='16' rx='2.5'/><circle cx='9' cy='9.5' r='1.8'/><path d='m21 15.5-4.6-4.6a1.5 1.5 0 0 0-2.1 0L5 20'/>", "pix": "<rect x='4' y='4' width='7' height='7' rx='1' fill='currentColor'/><rect x='13' y='4' width='7' height='7' rx='1'/><rect x='4' y='13' width='7' height='7' rx='1'/><rect x='13' y='13' width='7' height='7' rx='1' fill='currentColor'/>", "light": "<circle cx='12' cy='12' r='3.8'/><path d='M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/>", "fx": "<path d='M10 3.5 11.7 8a2 2 0 0 0 1.2 1.2L17.5 11l-4.6 1.7a2 2 0 0 0-1.2 1.2L10 18.5l-1.7-4.6a2 2 0 0 0-1.2-1.2L2.5 11l4.6-1.8A2 2 0 0 0 8.3 8z'/><path d='M18.5 14.5v5M16 17h5'/><path d='M18 3v3M16.5 4.5h3'/>", "shore": "<circle cx='6.5' cy='14.5' r='3.5'/><circle cx='17.5' cy='14.5' r='3.5'/><path d='M10 14h4'/><path d='M3 14.5 5.2 7.5a1.5 1.5 0 0 1 1.4-1H8'/><path d='M21 14.5l-2.2-7a1.5 1.5 0 0 0-1.4-1H16'/>", "file": "<path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5'/><path d='M9 13h6M9 17h4'/>", "text": "<path d='M4.5 7V5h15v2'/><path d='M12 5v14'/><path d='M9 19h6'/>", "image": "<rect x='3' y='4' width='18' height='16' rx='2.5'/><circle cx='9' cy='9.5' r='1.8'/><path d='m21 15.5-4.6-4.6a1.5 1.5 0 0 0-2.1 0L5 20'/>", "loop": "<path d='m17 2.5 3.5 3.5-3.5 3.5'/><path d='M3.5 11.5v-1a4.5 4.5 0 0 1 4.5-4.5h12.5'/><path d='m7 21.5-3.5-3.5L7 14.5'/><path d='M20.5 12.5v1A4.5 4.5 0 0 1 16 18H3.5'/>", "video": "<rect x='2.5' y='6' width='13' height='12' rx='2.5'/><path d='m15.5 10.5 5-3v9l-5-3'/>", "grid": "<rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18M15 3v18M3 9h18M3 15h18'/>", "chev": "<path d='m6 9 6 6 6-6'/>", "close": "<path d='M6 6l12 12M18 6 6 18'/>"};
+Object.assign(ICO, {
+  back: "<path d='m15 18-6-6 6-6'/>", prev: "<path d='M6 5v14'/><path d='m18 6-8 6 8 6z'/>", next: "<path d='M18 5v14'/><path d='m6 6 8 6-8 6z'/>",
+  hero: "<circle cx='12' cy='6.5' r='3'/><path d='M7 21v-5.5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V21'/><path d='M5 13.5 7.5 11M19 13.5 16.5 11'/>"
+});
 function icoSvg(n) { return `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICO[n] || ''}</svg>`; }
 document.querySelectorAll('[data-ico]').forEach(el => el.insertAdjacentHTML('afterbegin', icoSvg(el.dataset.ico)));
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -4720,12 +4869,12 @@ $('#presetLoad').onclick = async () => {
 /* ---------- кодировщик GIF (LZW) в фоновом потоке ---------- */
 const GIF_WORKER = `
 'use strict';
-let parts = [], W = 0, H = 0, delay = 10;
+let parts = [], W = 0, H = 0, delay = 10, T = false;
 const u16 = v => [v & 255, (v >> 8) & 255];
 self.onmessage = e => {
   const m = e.data;
   if (m.type === 'start') {
-    W = m.w; H = m.h; delay = m.delay; parts = [];
+    W = m.w; H = m.h; delay = m.delay; T = !!m.transparent; parts = [];
     parts.push(new Uint8Array([0x47,0x49,0x46,0x38,0x39,0x61, ...u16(W), ...u16(H), 0, 0, 0,
       0x21,0xFF,0x0B, ...Array.from('NETSCAPE2.0', c => c.charCodeAt(0)), 0x03,0x01,0x00,0x00,0x00]));
   } else if (m.type === 'frame') {
@@ -4738,17 +4887,19 @@ self.onmessage = e => {
   }
 };
 function toIndexed(px, n) {
-  const map = new Map(), pal = [], idx = new Uint8Array(n);
+  const map = new Map(), pal = T ? [0] : [], idx = new Uint8Array(n);
   let over = false;
   for (let i = 0; i < n; i++) {
-    const o = i * 4, key = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2];
+    const o = i * 4;
+    if (T && px[o + 3] < 128) { idx[i] = 0; continue; }   // прозрачный цвет — индекс 0
+    const key = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2];
     let k = map.get(key);
     if (k === undefined) { if (pal.length >= 256) { over = true; break; } k = pal.length; map.set(key, k); pal.push(key); }
     idx[i] = k;
   }
   if (!over) return { pal, idx, reduced: false };
-  const hist = new Map();
-  for (let i = 0; i < n; i++) { const o = i * 4, key = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2]; hist.set(key, (hist.get(key) || 0) + 1); }
+  const hist = new Map(), base = T ? 1 : 0;
+  for (let i = 0; i < n; i++) { const o = i * 4; if (T && px[o + 3] < 128) continue; const key = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2]; hist.set(key, (hist.get(key) || 0) + 1); }
   const boxes = [Array.from(hist.entries())];
   const info = b => {
     const lo = [255, 255, 255], hi = [0, 0, 0]; let w = 0;
@@ -4758,7 +4909,7 @@ function toIndexed(px, n) {
     return { ch, score: b.length > 1 ? rg[ch] * Math.sqrt(w) : -1, w };
   };
   const infos = [info(boxes[0])];
-  while (boxes.length < 256) {
+  while (boxes.length < 256 - base) {
     let bi = -1, best = 0;
     infos.forEach((f, i) => { if (f.score > best) { best = f.score; bi = i; } });
     if (bi < 0) break;
@@ -4769,19 +4920,19 @@ function toIndexed(px, n) {
     const a1 = b.slice(0, cut), a2 = b.slice(cut);
     boxes.splice(bi, 1, a1, a2); infos.splice(bi, 1, info(a1), info(a2));
   }
-  const pal2 = [], look = new Map();
+  const pal2 = T ? [0] : [], look = new Map();
   boxes.forEach((b, bi) => {
     let r = 0, g = 0, bb = 0, w = 0;
-    for (const [k, c] of b) { r += (k >> 16 & 255) * c; g += (k >> 8 & 255) * c; bb += (k & 255) * c; w += c; look.set(k, bi); }
+    for (const [k, c] of b) { r += (k >> 16 & 255) * c; g += (k >> 8 & 255) * c; bb += (k & 255) * c; w += c; look.set(k, bi + base); }
     pal2.push((Math.round(r / w) << 16) | (Math.round(g / w) << 8) | Math.round(bb / w));
   });
-  for (let i = 0; i < n; i++) { const o = i * 4; idx[i] = look.get((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]); }
+  for (let i = 0; i < n; i++) { const o = i * 4; idx[i] = T && px[o + 3] < 128 ? 0 : look.get((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]); }
   return { pal: pal2, idx, reduced: true };
 }
 function frame(pal, idx) {
   let bits = 1; while ((1 << bits) < pal.length) bits++;
   const size = 1 << bits, head = [];
-  head.push(0x21, 0xF9, 0x04, 0x04, ...u16(delay), 0, 0);
+  head.push(0x21, 0xF9, 0x04, T ? 0x09 : 0x04, ...u16(delay), 0, 0);   // с прозрачностью: кадр стирается перед следующим, индекс 0 прозрачный
   head.push(0x2C, 0, 0, 0, 0, ...u16(W), ...u16(H), 0x80 | (bits - 1));
   for (let i = 0; i < size; i++) { const c = pal[i] || 0; head.push(c >> 16 & 255, c >> 8 & 255, c & 255); }
   const minCode = Math.max(2, bits);
@@ -6858,6 +7009,7 @@ window.addEventListener('keydown', e => {
   const t = e.target, tag = (t.tagName || '').toLowerCase();
   const typing = tag === 'textarea' || tag === 'select' || t.isContentEditable || (tag === 'input' && !['range', 'checkbox', 'color', 'button', 'file'].includes(t.type));
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (!$('#charWs').hidden) { chKey(e); return; }
   if (e.key === 'Escape') { if (!$('#busy').hidden) { if (gifJob) gifJob.cancel = true; if (vidJob) vidJob.cancel = true; return; } if (!$('#varModal').hidden) { $('#varModal').hidden = true; return; } if (!$('#helpModal').hidden) toggleHelp(false); if (!$('#saveModal').hidden) $('#saveModal').hidden = true; if (!$('#shareModal').hidden) $('#shareModal').hidden = true; if (!$('#expModal').hidden) $('#expModal').hidden = true; if (anim.on) stopPreview(); return; }
   if (!$('#helpModal').hidden || !$('#saveModal').hidden || !$('#shareModal').hidden || !$('#expModal').hidden || !$('#busy').hidden || !$('#varModal').hidden) return;
   if (mod) {
@@ -7054,6 +7206,961 @@ $('#expModal').addEventListener('click', e => {
   const b = e.target.closest('[data-go]'); if (!b) return;
   $('#expModal').hidden = true; $('#' + b.dataset.go).click();
 });
+
+/* ---------- режим «Персонаж»: картинка или фото → пиксельный персонаж или монетка → анимации → файлы для игры ----------
+   1. Фон: гладкая поверхность (квадратичная по x, y в OKLab) по пикселям края кадра, затем рост области от краёв.
+      Тень на полу (темнее фона того же оттенка, без резких перепадов) тоже уходит в фон.
+   2. Фигуры: связные куски маски. На листе персонажа из Gemini это виды: спереди, сбоку, сзади.
+   3. Пиксели: фильтр Кувахары внутри фигуры (фон не подмешивается) → палитра в OKLab, где оттенок важнее яркости →
+      в каждой клетке голосуют пиксели фото, кроме полосы у края силуэта (там блики студийного света и смесь с фоном) →
+      чистка одиночек → контур.
+   4. Анимации собираются из готового спрайта целыми пикселями: сжатие и растяжение — выбрасыванием или повтором строк,
+      без сглаживания, поэтому спрайт остаётся чётким. Монетка — диск с ободом и рельефом, вращение — вытянутый по
+      ширине эллипс плюс ребро (тот же эллипс, сдвинутый на толщину). */
+const CH = {
+  img: null, name: '', cut: null, spr: [], pal: [], coinSpr: null, fig: 0, kind: 'hero', anim: 'idle', set: null, fi: 0,
+  play: true, last: 0, acc: 0, raf: 0, job: 0, busy: false,
+  o: { tol: 0.045, rim: 1.2, height: 64, colors: 16, simplify: 1, sat: 1.25, outline: 'shade', power: 1, speed: 1, fx: '#ffd84a',
+       shadow: true, label: true, flip: false, coin: 48, metal: 'gold', part: 'bust', relief: 'color', back: -1, scale: 1, what: 'one' }
+};
+const CH_ANIMS = {
+  hero: [['idle', 'Стойка'], ['jump', 'Прыжок'], ['levelup', 'Левелап'], ['hit', 'Удар'], ['death', 'Смерть']],
+  coin: [['appear', 'Появление'], ['spin', 'Вращение'], ['shine', 'Блеск'], ['pickup', 'Подбор'], ['levelup', 'Левелап']]
+};
+const CH_FPS = { idle: 6, jump: 12, levelup: 12, hit: 12, death: 10, appear: 14, spin: 10, shine: 12, pickup: 14 };
+const METAL = {
+  bronze: ['#2e1608', '#6a3a1c', '#a8622f', '#d8945a', '#f6cf9c'],
+  silver: ['#262c38', '#5c6676', '#99a4b4', '#d2dae6', '#ffffff'],
+  gold: ['#3e2604', '#8a5c0c', '#d49c1e', '#f6d24e', '#fff6c2'],
+  crystal: ['#0a2c3c', '#156c88', '#33b8d2', '#94ecf4', '#ffffff']
+};
+const METAL_NEXT = { bronze: 'silver', silver: 'gold', gold: 'crystal', crystal: 'crystal' };
+const CH_PART = { head: 0.3, bust: 0.56, full: 1 };
+const GEMINI_HINT = 'Персонаж в полный рост на однотонном светлом фоне, без теней на полу. Лист персонажа: вид спереди, сбоку и сзади, фигуры не касаются друг друга. Мультяшный стиль, плоские цвета, чёткий тёмный контур, крупные детали.';
+
+/* --- 1. вырезание --- */
+function chSolve(A, b) {
+  const n = b.length; A = A.map(r => r.slice()); b = b.slice();
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]];
+    const d = A[i][i] || 1e-9;
+    for (let k = i + 1; k < n; k++) { const f = A[k][i] / d; for (let j = i; j < n; j++) A[k][j] -= f * A[i][j]; b[k] -= f * b[i]; }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / (A[i][i] || 1e-9); }
+  return x;
+}
+function chCut(img, tol) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const k = Math.min(1, 1100 / Math.max(iw, ih));
+  const W = Math.max(8, Math.round(iw * k)), H = Math.max(8, Math.round(ih * k));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  drawScaled(img, 0, 0, iw, ih, cx, W, H);
+  const px = cx.getImageData(0, 0, W, H).data, N = W * H;
+  cv.width = cv.height = 0;
+  const LAB = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    if (px[i * 4 + 3] < 128) { LAB[i * 3] = -1; continue; }   // прозрачный PNG: прозрачное — заведомо фон
+    oklab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], LAB, i * 3);
+  }
+  const S = [], band = Math.max(2, Math.round(Math.min(W, H) * 0.01));
+  for (let x = 0; x < W; x += 2) for (let b = 0; b < band; b++) S.push(x, b, x, H - 1 - b);
+  for (let y = 0; y < H; y += 2) for (let b = 0; b < band; b++) S.push(b, y, W - 1 - b, y);
+  const feat = (x, y) => { const u = x / W - 0.5, v = y / H - 0.5; return [1, u, v, u * u, u * v, v * v]; };
+  const ns = S.length / 2, use = new Uint8Array(ns).fill(1), coef = [[], [], []];
+  for (let it = 0; it < 3; it++) {
+    for (let c = 0; c < 3; c++) {
+      const A = Array.from({ length: 6 }, () => new Array(6).fill(0)), bb = new Array(6).fill(0);
+      for (let s = 0; s < ns; s++) {
+        if (!use[s]) continue;
+        const x = S[s * 2], y = S[s * 2 + 1], f = feat(x, y), v = LAB[(y * W + x) * 3 + c];
+        for (let i = 0; i < 6; i++) { bb[i] += f[i] * v; for (let j = 0; j < 6; j++) A[i][j] += f[i] * f[j]; }
+      }
+      for (let i = 0; i < 6; i++) A[i][i] += 1e-6;
+      coef[c] = chSolve(A, bb);
+    }
+    const res = new Float32Array(ns);
+    for (let s = 0; s < ns; s++) {
+      const x = S[s * 2], y = S[s * 2 + 1], f = feat(x, y); let e = 0;
+      for (let c = 0; c < 3; c++) { let m = 0; for (let i = 0; i < 6; i++) m += coef[c][i] * f[i]; const d = LAB[(y * W + x) * 3 + c] - m; e += d * d; }
+      res[s] = Math.sqrt(e);
+    }
+    const med = Float32Array.from(res).sort()[ns >> 1];
+    for (let s = 0; s < ns; s++) use[s] = res[s] < Math.max(0.01, med * 3) ? 1 : 0;
+  }
+  const dL = new Float32Array(N), dC = new Float32Array(N), grad = new Float32Array(N);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const f = feat(x, y), i = y * W + x;
+    if (LAB[i * 3] < 0) { dL[i] = 0; dC[i] = 0; continue; }
+    const m = [0, 0, 0];
+    for (let c = 0; c < 3; c++) for (let j = 0; j < 6; j++) m[c] += coef[c][j] * f[j];
+    dL[i] = LAB[i * 3] - m[0];
+    dC[i] = Math.hypot(LAB[i * 3 + 1] - m[1], LAB[i * 3 + 2] - m[2]);
+  }
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x;
+    grad[i] = Math.hypot(LAB[(i + 1) * 3] - LAB[(i - 1) * 3], LAB[(i + W) * 3] - LAB[(i - W) * 3]);
+  }
+  const T = tol;
+  const bgLike = i => Math.hypot(dL[i] * 0.8, dC[i]) < T;
+  const shadowLike = i => dL[i] < 0 && dL[i] > -0.32 && dC[i] < T * 0.55 && grad[i] < 0.03;
+  const bgStrict = i => Math.hypot(dL[i], dC[i]) < T * 0.35 && grad[i] < 0.02;
+  const bg = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+  const seed = i => { if (!bg[i] && bgLike(i)) { bg[i] = 1; q[qt++] = i; } };
+  for (let x = 0; x < W; x++) { seed(x); seed((H - 1) * W + x); }
+  for (let y = 0; y < H; y++) { seed(y * W); seed(y * W + W - 1); }
+  while (qh < qt) {
+    const i = q[qh++], x = i % W, y = (i / W) | 0;
+    const go = j => { if (!bg[j] && (bgLike(j) || shadowLike(j))) { bg[j] = 1; q[qt++] = j; } };
+    if (x > 0) go(i - 1); if (x < W - 1) go(i + 1); if (y > 0) go(i - W); if (y < H - 1) go(i + W);
+  }
+  // замкнутые островки фона (между рукой и телом): только крупные, ровные и очень похожие на фон
+  const seen = new Uint8Array(N), minHole = N * 0.0004;
+  for (let s = 0; s < N; s++) {
+    if (bg[s] || seen[s] || !bgStrict(s)) continue;
+    qh = qt = 0; q[qt++] = s; seen[s] = 1;
+    while (qh < qt) {
+      const i = q[qh++], x = i % W, y = (i / W) | 0;
+      const go = j => { if (!seen[j] && !bg[j] && bgStrict(j)) { seen[j] = 1; q[qt++] = j; } };
+      if (x > 0) go(i - 1); if (x < W - 1) go(i + 1); if (y > 0) go(i - W); if (y < H - 1) go(i + W);
+    }
+    if (qt > minHole) for (let t = 0; t < qt; t++) bg[q[t]] = 1;
+  }
+  const mask = new Uint8Array(N); for (let i = 0; i < N; i++) mask[i] = bg[i] ? 0 : 1;
+  chMorph(mask, W, H, 'open'); chMorph(mask, W, H, 'close');
+  const figs = chFigures(mask, W, H);
+  return { W, H, px, mask, figs: figs.list, lab: figs.lab, kc: {} };
+}
+function chMorph(m, W, H, kind) {
+  const er = (src, val) => { const o = new Uint8Array(src); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (src[i] === val) continue; if (src[i - 1] === val || src[i + 1] === val || src[i - W] === val || src[i + W] === val) o[i] = val; } return o; };
+  m.set(kind === 'open' ? er(er(m, 0), 1) : er(er(m, 1), 0));
+}
+// связные фигуры: крупные — виды персонажа, мелкие обрывки (стебель, кончик уха) прилепляются к ближайшей
+function chFigures(mask, W, H) {
+  const N = W * H, lab = new Int32Array(N).fill(-1), q = new Int32Array(N), comps = [];
+  for (let s = 0; s < N; s++) {
+    if (!mask[s] || lab[s] >= 0) continue;
+    let qh = 0, qt = 0; q[qt++] = s; lab[s] = comps.length;
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    while (qh < qt) {
+      const i = q[qh++], x = i % W, y = (i / W) | 0;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+        const xx = x + k, yy = y + j; if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const n = yy * W + xx; if (mask[n] && lab[n] < 0) { lab[n] = comps.length; q[qt++] = n; }
+      }
+    }
+    comps.push({ id: comps.length, area: qt, x0, y0, x1: x1 + 1, y1: y1 + 1 });
+  }
+  if (!comps.length) return { list: [], lab };
+  const big = Math.max(...comps.map(c => c.area));
+  const list = comps.filter(c => c.area >= big * 0.12).map(c => ({ ...c, ids: [c.id] }));
+  for (const c of comps) {
+    if (c.area >= big * 0.12 || c.area < 12) continue;
+    const cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2;
+    let best = null, bd = Infinity;
+    for (const f of list) { const d = Math.hypot(Math.max(f.x0 - cx, 0, cx - f.x1), Math.max(f.y0 - cy, 0, cy - f.y1)); if (d < bd) { bd = d; best = f; } }
+    if (best && bd < (best.y1 - best.y0) * 0.06) { best.ids.push(c.id); best.x0 = Math.min(best.x0, c.x0); best.y0 = Math.min(best.y0, c.y0); best.x1 = Math.max(best.x1, c.x1); best.y1 = Math.max(best.y1, c.y1); }
+  }
+  list.sort((a, b) => a.x0 - b.x0);
+  return { list: list.slice(0, 12), lab };
+}
+
+/* --- 2. упрощение: Кувахара только по пикселям фигуры; таблицы сумм дают среднее и разброс квадранта за O(1) --- */
+function chKuwahara(cut, r) {
+  if (cut.kc[r]) return cut.kc[r];
+  const { px, mask, W, H } = cut, W1 = W + 1, sz = W1 * (H + 1);
+  const Sr = new Float64Array(sz), Sg = new Float64Array(sz), Sb = new Float64Array(sz), Sl = new Float64Array(sz), Sn = new Float64Array(sz);
+  for (let y = 0; y < H; y++) {
+    let ar = 0, ag = 0, ab = 0, al = 0, an = 0;
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (mask[i]) { const R = px[i * 4], G = px[i * 4 + 1], B = px[i * 4 + 2], L = 0.299 * R + 0.587 * G + 0.114 * B; ar += R; ag += G; ab += B; al += L * L; an++; }
+      const o = (y + 1) * W1 + x + 1, u = y * W1 + x + 1;
+      Sr[o] = Sr[u] + ar; Sg[o] = Sg[u] + ag; Sb[o] = Sb[u] + ab; Sl[o] = Sl[u] + al; Sn[o] = Sn[u] + an;
+    }
+  }
+  const box = (T, x0, y0, x1, y1) => T[y1 * W1 + x1] - T[y0 * W1 + x1] - T[y1 * W1 + x0] + T[y0 * W1 + x0];
+  const out = new Float32Array(W * H * 3), need = (r + 1) * (r + 1) * 0.4;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (!mask[i]) continue;
+    let bv = Infinity, br = px[i * 4], bg = px[i * 4 + 1], bb = px[i * 4 + 2];
+    for (let qd = 0; qd < 4; qd++) {
+      const x0 = clamp(qd & 1 ? x : x - r, 0, W), x1 = clamp(qd & 1 ? x + r + 1 : x + 1, 0, W);
+      const y0 = clamp(qd & 2 ? y : y - r, 0, H), y1 = clamp(qd & 2 ? y + r + 1 : y + 1, 0, H);
+      const n = box(Sn, x0, y0, x1, y1); if (n < need) continue;
+      const mr = box(Sr, x0, y0, x1, y1) / n, mg = box(Sg, x0, y0, x1, y1) / n, mb = box(Sb, x0, y0, x1, y1) / n;
+      const ml = 0.299 * mr + 0.587 * mg + 0.114 * mb, v = box(Sl, x0, y0, x1, y1) / n - ml * ml;
+      if (v < bv) { bv = v; br = mr; bg = mg; bb = mb; }
+    }
+    out[i * 3] = br; out[i * 3 + 1] = bg; out[i * 3 + 2] = bb;
+  }
+  const keys = Object.keys(cut.kc); if (keys.length > 2) delete cut.kc[keys[0]];
+  return (cut.kc[r] = out);
+}
+/* палитра в OKLab: оттенок весит больше яркости (иначе бледно-зелёное кончится бежевым);
+   старт — самые далёкие друг от друга точки, потом k-средних */
+function chPalLab(S3, cnt, n, cw) {
+  const L = new Float32Array(cnt * 3);
+  for (let k = 0; k < cnt; k++) { oklab(S3[k * 3] | 0, S3[k * 3 + 1] | 0, S3[k * 3 + 2] | 0, L, k * 3); L[k * 3 + 1] *= cw; L[k * 3 + 2] *= cw; }
+  n = Math.min(n, cnt);
+  const C = new Float32Array(n * 3), md = new Float32Array(cnt).fill(Infinity);
+  const d2 = (a, j) => { const x = L[a * 3] - C[j * 3], y = L[a * 3 + 1] - C[j * 3 + 1], z = L[a * 3 + 2] - C[j * 3 + 2]; return x * x + y * y + z * z; };
+  const m0 = [0, 0, 0]; for (let k = 0; k < cnt; k++) for (let c = 0; c < 3; c++) m0[c] += L[k * 3 + c] / cnt;
+  let best = 0, bd = Infinity;
+  for (let k = 0; k < cnt; k++) { const x = L[k * 3] - m0[0], y = L[k * 3 + 1] - m0[1], z = L[k * 3 + 2] - m0[2], d = x * x + y * y + z * z; if (d < bd) { bd = d; best = k; } }
+  C.set(L.subarray(best * 3, best * 3 + 3), 0);
+  for (let j = 1; j < n; j++) {
+    let bi = 0, bv = -1;
+    for (let k = 0; k < cnt; k++) { const d = d2(k, j - 1); if (d < md[k]) md[k] = d; if (md[k] > bv) { bv = md[k]; bi = k; } }
+    C.set(L.subarray(bi * 3, bi * 3 + 3), j * 3);
+  }
+  const asg = new Int16Array(cnt);
+  for (let it = 0; it < 12; it++) {
+    const acc = new Float64Array(n * 4);
+    for (let k = 0; k < cnt; k++) { let b = 0, bb = Infinity; for (let j = 0; j < n; j++) { const d = d2(k, j); if (d < bb) { bb = d; b = j; } } asg[k] = b; const a = b * 4; acc[a] += L[k * 3]; acc[a + 1] += L[k * 3 + 1]; acc[a + 2] += L[k * 3 + 2]; acc[a + 3]++; }
+    for (let j = 0; j < n; j++) if (acc[j * 4 + 3]) for (let c = 0; c < 3; c++) C[j * 3 + c] = acc[j * 4 + c] / acc[j * 4 + 3];
+  }
+  const acc = new Float64Array(n * 4);
+  for (let k = 0; k < cnt; k++) { const a = asg[k] * 4; acc[a] += S3[k * 3]; acc[a + 1] += S3[k * 3 + 1]; acc[a + 2] += S3[k * 3 + 2]; acc[a + 3]++; }
+  const out = [];
+  for (let j = 0; j < n; j++) if (acc[j * 4 + 3] >= Math.max(2, cnt * 0.002)) out.push([0, 1, 2].map(c => Math.round(acc[j * 4 + c] / acc[j * 4 + 3])));
+  return out.length ? out : [[128, 128, 128]];
+}
+/* --- 3. пикселизация выбранных фигур одним масштабом и одной палитрой.
+   o.part — какая доля фигуры сверху (голова, по пояс); o.box — во что вписать (для монетки), иначе высота o.height --- */
+function chPixel(cut, figIdx, o) {
+  const { W, H, px, lab } = cut;
+  const parts = figIdx.map(k => {
+    const fg = cut.figs[k], ph = (fg.y1 - fg.y0) * (o.part || 1);
+    return { fg, ids: new Set(fg.ids), x0: fg.x0, x1: fg.x1, y0: fg.y0, y1: Math.round(fg.y0 + ph) };
+  });
+  const maxH = Math.max(...parts.map(p => p.y1 - p.y0)), maxW = Math.max(...parts.map(p => p.x1 - p.x0));
+  const f = Math.max(1, o.box ? Math.max(maxH / o.box.h, maxW / o.box.w) : maxH / o.height);
+  const simp = o.simplify;
+  const sm = simp > 0.01 ? chKuwahara(cut, clamp(Math.round(f * 0.3 * simp), 1, 12)) : null;
+  const sat = o.sat, con = 1.1, N = W * H;
+  const inFig = new Int16Array(N).fill(-1);
+  parts.forEach((p, k) => { for (let y = p.y0; y < p.y1; y++) for (let x = p.x0; x < p.x1; x++) { const q = y * W + x; if (cut.mask[q] && p.ids.has(lab[q])) inFig[q] = k; } });
+  // цвет с поправкой: сочнее и чуть контрастнее фото
+  const col = new Float32Array(N * 3);
+  for (let q = 0; q < N; q++) {
+    if (inFig[q] < 0) continue;
+    let r = sm ? sm[q * 3] : px[q * 4], g = sm ? sm[q * 3 + 1] : px[q * 4 + 1], b = sm ? sm[q * 3 + 2] : px[q * 4 + 2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * b;
+    r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat;
+    col[q * 3] = clamp(128 + (r - 128) * con, 0, 255); col[q * 3 + 1] = clamp(128 + (g - 128) * con, 0, 255); col[q * 3 + 2] = clamp(128 + (b - 128) * con, 0, 255);
+  }
+  // полоса у края силуэта: блики и смесь с фоном — в голосовании не участвует
+  const inner = new Uint8Array(N); for (let q = 0; q < N; q++) inner[q] = inFig[q] >= 0 ? 1 : 0;
+  for (let e = 0, er = Math.max(1, Math.round(f * o.rim)); e < er; e++) {
+    const t = new Uint8Array(inner);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const q = y * W + x; if (inner[q] && (!inner[q - 1] || !inner[q + 1] || !inner[q - W] || !inner[q + W])) t[q] = 0; }
+    inner.set(t);
+  }
+  let fgN = 0; for (let q = 0; q < N; q++) if (inner[q]) fgN++;
+  const useAll = fgN < 50;   // тонкая фигура целиком «край» — берём всё
+  const step = Math.max(1, Math.floor((useAll ? N : fgN) / 30000)), smp = [];
+  for (let q = 0, c = 0; q < N; q++) if (inFig[q] >= 0 && (useAll || inner[q]) && (c++ % step) === 0) smp.push(col[q * 3], col[q * 3 + 1], col[q * 3 + 2]);
+  if (!smp.length) return null;
+  const S3 = Float32Array.from(smp), cnt = smp.length / 3, cw = 2;
+  const pal = chPalLab(S3, cnt, o.colors, cw);
+  const t = new Float32Array(3), P = new Float32Array(pal.length * 3), cache = new Int16Array(262144).fill(-1), CW = cw * cw;
+  pal.forEach((c, i) => oklab(c[0], c[1], c[2], P, i * 3));
+  const near = (r, g, b) => {
+    r = clamp(r | 0, 0, 255); g = clamp(g | 0, 0, 255); b = clamp(b | 0, 0, 255);
+    const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2); if (cache[key] >= 0) return cache[key];
+    oklab(r, g, b, t, 0); let bi = 0, bd = Infinity;
+    for (let i = 0; i < pal.length; i++) { const x = t[0] - P[i * 3], y = t[1] - P[i * 3 + 1], z = t[2] - P[i * 3 + 2], d = x * x + (y * y + z * z) * CW; if (d < bd) { bd = d; bi = i; } }
+    return (cache[key] = bi);
+  };
+  const pidx = new Int16Array(N).fill(-1);
+  for (let q = 0; q < N; q++) if (inFig[q] >= 0) pidx[q] = near(col[q * 3], col[q * 3 + 1], col[q * 3 + 2]);
+  const votes = new Float32Array(pal.length), sprites = [];
+  parts.forEach((p, k) => {
+    const sw = Math.ceil((p.x1 - p.x0) / f) + 2, sh = Math.ceil((p.y1 - p.y0) / f) + 2;
+    const gx0 = (p.x0 + p.x1) / 2 - sw * f / 2, gy0 = p.y1 - (sh - 1) * f;
+    const idx = new Int16Array(sw * sh).fill(-1);
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+      const sx0 = Math.floor(gx0 + i * f), sx1 = Math.max(sx0 + 1, Math.floor(gx0 + (i + 1) * f)), sy0 = Math.floor(gy0 + j * f), sy1 = Math.max(sy0 + 1, Math.floor(gy0 + (j + 1) * f));
+      const cxm = (sx0 + sx1 - 1) / 2, cym = (sy0 + sy1 - 1) / 2, rr = Math.max(1, (sx1 - sx0) / 2);
+      let n = 0, tot = 0, ni = 0; votes.fill(0);
+      for (let y = sy0; y < sy1; y++) for (let x = sx0; x < sx1; x++) {
+        tot++; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        const q = y * W + x; if (inFig[q] !== k) continue;
+        n++;
+        if (!useAll && !inner[q]) continue;
+        ni++; votes[pidx[q]] += 1.5 - Math.min(1, Math.hypot(x - cxm, y - cym) / (rr * 1.42));
+      }
+      if (!tot || n / tot < 0.45) continue;
+      if (!ni) { idx[j * sw + i] = -2; continue; }   // только кромка: цвет возьмём у соседей
+      let bi = 0, bv = -1; for (let c = 0; c < pal.length; c++) if (votes[c] > bv) { bv = votes[c]; bi = c; }
+      idx[j * sw + i] = bi;
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      const o2 = Int16Array.from(idx), cn = new Int16Array(pal.length); let left = 0;
+      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+        const q = y * sw + x; if (idx[q] !== -2) continue; cn.fill(0); let any = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue; const v = idx[yy * sw + xx]; if (v >= 0) { cn[v] += dx && dy ? 1 : 2; any = 1; } }
+        if (any) { let bi = 0, bv = -1; for (let c = 0; c < pal.length; c++) if (cn[c] > bv) { bv = cn[c]; bi = c; } o2[q] = bi; } else left++;
+      }
+      idx.set(o2); if (!left) break;
+    }
+    for (let q = 0; q < idx.length; q++) if (idx[q] === -2) idx[q] = -1;
+    const s = { w: sw, h: sh, idx };
+    chClean(s, pal.length);
+    sprites.push(s);
+  });
+  if (o.outline && o.outline !== 'none') {
+    let dark = 0, dl = Infinity; pal.forEach((c, i) => { const l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; if (l < dl) { dl = l; dark = i; } });
+    const shade = pal.map((c, i) => {
+      if (o.outline === 'dark') return dark;
+      const tg = c.map(v => v * 0.38); let bi = dark, bd = Infinity;
+      pal.forEach((d, j) => { const e = dist(tg[0], tg[1], tg[2], d[0], d[1], d[2]); if (e < bd && j !== i) { bd = e; bi = j; } });
+      return bi;
+    });
+    for (const s of sprites) {
+      const { w, h, idx } = s, o2 = Int16Array.from(idx);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const q = y * w + x; if (idx[q] >= 0) continue;
+        let nb = -1;
+        for (const [dx, dy] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && idx[yy * w + xx] >= 0) { nb = idx[yy * w + xx]; break; } }
+        if (nb >= 0) o2[q] = shade[nb];
+      }
+      s.idx = o2;
+    }
+  }
+  return { sprites: sprites.map(s => rTrim(chRGBA(s, pal))), pal, f };
+}
+// чистка: торчащие одиночки, дырки в силуэте, одиночные пиксели цвета
+function chClean(s, n) {
+  const { w, h } = s; let idx = s.idx;
+  for (let pass = 0; pass < 2; pass++) {
+    const o2 = Int16Array.from(idx), cnt = new Int16Array(n + 1);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const q = y * w + x, c = idx[q]; let same = 0, op = 0; cnt.fill(0);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        if (!i && !j) continue; const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const v = idx[yy * w + xx]; if (v === c) same++; if (v >= 0) { op++; cnt[v + 1]++; } else cnt[0]++;
+      }
+      if (c >= 0 && op <= 1) { o2[q] = -1; continue; }
+      if (c < 0 && op >= 7) { let bi = 0, bc = 0; for (let k = 1; k <= n; k++) if (cnt[k] > bc) { bc = cnt[k]; bi = k; } o2[q] = bi - 1; continue; }
+      if (c >= 0 && same === 0) { let bi = c + 1, bc = 0; for (let k = 1; k <= n; k++) if (cnt[k] > bc) { bc = cnt[k]; bi = k; } o2[q] = bi - 1; }
+    }
+    idx = o2;
+  }
+  s.idx = idx;
+}
+
+/* --- растр RGBA для кадров --- */
+function RB(w, h) { return { w, h, d: new Uint8ClampedArray(w * h * 4) }; }
+function chRGBA(s, pal) {
+  const b = RB(s.w, s.h);
+  for (let i = 0; i < s.w * s.h; i++) { const v = s.idx[i]; if (v < 0) continue; const c = pal[v]; b.d[i * 4] = c[0]; b.d[i * 4 + 1] = c[1]; b.d[i * 4 + 2] = c[2]; b.d[i * 4 + 3] = 255; }
+  return b;
+}
+function rTrim(b) {
+  let x0 = b.w, y0 = b.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.d[(y * b.w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return RB(1, 1);
+  const o = RB(x1 - x0 + 1, y1 - y0 + 1);
+  for (let y = 0; y < o.h; y++) o.d.set(b.d.subarray(((y + y0) * b.w + x0) * 4, ((y + y0) * b.w + x1 + 1) * 4), y * o.w * 4);
+  return o;
+}
+function rFlip(b) {
+  const o = RB(b.w, b.h);
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) { const s = (y * b.w + x) * 4, t = (y * b.w + b.w - 1 - x) * 4; for (let k = 0; k < 4; k++) o.d[t + k] = b.d[s + k]; }
+  return o;
+}
+function rPut(b, x, y, c, a) {
+  x = Math.round(x); y = Math.round(y);
+  if (x < 0 || y < 0 || x >= b.w || y >= b.h || !(a > 0)) return;
+  const o = (y * b.w + x) * 4, d = b.d;
+  if (a >= 1) { d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; return; }
+  const da = d[o + 3] / 255, oa = a + da * (1 - a);
+  for (let k = 0; k < 3; k++) d[o + k] = (c[k] * a + d[o + k] * da * (1 - a)) / oa;
+  d[o + 3] = oa * 255;
+}
+const mixC = (c, t, k) => [c[0] + (t[0] - c[0]) * k, c[1] + (t[1] - c[1]) * k, c[2] + (t[2] - c[2]) * k];
+const WHITE = [255, 255, 255];
+/* спрайт b ставится серединой низа в точку (ax, ay): ay — первая строка под ногами.
+   sx, sy — масштаб ближайшим пикселем; m: { flash 0..1, fc цвет вспышки, alpha, sil — залить силуэт цветом, dim } */
+function rBlit(dst, b, ax, ay, sx = 1, sy = 1, m) {
+  const dw = Math.max(1, Math.round(b.w * sx)), dh = Math.max(1, Math.round(b.h * sy));
+  const x0 = Math.round(ax - dw / 2), y0 = Math.round(ay) - dh;
+  for (let j = 0; j < dh; j++) {
+    const v = Math.min(b.h - 1, Math.floor((j + 0.5) * b.h / dh));
+    for (let i = 0; i < dw; i++) {
+      const u = Math.min(b.w - 1, Math.floor((i + 0.5) * b.w / dw)), o = (v * b.w + u) * 4, a = b.d[o + 3];
+      if (!a) continue;
+      let c = [b.d[o], b.d[o + 1], b.d[o + 2]];
+      if (m) {
+        if (m.sil) c = m.sil;
+        else { if (m.flash) c = mixC(c, m.fc || WHITE, m.flash); if (m.dim) c = mixC(c, [0, 0, 0], m.dim); }
+      }
+      rPut(dst, x0 + i, y0 + j, c, (a / 255) * (m && m.alpha != null ? m.alpha : 1));
+    }
+  }
+}
+// ореол: пиксели вокруг силуэта на расстоянии до rad (ромбом), рисуется под спрайтом
+function rGlow(dst, b, ax, ay, col, rad, alpha) {
+  const pad = rad, w = b.w + pad * 2, h = b.h + pad * 2, m = new Uint8Array(w * h);
+  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.d[(y * b.w + x) * 4 + 3]) m[(y + pad) * w + x + pad] = 1;
+  let cur = m;
+  for (let r = 0; r < rad; r++) {
+    const nx = new Uint8Array(cur);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (cur[i]) continue; if ((x > 0 && cur[i - 1]) || (x < w - 1 && cur[i + 1]) || (y > 0 && cur[i - w]) || (y < h - 1 && cur[i + w])) nx[i] = r + 2; }
+    cur = nx;
+  }
+  const x0 = Math.round(ax - b.w / 2) - pad, y0 = Math.round(ay) - b.h - pad;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = cur[y * w + x]; if (v > 1) rPut(dst, x0 + x, y0 + y, col, alpha * (v === 2 ? 1 : 0.55)); }
+}
+function rEllipse(b, cx, cy, rx, ry, col, a, ring) {
+  for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
+    const d = Math.hypot((x - cx) / Math.max(0.5, rx), (y - cy) / Math.max(0.5, ry));
+    if (d <= 1 && (!ring || d > 1 - Math.max(1.2 / Math.max(1, rx), 1.2 / Math.max(1, ry)))) rPut(b, x, y, col, a);
+  }
+}
+// искра: точка, крестик или звезда (size 1…3)
+function rSpark(b, x, y, col, size, a = 1) {
+  x = Math.round(x); y = Math.round(y);
+  rPut(b, x, y, size >= 2 ? WHITE : col, a);
+  for (let s = 1; s < size; s++) { const k = a * (s === size - 1 && size > 2 ? 0.75 : 1); rPut(b, x + s, y, col, k); rPut(b, x - s, y, col, k); rPut(b, x, y + s, col, k); rPut(b, x, y - s, col, k); }
+  if (size >= 3) { rPut(b, x + 1, y + 1, col, a * 0.5); rPut(b, x - 1, y - 1, col, a * 0.5); rPut(b, x + 1, y - 1, col, a * 0.5); rPut(b, x - 1, y + 1, col, a * 0.5); }
+}
+function rText(b, str, x, y, col, sh) {
+  let cx = Math.round(x);
+  for (const ch of String(str).toUpperCase()) {
+    const g = glyph(ch);
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '#') { if (sh) rPut(b, cx + c + 1, y + r + 1, sh, 1); }
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (g[r][c] === '#') rPut(b, cx + c, y + r, col, 1);
+    cx += 6;
+  }
+}
+function rDark(b) { let best = [0, 0, 0], bl = 1e9; for (let i = 0; i < b.w * b.h; i++) if (b.d[i * 4 + 3]) { const l = b.d[i * 4] * 0.3 + b.d[i * 4 + 1] * 0.59 + b.d[i * 4 + 2] * 0.11; if (l < bl) { bl = l; best = [b.d[i * 4], b.d[i * 4 + 1], b.d[i * 4 + 2]]; } } return best; }
+// убрать k строк на высоте row (туловище «оседает» на вдохе)
+function rDrop(b, row, k) {
+  const o = RB(b.w, b.h);
+  for (let y = 0; y < b.h; y++) {
+    if (y >= row) { o.d.set(b.d.subarray(y * b.w * 4, (y + 1) * b.w * 4), y * b.w * 4); continue; }
+    const ty = y + k; if (ty >= row) continue;
+    o.d.set(b.d.subarray(y * b.w * 4, (y + 1) * b.w * 4), ty * b.w * 4);
+  }
+  // строки, ушедшие под линию, занимают место выброшенных
+  for (let y = row - k; y < row; y++) { const sy = y - k; if (sy >= 0) o.d.set(b.d.subarray(sy * b.w * 4, (sy + 1) * b.w * 4), y * b.w * 4); }
+  return o;
+}
+
+/* --- 4. анимации персонажа --- */
+function heroSet(spr, o, name) {
+  const w = spr.w, h = spr.h, P = clamp(o.power, 0.3, 2), Pc = Math.min(P, 1.6), u = Math.max(1, Math.round(h / 48));
+  const lab = o.label ? 10 : 2;
+  const padX = Math.max(5, Math.ceil(w * 0.35)), top = Math.ceil(h * 0.5) + lab, bot = 3;
+  const FW = w + padX * 2, FH = h + top + bot, cx = FW / 2, base = FH - bot;
+  const fx = rgbOf(o.fx), R = rng(3011), frames = [];
+  const shadow = (b, lift) => { if (o.shadow) { const k = 1 - Math.min(0.6, lift / Math.max(1, h * 0.7)); rEllipse(b, cx - 0.5, base - 0.5, Math.max(2, w * 0.42 * k), Math.max(1, (1 + h / 64) * k), [0, 0, 0], 0.3); } };
+  const fr = () => RB(FW, FH);
+  if (name === 'idle') {
+    const waist = Math.round(h * 0.55), k = Math.max(1, Math.round(h / 64 * P));
+    const low = rDrop(spr, waist, k);
+    for (const s of [0, 1, 1, 0]) { const b = fr(); shadow(b, 0); rBlit(b, s ? low : spr, cx, base); frames.push(b); }
+  } else if (name === 'jump') {
+    const J = Math.min(top - lab - 1, Math.round(h * 0.42 * P));
+    const st = [[0, 1, 1], [0, 1 + 0.1 * Pc, 1 - 0.12 * Pc], [0.2, 1 - 0.06 * Pc, 1 + 0.1 * Pc], [0.6, 1, 1.04], [0.88, 1, 1], [1, 1, 1], [0.88, 1, 1], [0.6, 1, 1.03],
+      [0, 1 + 0.12 * Pc, 1 - 0.14 * Pc], [0, 1 + 0.04 * Pc, 1 - 0.05 * Pc], [0, 1, 1]];
+    st.forEach(([l, sx, sy], i) => {
+      const b = fr(), lift = Math.round(l * J); shadow(b, lift);
+      rBlit(b, spr, cx, base - lift, sx, sy);
+      if (i >= 8) {   // пыль при приземлении
+        const t = i - 8, gray = [222, 216, 202];
+        for (const sgn of [-1, 1]) for (let p = 0; p < 2; p++) {
+          const x = cx + sgn * (w * 0.32 + t * 2 * u + p * 2 * u), y = base - 1 - t * 0.7 * u - p * u;
+          rSpark(b, x, y, gray, t < 2 ? 2 : 1, t < 2 ? 0.9 : 0.5);
+        }
+      }
+      frames.push(b);
+    });
+  } else if (name === 'levelup') {
+    const hop = [0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].map(v => v * Math.max(1, Math.round(h / 40 * P)));
+    const parts = Array.from({ length: 12 }, (_, i) => ({ s: 3 + (i % 8), x: cx + (R() - 0.5) * w * 1.15, y: base - 2 - R() * h * 0.35, v: (1.4 + R() * 1.6) * Math.max(1, h / 64), sz: i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1, c: i % 2 ? fx : WHITE }));
+    const txt = textW('LV UP', 1) <= FW - 2 ? 'LV UP' : 'UP';
+    for (let k = 0; k < 16; k++) {
+      const b = fr(), lift = hop[k]; shadow(b, lift);
+      if (k < 6) { const rx = w * 0.22 + k * w * 0.13; rEllipse(b, cx - 0.5, base - 0.5, rx, Math.max(1, rx * 0.28), fx, 1 - k / 6, true); }
+      if (k >= 5 && k <= 13) rGlow(b, spr, cx, base - lift, fx, k % 2 ? 1 : 2, k < 10 ? 0.95 : 0.55);
+      const m = k === 2 || k === 4 ? { flash: 0.8 } : k >= 5 && k <= 9 ? { flash: 0.22, fc: fx } : null;
+      rBlit(b, spr, cx, base - lift, 1, 1, m);
+      for (const p of parts) { const t = k - p.s; if (t < 0 || t > 7) continue; rSpark(b, p.x, p.y - t * p.v, p.c, t > 5 ? 1 : p.sz, t > 5 ? 0.6 : 1); }
+      if (o.label && k >= 6) { const ty = Math.max(0, base - h - 10 - Math.min(3, (k - 6) >> 1)); rText(b, txt, cx - textW(txt, 1) / 2, ty, fx, rDark(spr)); }
+      frames.push(b);
+    }
+  } else if (name === 'hit') {
+    const s = Math.max(1, Math.round(w / 28 * P)), offs = [-2, -3, -2, -1, -1, 0];
+    const mods = [{ flash: 1 }, { flash: 0.55, fc: [255, 48, 48] }, null, { flash: 1 }, null, null];
+    offs.forEach((dx, i) => {
+      const b = fr(); shadow(b, 0); rBlit(b, spr, cx + dx * s, base, 1, 1, mods[i]);
+      if (i < 2) { const hx = cx + w * 0.5 + 1, hy = base - h * 0.62; for (let r = 1; r <= 2 + i; r++) for (const [ax, ay] of [[1, 0], [0.7, -0.7], [0.7, 0.7], [0, -1], [0, 1]]) rPut(b, hx + ax * r * u, hy + ay * r * u, r === 1 ? WHITE : [255, 220, 90], 1); }
+      frames.push(b);
+    });
+  } else if (name === 'death') {
+    for (let k = 0; k < 14; k++) {
+      const b = fr();
+      if (k < 4) { shadow(b, 0); rBlit(b, spr, cx, base, 1, 1, k % 2 ? null : { flash: 1 }); frames.push(b); continue; }
+      const p = (k - 3) / 10, x0 = Math.round(cx - w / 2), y0 = base - h;
+      if (p < 0.6) shadow(b, h * p);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const o4 = (y * w + x) * 4; if (!spr.d[o4 + 3]) continue;
+        const th = 0.62 * hash2(x, y, 77) + 0.38 * (y / h), c = [spr.d[o4], spr.d[o4 + 1], spr.d[o4 + 2]];
+        if (th > p) rPut(b, x0 + x, y0 + y, c, 1);
+        else if (th > p - 0.16) { const e = (p - th) / 0.16; rPut(b, x0 + x + Math.round((hash2(x, y, 5) - 0.5) * 3 * e), y0 + y - Math.round(e * h * 0.25), mixC(c, WHITE, 0.5 + e * 0.5), 1 - e); }
+      }
+      frames.push(b);
+    }
+  }
+  return { FW, FH, frames, pivot: { x: Math.round(cx), y: base } };
+}
+
+/* --- монетка --- */
+function coinFace(chr, o, metal, glow) {
+  const D = o.coin, M = METAL[metal].map(rgbOf), c = (D - 1) / 2, R = D / 2, rimW = Math.max(2, Math.round(D / 11)), Ri = R - rimW;
+  const b = RB(D, D), field = new Uint8Array(D * D);
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+    const dx = x - c, dy = y - c, d = Math.hypot(dx, dy); if (d >= R - 0.05) continue;
+    const n = d < 0.01 ? 0 : (-dx - dy) / (d * Math.SQRT2);   // к свету (сверху слева) +1
+    let col;
+    if (d >= R - 1.05) col = M[0];
+    else if (d >= Ri) { const t = (n + 1) / 2; col = M[t > 0.82 ? 4 : t > 0.55 ? 3 : t > 0.28 ? 2 : 1]; }
+    else if (d >= Ri - 1) col = n > 0.25 ? M[1] : n < -0.25 ? M[3] : M[2];
+    else { col = M[2]; field[y * D + x] = 1; if (d > Ri - 3.2 && n < -0.3) col = mixC(M[2], M[1], d > Ri - 2 ? 0.55 : 0.3); }
+    rPut(b, x, y, col, 1);
+  }
+  if (chr) {
+    const full = o.part === 'full', ax = D / 2, ay = full ? Math.round(c + chr.h / 2 + 0.5) : Math.round(c + Ri);
+    const x0 = Math.round(ax - chr.w / 2), y0 = ay - chr.h;
+    const lay = (dx, dy, fn) => { for (let y = 0; y < chr.h; y++) for (let x = 0; x < chr.w; x++) { const o4 = (y * chr.w + x) * 4; if (!chr.d[o4 + 3]) continue; const X = x0 + x + dx, Y = y0 + y + dy; if (X < 0 || Y < 0 || X >= D || Y >= D || !field[Y * D + X]) continue; fn(X, Y, [chr.d[o4], chr.d[o4 + 1], chr.d[o4 + 2]]); } };
+    if (glow) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0], [0, -2], [0, 2]]) lay(dx, dy, (X, Y) => rPut(b, X, Y, glow, Math.abs(dx) + Math.abs(dy) > 1 ? 0.5 : 0.95));
+    lay(1, 1, (X, Y) => rPut(b, X, Y, M[0], 0.85));              // тень рельефа
+    if (o.relief === 'mono') {
+      lay(-1, -1, (X, Y) => rPut(b, X, Y, M[4], 0.9));            // блик кромки
+      lay(0, 0, (X, Y, cc) => { const l = (0.299 * cc[0] + 0.587 * cc[1] + 0.114 * cc[2]) / 255; rPut(b, X, Y, M[l < 0.2 ? 1 : l < 0.45 ? 2 : l < 0.7 ? 3 : 4], 1); });
+    } else lay(0, 0, (X, Y, cc) => rPut(b, X, Y, cc, 1));
+  }
+  return b;
+}
+/* монетка под углом th вокруг вертикальной оси: лицо сжимается по ширине (|cos|), ребро — тот же эллипс,
+   сдвинутый в сторону поворота на толщину·|sin|, с рифлением */
+function coinDraw(dst, front, back, th, cx, cy, sc, M, m) {
+  const D = front.w, cs = Math.cos(th), sn = Math.sin(th);
+  const fh = Math.max(1, Math.round(D * sc)), fw = Math.max(1, Math.round(D * sc * Math.abs(cs)));
+  const T = Math.max(2, Math.round(D / 9 * sc)), ew = Math.round(T * Math.abs(sn)), dir = sn > 0 ? -1 : 1;
+  const face = cs >= 0 ? front : rFlip(back);
+  const x0 = Math.round(cx - (fw + ew) / 2) + (dir < 0 ? ew : 0), y0 = Math.round(cy - fh / 2);
+  const inside = (i, j) => { const u = (i + 0.5) / fw * 2 - 1, v = (j + 0.5) / fh * 2 - 1; return u * u + v * v <= 1.02; };
+  for (let s = ew; s >= 1; s--) for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) {
+    if (!inside(i, j)) continue;
+    const col = s === ew ? M[0] : (j + s) % 2 ? M[1] : M[2];
+    rPut(dst, x0 + i + s * dir, y0 + j, m && m.sil ? m.sil : col, m && m.alpha != null ? m.alpha : 1);
+  }
+  const dim = (1 - Math.abs(cs)) * 0.35;
+  for (let j = 0; j < fh; j++) {
+    const v = Math.min(D - 1, Math.floor((j + 0.5) * D / fh));
+    for (let i = 0; i < fw; i++) {
+      const uu = Math.min(D - 1, Math.floor((i + 0.5) * D / fw)), o4 = (v * D + uu) * 4; if (!face.d[o4 + 3]) continue;
+      let c = [face.d[o4], face.d[o4 + 1], face.d[o4 + 2]];
+      if (m && m.sil) c = m.sil; else { if (dim) c = mixC(c, [0, 0, 0], dim); if (m && m.flash) c = mixC(c, m.fc || WHITE, m.flash); }
+      rPut(dst, x0 + i, y0 + j, c, m && m.alpha != null ? m.alpha : 1);
+    }
+  }
+}
+function coinSet(front, back, o, name) {
+  const D = o.coin, M = METAL[o.metal].map(rgbOf), lab = o.label ? 10 : 0, u = Math.max(1, Math.round(D / 32));
+  const padX = Math.ceil(D * 0.3) + 2, top = Math.ceil(D * 0.95) + lab, bot = Math.ceil(D * 0.26) + 2;   // снизу — место под тень и кольцо левелапа
+  const FW = D + padX * 2, FH = D + top + bot, cx = FW / 2, cy = top + D / 2, base = top + D;
+  const fx = rgbOf(o.fx), R = rng(77), frames = [], P = clamp(o.power, 0.3, 2);
+  const fr = () => RB(FW, FH);
+  const shadow = (b, lift, w = 1) => { if (o.shadow) { const k = 1 - Math.min(0.65, lift / D); rEllipse(b, cx - 0.5, base + bot * 0.45, D * 0.36 * k * w, Math.max(1, D / 20) * k, [0, 0, 0], 0.28); } };
+  const F = coinFace(front, o, o.metal), B = back ? rFlip(coinFace(back, o, o.metal)) : F;   // отдельный вид сзади уже «как видно сзади» — двойное отражение его не портит
+  if (name === 'spin') {
+    for (let k = 0; k < 8; k++) { const b = fr(), th = k * Math.PI / 4; shadow(b, 0, Math.max(0.35, Math.abs(Math.cos(th)))); coinDraw(b, F, B, th, cx, cy, 1, M); frames.push(b); }
+  } else if (name === 'appear') {
+    const sc = [0.15, 0.35, 0.6, 0.9, 1.15, 1.08, 0.96, 1, 1, 1, 1, 1], flash = [0, 0, 0.8, 0.5, 0.2];
+    const stars = Array.from({ length: 4 }, (_, i) => ({ a: i * Math.PI / 2 + 0.6 + R() * 0.5, r: D * (0.55 + R() * 0.15), s: 4 + i }));
+    sc.forEach((s, k) => {
+      const b = fr(); shadow(b, 0, s);
+      coinDraw(b, F, B, k <= 6 ? Math.PI * (1 - k / 6) : 0, cx, cy, s, M, flash[k] ? { flash: flash[k] } : null);
+      for (const st of stars) { const t = k - st.s; if (t < 0 || t > 4) continue; rSpark(b, cx + Math.cos(st.a) * st.r, cy + Math.sin(st.a) * st.r, fx, [1, 2, 3, 2, 1][t]); }
+      frames.push(b);
+    });
+  } else if (name === 'shine') {
+    for (let k = 0; k < 12; k++) {
+      const b = fr(); shadow(b, 0); coinDraw(b, F, B, 0, cx, cy, 1, M);
+      if (k < 8) {
+        const p = -D * 0.5 + k * D * 2.2 / 7, x0 = Math.round(cx - D / 2), y0 = Math.round(cy - D / 2), hi = M[4];
+        for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) { const s = x + y - p; if (Math.abs(s) > 1.5 * u || !F.d[(y * D + x) * 4 + 3]) continue; rPut(b, x0 + x, y0 + y, hi, Math.abs(s) < 0.8 * u ? 0.85 : 0.45); }
+      }
+      if (k >= 6 && k <= 9) rSpark(b, cx + D * 0.34, cy - D * 0.34, M[4], [2, 3, 2, 1][k - 6]);
+      frames.push(b);
+    }
+  } else if (name === 'pickup') {
+    const L = Math.round(D * 0.9 * Math.min(1, P));
+    for (let k = 0; k < 12; k++) {
+      const b = fr(), t = Math.min(1, k / 8), lift = Math.round(L * (1 - (1 - t) * (1 - t)));
+      if (k < 9) { shadow(b, lift); coinDraw(b, F, B, k * Math.PI / 2.2, cx, cy - lift, k === 8 ? 0.85 : 1, M, k === 8 ? { flash: 0.6 } : null); }
+      else { const e = k - 8; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.3; rSpark(b, cx + Math.cos(a) * e * D * 0.14, cy - L + Math.sin(a) * e * D * 0.14, i % 2 ? fx : M[4], e < 3 ? 2 : 1, e < 3 ? 1 : 0.5); } }
+      if (o.label && k >= 3) { const ty = Math.max(0, Math.round(cy - lift - D / 2 - 9 - (k - 3) * 0.5)), al = k > 9 ? 0.5 : 1; if (al > 0.6) rText(b, '+1', cx - textW('+1', 1) / 2, ty, M[4], M[0]); }
+      frames.push(b);
+    }
+  } else if (name === 'levelup') {
+    const nm = METAL_NEXT[o.metal], N = METAL[nm].map(rgbOf);
+    const F2 = coinFace(front, o, nm), F2g = coinFace(front, o, nm, fx), Fg = coinFace(front, o, o.metal, fx);
+    const parts = Array.from({ length: 12 }, (_, i) => ({ s: 8 + (i % 6), x: cx + (R() - 0.5) * D * 1.3, y: cy + D * (0.1 + R() * 0.3), v: (1.2 + R() * 1.4) * u, sz: i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1, c: i % 2 ? fx : WHITE }));
+    const txt = textW('LV UP', 1) <= FW - 2 ? 'LV UP' : 'UP';
+    for (let k = 0; k < 18; k++) {
+      const b = fr(), bounce = [0, 1, 0, 0, 0, 0, 0, 0, 2, 3, 2, 1, 0, 0, 0, 0, 0, 0][k] * u, shake = k >= 3 && k <= 5 ? (k % 2 ? 1 : -1) * u : 0;
+      shadow(b, bounce);
+      if (k >= 3 && k <= 5) rEllipse(b, cx - 0.5, cy - 0.5, D / 2 + 1 + (k - 3) * u, D / 2 + 1 + (k - 3) * u, fx, 0.85, true);
+      if (k >= 8 && k <= 12) rEllipse(b, cx - 0.5, cy - 0.5, D / 2 + 2 + (k - 8) * 2 * u, D / 2 + 2 + (k - 8) * 2 * u, fx, 1 - (k - 8) / 5, true);
+      if (k < 6) coinDraw(b, k >= 3 ? Fg : F, F, 0, cx + shake, cy - bounce, 1, M);
+      else if (k < 8) coinDraw(b, F, F, 0, cx, cy, k === 7 ? 1.1 : 1, M, { sil: WHITE });
+      else coinDraw(b, k <= 11 ? F2g : F2, F2, 0, cx, cy - bounce, 1, N);
+      for (const p of parts) { const t = k - p.s; if (t < 0 || t > 6) continue; rSpark(b, p.x, p.y - t * p.v, p.c, t > 4 ? 1 : p.sz, t > 4 ? 0.6 : 1); }
+      if (o.label && k >= 9) rText(b, txt, cx - textW(txt, 1) / 2, Math.max(0, Math.round(cy - D / 2 - 11 - Math.min(4, (k - 9) >> 1))), N[3], N[0]);
+      frames.push(b);
+    }
+  }
+  return { FW, FH, frames, pivot: { x: Math.round(cx), y: Math.round(cy) } };
+}
+function chBuildSet(name) {
+  const o = CH.o;
+  let set;
+  if (CH.kind === 'coin') {
+    if (!CH.coinSpr) return null;
+    set = coinSet(CH.coinSpr.front, CH.coinSpr.back, o, name);
+  } else {
+    const s = CH.spr[CH.fig]; if (!s) return null;
+    set = heroSet(s, o, name);
+  }
+  if (o.flip) set.frames = set.frames.map(rFlip);
+  set.name = name; set.ms = Math.round(1000 / (CH_FPS[name] * clamp(o.speed, 0.25, 4)));
+  return set;
+}
+const rgbOf = h => { const c = parseColor(h) || [255, 255, 255]; return [c[0], c[1], c[2]]; };
+
+/* --- экран «Персонаж»: управление, превью, сохранение --- */
+const CWS = $('#charWs'), cwsCv = $('#cwsCv');
+let chDrawn = -1;
+let toastHome = null;
+function chStatus(t) { $('#cwsInfo').textContent = t || ''; }
+function chOpen() {
+  if (anim.on) stopPreview();
+  CWS.hidden = false; document.body.classList.add('cws-on');
+  if (!toastHome) toastHome = { p: toastEl.parentNode, n: toastEl.nextSibling };
+  $('#cwsStage').appendChild(toastEl);
+  chSyncUI(); paintRanges(CWS); chFit(); chDraw(true);
+  if (!CH.raf) CH.raf = requestAnimationFrame(chTick);
+  (CH.img ? $('#cwsBack') : $('#cwsEmpty .btn')).focus();
+}
+function chClose() {
+  CWS.hidden = true; document.body.classList.remove('cws-on');
+  if (toastHome) { toastHome.p.insertBefore(toastEl, toastHome.n); toastHome = null; }
+  if (CH.raf) { cancelAnimationFrame(CH.raf); CH.raf = 0; }
+  $('#tabChar').focus();
+}
+function chLoad(img, name) {
+  CH.img = img; CH.name = name || ''; CH.fig = 0; CH.o.back = -1; CH.cut = null; CH.coinSpr = null;
+  $('#cwsEmpty').hidden = true;
+  chRun('cut');
+}
+function chLoadFile(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => { URL.revokeObjectURL(url); chLoad(img, file.name); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(/hei[cf]/i.test(file.type + file.name) ? 'Этот браузер не открывает HEIC — выберите фото через «Медиатеку» (она отдаёт JPEG) или сохраните как JPEG.' : 'Не удалось открыть этот файл как картинку.', true); };
+  img.src = url;
+}
+function chFromStudio() {
+  if (!src) { toast('В студии нет картинки.', true); return; }
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  chLoad(c, ($('#srcName').textContent || '').split(' · ')[0]);
+}
+// level: 'cut' — заново вырезать; 'pix' — пикселизация; 'coin' — только монетка; 'anim' — только кадры
+function chRun(level) {
+  const job = ++CH.job;
+  clearTimeout(CH.tm);
+  if (level !== 'anim') { CWS.classList.add('busy'); chStatus('Считаю…'); }
+  CH.tm = setTimeout(() => {
+    if (job !== CH.job) return;
+    try {
+      if (level === 'cut' || (!CH.cut && CH.img)) { if (!CH.img) return; CH.cut = chCut(CH.img, CH.o.tol); level = 'pix'; }
+      if (!CH.cut) return;
+      if (level === 'pix') chPixelAll();
+      if ((level === 'pix' || level === 'coin') && CH.kind === 'coin') chCoinPixel();
+      if (level === 'coin' && CH.kind !== 'coin') CH.coinSpr = null;
+      chSetAnim();
+    } catch (e) { console.error(e); toast('Не получилось обработать картинку: ' + (e && e.message || e), true); }
+    finally { if (job === CH.job) CWS.classList.remove('busy'); }
+  }, level === 'anim' ? 0 : 40);
+}
+function chBase() { const o = CH.o; return { colors: o.colors, simplify: o.simplify, sat: o.sat, outline: o.outline, rim: o.rim }; }
+function chPixelAll() {
+  const cut = CH.cut, n = cut.figs.length;
+  CH.coinSpr = null;
+  if (!n) { CH.spr = []; CH.set = null; $('#cwsSrcInfo').textContent = 'Персонаж не найден: фон слишком похож на него. Подвиньте «Фон» влево или возьмите картинку на однотонном фоне.'; chViews(); return; }
+  CH.fig = clamp(CH.fig, 0, n - 1);
+  const r = chPixel(cut, [...Array(n).keys()], { ...chBase(), height: CH.o.height });
+  CH.spr = r ? r.sprites : []; CH.pal = r ? r.pal : [];
+  $('#cwsSrcInfo').textContent = (n > 1 ? `Найдено видов: ${n}. Выберите нужный под превью.` : 'Персонаж найден.') + ` Цветов: ${CH.pal.length}.`;
+  chViews();
+}
+function chCoinPixel() {
+  const o = CH.o, cut = CH.cut, n = cut.figs.length; if (!n) { CH.coinSpr = null; return; }
+  const D = o.coin, rimW = Math.max(2, Math.round(D / 11)), Di = D - 2 * rimW - 2;
+  const box = o.part === 'full' ? { w: Di * 0.62, h: Di * 0.86 } : { w: Di * 0.92, h: Di * (o.part === 'head' ? 0.78 : 0.9) };
+  const bk = o.back >= 0 && o.back < n && o.back !== CH.fig ? o.back : -1, ids = bk >= 0 ? [CH.fig, bk] : [CH.fig];
+  const r = chPixel(cut, ids, { ...chBase(), colors: Math.min(o.colors, 24), part: CH_PART[o.part], box });
+  CH.coinSpr = r ? { front: r.sprites[0], back: bk >= 0 ? r.sprites[1] : null } : null;
+}
+function chSetAnim() {
+  const list = CH_ANIMS[CH.kind];
+  if (!list.some(a => a[0] === CH.anim)) CH.anim = list[CH.kind === 'coin' ? 1 : 0][0];
+  CH.set = chBuildSet(CH.anim); CH.fi = 0; CH.acc = 0;
+  chAnimChips(); chFit(); chDraw(true);
+  const s = CH.set;
+  chStatus(s ? `${s.frames.length} кадров · ${s.FW}×${s.FH} · ${Math.round(1000 / s.ms)} к/с` : '');
+}
+function chAnimChips() {
+  $('#cwsAnims').innerHTML = CH_ANIMS[CH.kind].map(([id, t]) => `<button data-anim="${id}" aria-pressed="${id === CH.anim}">${t}</button>`).join('');
+}
+function chViews() {
+  const box = $('#cwsViews'); box.innerHTML = '';
+  CH.spr.forEach((s, i) => {
+    const b = document.createElement('button'); b.dataset.fig = i; b.setAttribute('aria-pressed', String(i === CH.fig)); b.setAttribute('aria-label', 'Вид ' + (i + 1));
+    const c = document.createElement('canvas'); c.width = s.w; c.height = s.h; c.getContext('2d').putImageData(new ImageData(s.d, s.w, s.h), 0, 0);
+    b.appendChild(c); box.appendChild(b);
+  });
+  box.hidden = CH.spr.length < 2;
+  const sel = $('#cwsBackSel'), n = CH.spr.length;
+  sel.innerHTML = '<option value="-1">зеркально (та же сторона)</option>' + Array.from({ length: n }, (_, i) => `<option value="${i}"${i === CH.fig ? ' disabled' : ''}>вид ${i + 1}</option>`).join('');
+  sel.value = String(CH.o.back >= 0 && CH.o.back < n && CH.o.back !== CH.fig ? CH.o.back : -1);
+}
+// превью показывает только то, что занято хоть в одном кадре анимации (в файл идёт полный кадр)
+function chView(s) {
+  if (s.view) return s.view;
+  let x0 = s.FW, y0 = s.FH, x1 = -1, y1 = -1;
+  for (const f of s.frames) for (let y = 0; y < s.FH; y++) for (let x = 0; x < s.FW; x++) if (f.d[(y * s.FW + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return (s.view = { x: 0, y: 0, w: s.FW, h: s.FH });
+  x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(s.FW - 1, x1 + 2); y1 = Math.min(s.FH - 1, y1 + 2);
+  return (s.view = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+}
+function chFit() {
+  const s = CH.set, st = $('#cwsStage');
+  cwsCv.hidden = !s;
+  if (!s) return;
+  const v = chView(s);
+  if (cwsCv.width !== v.w || cwsCv.height !== v.h) { cwsCv.width = v.w; cwsCv.height = v.h; }
+  const bw = st.clientWidth - 24, bh = st.clientHeight - 64, dpr = window.devicePixelRatio || 1;
+  let z = Math.max(0.25, Math.min(bw / v.w, bh / v.h));
+  z = z >= 6 ? Math.floor(z) : Math.max(1 / dpr, Math.floor(z * dpr) / dpr);   // пиксель спрайта — целое число точек экрана
+  cwsCv.style.width = v.w * z + 'px'; cwsCv.style.height = v.h * z + 'px';
+  cwsCv.style.setProperty('--ck', Math.max(4, z * 2) + 'px');
+  chDrawn = -1;
+}
+function chDraw(force) {
+  const s = CH.set; if (!s) return;
+  const i = CH.fi % s.frames.length; if (!force && i === chDrawn) return;
+  chDrawn = i;
+  const f = s.frames[i];
+  if (!f.img) f.img = new ImageData(f.d, s.FW, s.FH);
+  const v = chView(s);
+  cwsCv.getContext('2d').putImageData(f.img, -v.x, -v.y, v.x, v.y, v.w, v.h);
+  $('#cwsFrame').textContent = `${i + 1}/${s.frames.length}`;
+}
+function chTick(t) {
+  CH.raf = 0; if (CWS.hidden) return;
+  const s = CH.set;
+  if (s && CH.play) { CH.acc += Math.min(250, t - (CH.last || t)); while (CH.acc >= s.ms) { CH.acc -= s.ms; CH.fi = (CH.fi + 1) % s.frames.length; } chDraw(); }
+  CH.last = t; CH.raf = requestAnimationFrame(chTick);
+}
+function chPlay(on) { CH.play = on == null ? !CH.play : on; $('#cwsPlay').innerHTML = icoSvg(CH.play ? 'stop' : 'play'); $('#cwsPlay').setAttribute('aria-label', CH.play ? 'Пауза' : 'Проиграть'); }
+function chStep(d) { const s = CH.set; if (!s) return; chPlay(false); CH.fi = (CH.fi + d + s.frames.length) % s.frames.length; chDraw(true); }
+
+/* --- элементы управления: ползунки, переключатели, флажки --- */
+const CH_RANGES = { cwsTol: ['tol', 'cut', v => Math.round(v * 1000) / 10], cwsRim: ['rim', 'pix', v => v.toFixed(1)], cwsColors: ['colors', 'pix', v => v], cwsSimp: ['simplify', 'pix', v => v.toFixed(1)],
+  cwsSat: ['sat', 'pix', v => Math.round(v * 100) + '%'], cwsPower: ['power', 'anim', v => Math.round(v * 100) + '%'], cwsSpeed: ['speed', 'anim', v => '×' + (Math.round(v * 100) / 100).toString().replace('.', ',')] };
+const CH_SEGS = { cwsHeight: ['height', 'pix', Number], cwsOutline: ['outline', 'pix', String], cwsCoinSize: ['coin', 'coin', Number], cwsMetal: ['metal', 'anim', String],
+  cwsPart: ['part', 'coin', String], cwsRelief: ['relief', 'anim', String], cwsWhat: ['what', null, String], cwsScale: ['scale', null, Number] };
+const CH_CHECKS = { cwsShadow: 'shadow', cwsLabel: 'label', cwsFlip: 'flip' };
+function chSyncUI() {
+  const o = CH.o;
+  for (const id in CH_RANGES) { const [k, , fmt] = CH_RANGES[id], el = $('#' + id); el.value = o[k]; el.parentNode.querySelector('output').textContent = fmt(+o[k]); }
+  for (const id in CH_SEGS) { const [k] = CH_SEGS[id]; $('#' + id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(o[k])))); }
+  for (const id in CH_CHECKS) $('#' + id).checked = !!o[CH_CHECKS[id]];
+  $('#cwsFx').value = o.fx;
+  $('#cwsKind').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === CH.kind)));
+  CWS.dataset.kind = CH.kind;
+  paintRanges(CWS);
+}
+// меняется «на лету» только превью; тяжёлый пересчёт — когда палец отпущен (и с задержкой при перетаскивании)
+for (const id in CH_RANGES) {
+  const el = $('#' + id), [k, lvl, fmt] = CH_RANGES[id];
+  el.addEventListener('input', () => { CH.o[k] = +el.value; el.parentNode.querySelector('output').textContent = fmt(+el.value); if (lvl === 'anim') chRun('anim'); else { clearTimeout(el._t); el._t = setTimeout(() => chRun(lvl), 260); } });
+}
+for (const id in CH_SEGS) {
+  const [k, lvl, cast] = CH_SEGS[id];
+  $('#' + id).addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    CH.o[k] = cast(b.dataset.v); chSyncUI();
+    if (lvl) chRun(lvl);
+  });
+}
+for (const id in CH_CHECKS) $('#' + id).addEventListener('change', e => { CH.o[CH_CHECKS[id]] = e.target.checked; chRun('anim'); });
+$('#cwsFx').addEventListener('input', e => { CH.o.fx = e.target.value; chRun('anim'); });
+chSyncUI();
+$('#cwsBackSel').addEventListener('change', e => { CH.o.back = +e.target.value; chRun('coin'); });
+$('#cwsKind').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kind]'); if (!b || b.dataset.kind === CH.kind) return;
+  CH.kind = b.dataset.kind; chSyncUI();
+  chRun(CH.kind === 'coin' && !CH.coinSpr ? 'coin' : 'anim');
+});
+$('#cwsAnims').addEventListener('click', e => { const b = e.target.closest('button[data-anim]'); if (!b) return; CH.anim = b.dataset.anim; chPlay(true); chRun('anim'); });
+$('#cwsViews').addEventListener('click', e => {
+  const b = e.target.closest('button[data-fig]'); if (!b) return;
+  CH.fig = +b.dataset.fig; if (CH.o.back === CH.fig) CH.o.back = -1;
+  $('#cwsViews').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  chViews(); chRun('coin');
+});
+$('#cwsFile').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) chLoadFile(f); e.target.value = ''; });
+$('#cwsFromStudio').onclick = chFromStudio; $('#cwsFromStudio2').onclick = chFromStudio;
+$('#cwsBack').onclick = chClose;
+$('#tabChar').onclick = chOpen;
+$('#cwsPlay').onclick = () => chPlay();
+$('#cwsPrev').onclick = () => chStep(-1); $('#cwsNext').onclick = () => chStep(1);
+cwsCv.addEventListener('click', () => chPlay());
+$('#cwsHintTxt').textContent = GEMINI_HINT;
+$('#cwsCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(GEMINI_HINT); toast('Подсказка скопирована.'); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#cwsHintTxt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Выделил текст — скопируйте его.'); }
+};
+$('#cwsSave').onclick = () => { const s = $('#cwsSaveSec'); s.scrollIntoView({ behavior: 'smooth', block: 'start' }); s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash'); };
+if (window.ResizeObserver) new ResizeObserver(() => { if (!CWS.hidden) chFit(); }).observe($('#cwsStage'));
+window.addEventListener('drop', e => {
+  if (CWS.hidden) return;
+  const f = e.dataTransfer && Array.from(e.dataTransfer.files || []).find(x => /^image\//.test(x.type) || !x.type);
+  e.preventDefault(); e.stopImmediatePropagation(); dragDepth = 0; $('#dropHint').hidden = true;
+  if (f) chLoadFile(f);
+}, true);
+function chKey(e) {
+  if (!$('#shareModal').hidden || !$('#saveModal').hidden) { if (e.key === 'Escape') { $('#shareModal').hidden = true; $('#saveModal').hidden = true; } return; }
+  const t = e.target, tag = (t.tagName || '').toLowerCase();
+  if (tag === 'select' || (tag === 'input' && !['range', 'checkbox', 'color', 'button', 'file'].includes(t.type))) return;
+  if (e.key === 'Escape') { e.preventDefault(); chClose(); }
+  else if (e.key === ' ' && tag !== 'button') { e.preventDefault(); chPlay(); }
+  else if ((e.key === ',' || e.key === 'б') && tag !== 'input') chStep(-1);
+  else if ((e.key === '.' || e.key === 'ю') && tag !== 'input') chStep(1);
+}
+
+/* --- сохранение: спрайт-лист PNG, описание JSON (как у Aseprite: frames + frameTags), GIF, кадр --- */
+function chFileBase() {
+  const b = (CH.name || '').replace(/\.[^.]+$/, '').normalize('NFKD').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase();
+  return (b && /[a-z0-9]/.test(b) ? b.slice(0, 32) : 'character') + (CH.kind === 'coin' ? '_coin' : '');
+}
+function chSheet() {
+  if (!CH.set) { toast('Сначала загрузите картинку с персонажем.', true); return null; }
+  const all = CH.o.what === 'all';
+  const sets = (all ? CH_ANIMS[CH.kind].map(a => a[0]) : [CH.anim]).map(n => n === CH.anim ? CH.set : chBuildSet(n)).filter(Boolean);
+  const FW = sets[0].FW, FH = sets[0].FH, cols = Math.max(...sets.map(s => s.frames.length)), rows = sets.length;
+  let k = CH.o.scale;
+  while (k > 1 && (cols * FW * k > 16384 || rows * FH * k > 16384 || cols * FW * rows * FH * k * k > 6e7)) k >>= 1;
+  if (k !== CH.o.scale) toast(`Лист слишком большой для ×${CH.o.scale} — сохраняю в ×${k}.`);
+  const cv = document.createElement('canvas'); cv.width = cols * FW * k; cv.height = rows * FH * k;
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+  const tmp = document.createElement('canvas'); tmp.width = FW; tmp.height = FH; const tc = tmp.getContext('2d');
+  const frames = [], tags = [], name = all ? 'all' : CH.anim, png = `${chFileBase()}_${name}_x${k}.png`;
+  sets.forEach((s, r) => {
+    tags.push({ name: s.name, from: frames.length, to: frames.length + s.frames.length - 1, direction: 'forward' });
+    s.frames.forEach((f, i) => {
+      tc.clearRect(0, 0, FW, FH); tc.putImageData(f.img || (f.img = new ImageData(f.d, FW, FH)), 0, 0);
+      c.drawImage(tmp, i * FW * k, r * FH * k, FW * k, FH * k);
+      frames.push({ filename: `${s.name} ${i}`, frame: { x: i * FW * k, y: r * FH * k, w: FW * k, h: FH * k }, rotated: false, trimmed: false,
+        spriteSourceSize: { x: 0, y: 0, w: FW * k, h: FH * k }, sourceSize: { w: FW * k, h: FH * k }, duration: s.ms });
+    });
+  });
+  const json = { frames, meta: { app: 'Пиксельная студия 3011', version: '1', image: png, format: 'RGBA8888', size: { w: cv.width, h: cv.height }, scale: String(k),
+    frameTags: tags, pivot: { x: sets[0].pivot.x * k, y: sets[0].pivot.y * k }, kind: CH.kind } };
+  return { cv, json, png, jsonName: png.replace(/\.png$/, '.json') };
+}
+$('#cwsPng').onclick = () => { const r = chSheet(); if (r) r.cv.toBlob(b => saveBlob(b, r.png), 'image/png'); };
+$('#cwsJson').onclick = () => { const r = chSheet(); if (r) saveBlob(new Blob([JSON.stringify(r.json, null, 1)], { type: 'application/json' }), r.jsonName); };
+$('#cwsFramePng').onclick = () => {
+  const s = CH.set; if (!s) return;
+  const k = CH.o.scale, f = s.frames[CH.fi % s.frames.length], cv = document.createElement('canvas'); cv.width = s.FW * k; cv.height = s.FH * k;
+  const tmp = document.createElement('canvas'); tmp.width = s.FW; tmp.height = s.FH; tmp.getContext('2d').putImageData(f.img || new ImageData(f.d, s.FW, s.FH), 0, 0);
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(tmp, 0, 0, cv.width, cv.height);
+  cv.toBlob(b => saveBlob(b, `${chFileBase()}_${s.name}_${CH.fi % s.frames.length}_x${k}.png`), 'image/png');
+};
+let chGifJob = null;
+$('#cwsGif').onclick = async () => {
+  if (chGifJob) { chGifJob.cancel = true; return; }
+  const s = CH.set; if (!s) return;
+  const k = clamp(Math.max(CH.o.scale, Math.ceil(160 / s.FW)), 1, Math.max(1, Math.floor(640 / s.FW)));
+  const W = s.FW * k, H = s.FH * k;
+  let worker, url;
+  try { url = URL.createObjectURL(new Blob([GIF_WORKER], { type: 'text/javascript' })); worker = new Worker(url); }
+  catch (e) { toast('Браузер не дал запустить кодировщик GIF.', true); return; }
+  chGifJob = { cancel: false };
+  let pending = null;
+  worker.onmessage = e => { if (pending) { const p = pending; pending = null; p.ok(e.data); } };
+  worker.onerror = e => { if (pending) { const p = pending; pending = null; p.fail(new Error(e.message || 'ошибка кодировщика')); } };
+  const send = (msg, tr) => new Promise((ok, fail) => { pending = { ok, fail }; worker.postMessage(msg, tr || []); });
+  const btn = $('#cwsGif');
+  try {
+    worker.postMessage({ type: 'start', w: W, h: H, delay: Math.max(2, Math.round(s.ms / 10)), transparent: true });
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d', { willReadFrequently: true }); c.imageSmoothingEnabled = false;
+    const tmp = document.createElement('canvas'); tmp.width = s.FW; tmp.height = s.FH; const tc = tmp.getContext('2d');
+    for (let i = 0; i < s.frames.length; i++) {
+      if (chGifJob.cancel) throw { cancel: true };
+      btn.textContent = `GIF ${i + 1}/${s.frames.length}`;
+      const f = s.frames[i]; tc.putImageData(f.img || new ImageData(f.d, s.FW, s.FH), 0, 0);
+      c.clearRect(0, 0, W, H); c.drawImage(tmp, 0, 0, W, H);
+      const id = c.getImageData(0, 0, W, H);
+      await send({ type: 'frame', i, buf: id.data.buffer }, [id.data.buffer]);
+    }
+    const done = await send({ type: 'end' });
+    await saveBlob(done.blob, `${chFileBase()}_${s.name}_x${k}.gif`);
+  } catch (e) {
+    if (e && e.cancel) toast('Сборка GIF отменена.'); else { console.error(e); toast('Не удалось собрать GIF: ' + (e && e.message || e), true); }
+  } finally { worker.terminate(); URL.revokeObjectURL(url); chGifJob = null; btn.textContent = 'GIF'; }
+};
+/* «На фото или видео»: текущая анимация становится своим спрайтом студии и сразу ставится элементом на кадр
+   (вкладка «Эффекты»): двигать, путь, появление, рост, темп — как у остальных элементов. */
+function chToStudio() {
+  const s = CH.set; if (!s) { toast('Сначала загрузите картинку с персонажем.', true); return; }
+  if (Math.max(s.FW, s.FH) > SPRITE_MAX_SIDE) { toast(`Кадр ${s.FW}×${s.FH} больше ${SPRITE_MAX_SIDE} точек — уменьшите высоту персонажа или монетку.`, true); return; }
+  const n = Math.min(SPRITE_MAX_FRAMES, s.frames.length), cols = Math.min(n, 8), rows = Math.ceil(n / cols);
+  const sheet = document.createElement('canvas'); sheet.width = s.FW * cols; sheet.height = s.FH * rows;
+  const c = sheet.getContext('2d');
+  s.frames.slice(0, n).forEach((f, i) => c.putImageData(f.img || new ImageData(f.d, s.FW, s.FH), (i % cols) * s.FW, Math.floor(i / cols) * s.FH));
+  const label = (CH_ANIMS[CH.kind].find(a => a[0] === s.name) || [])[1] || s.name;
+  const sp = registerSprite(sheet, (CH.kind === 'coin' ? 'Монетка · ' : 'Герой · ') + label, cols, rows, true); sp.n = n;
+  chClose();
+  if (activeTab !== 'fx') setTab('fx');
+  openSec($('#secEls'));
+  renderMine(); addEl('sprite', null, null, sp.id);
+  // темп: чтобы анимация шла со своей скоростью, а не растягивалась на весь цикл кадра
+  const el = S.els.list[S.els.list.length - 1];
+  if (el && el.sprite === sp.id) {
+    if (s.FH <= (G.H || gridH()) * 0.8) el.size = Math.min(160, s.FH);   // пиксель спрайта = пиксель сетки: без дробного уменьшения
+    const tl = nFrames() / Math.max(1, S.anim.fps), one = n * s.ms / 1000, want = Math.max(1, tl / one);
+    el.speed = [1, 2, 3, 4, 6, 8].reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a, 1);
+    renderEls(); invalidate('E');
+  }
+  requestAnimationFrame(() => { const sec = $('#secEls'); if (sec && !PHONE.matches) sec.scrollIntoView({ block: 'start' }); });
+  toast(`«${sp.name}» на кадре — перетащите его. Анимация видна при проигрывании (P). Загрузите своё фото или видео во вкладке «Источник».`);
+}
+$('#cwsToStudio').onclick = chToStudio;
 
 /* ---------- старт ---------- */
 {

@@ -1809,6 +1809,113 @@ async function makeFixtures(browser) {
     await check('справка по клавишам открывается «?» и закрывается Esc', async () => { await p.locator('#info').click(); await p.keyboard.press('?'); ok(await p.isVisible('#helpModal')); await p.keyboard.press('Escape'); ok(!await p.isVisible('#helpModal')); });
   }
 
+  if (want('персонаж')) {
+    section('18а. Персонаж для игры: вырезание, пиксели, анимации, монетка, файлы, перенос в студию');
+    const r = await open(browser, { viewport: { width: 1366, height: 860 } });
+    // синтетический «лист персонажа»: серый студийный фон с виньеткой и шумом, две фигуры и тени на полу
+    const loadSheet = () => r.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 900; c.height = 600; const x = c.getContext('2d');
+      const g = x.createRadialGradient(450, 300, 50, 450, 300, 560); g.addColorStop(0, '#dcdcd8'); g.addColorStop(1, '#b4b4b0'); x.fillStyle = g; x.fillRect(0, 0, 900, 600);
+      const fig = (cx, body) => {
+        x.fillStyle = 'rgba(0,0,0,.18)'; x.beginPath(); x.ellipse(cx + 20, 548, 90, 14, 0, 0, 7); x.fill();
+        x.fillStyle = '#2f8a2a'; x.beginPath(); x.arc(cx, 130, 48, 0, 7); x.fill();
+        x.fillStyle = '#111'; x.fillRect(cx - 22, 118, 12, 12); x.fillRect(cx + 10, 118, 12, 12);
+        x.fillStyle = body; x.fillRect(cx - 62, 178, 124, 170);
+        x.fillStyle = '#e8c9a8'; x.fillRect(cx - 80, 200, 18, 120); x.fillRect(cx + 62, 200, 18, 120);
+        x.fillStyle = '#16161a'; x.fillRect(cx - 52, 348, 44, 170); x.fillRect(cx + 8, 348, 44, 170);
+        x.fillStyle = '#8f8a80'; x.fillRect(cx - 58, 518, 54, 26); x.fillRect(cx + 4, 518, 54, 26);
+      };
+      fig(260, '#1f8fa6'); fig(640, '#b0283c');
+      const id = x.getImageData(0, 0, 900, 600); let s = 7; for (let i = 0; i < id.data.length; i += 4) { s = (s * 1103515245 + 12345) & 0x7fffffff; const n = (s / 0x7fffffff - 0.5) * 10; id.data[i] += n; id.data[i + 1] += n; id.data[i + 2] += n; } x.putImageData(id, 0, 0);
+      chOpen(); chLoad(c, 'Тест-лист.png');
+    }).then(() => r.waitForFunction(() => CH.set && !$('#charWs').classList.contains('busy'), null, { timeout: 20000 }));
+    const hasCol = (sel, rgb, tol = 45) => r.evaluate(([sel, rgb, tol]) => { const fr = eval(sel); for (let i = 0; i < fr.d.length; i += 4) if (fr.d[i + 3] && Math.abs(fr.d[i] - rgb[0]) + Math.abs(fr.d[i + 1] - rgb[1]) + Math.abs(fr.d[i + 2] - rgb[2]) < tol) return true; return false; }, [sel, rgb, tol]);
+    await check('вкладка «Персонаж» открывает отдельный экран; до картинки — приглашение загрузить', async () => {
+      await r.click('#tabChar'); ok(await r.isVisible('#charWs'), 'экран не открылся'); ok(await r.isVisible('#cwsEmpty')); ok(!await r.isVisible('#cwsCv'));
+      await r.keyboard.press('Escape'); ok(!await r.isVisible('#charWs'), 'Esc не закрыл');
+    });
+    await check('лист из двух фигур: обе найдены, фон и тень на полу убраны, высота 64', async () => {
+      await loadSheet();
+      const s = await r.evaluate(() => ({ n: CH.cut.figs.length, sizes: CH.spr.map(s => [s.w, s.h]), views: document.querySelectorAll('#cwsViews button').length, pal: CH.pal.length }));
+      eq(s.n, 2, 'фигур'); eq(s.views, 2, 'плиток видов');
+      ok(s.sizes.every(([w, h]) => h >= 62 && h <= 68 && w <= 32), 'размеры спрайтов ' + JSON.stringify(s.sizes));   // фон или тень раздули бы ширину
+      ok(await hasCol('CH.spr[0]', [31, 143, 166], 80) && await hasCol('CH.spr[1]', [176, 40, 60], 80) && !await hasCol('CH.spr[0]', [176, 40, 60], 80), 'цвета туловищ перепутаны или потеряны');   // насыщенность ×1.25 сдвигает цвет
+      ok(!await hasCol('CH.spr[0]', [200, 200, 196], 24), 'в спрайте остался фон');
+      return JSON.stringify(s.sizes);
+    });
+    await check('высота 32 и 128, контур и цвета пересчитывают спрайт', async () => {
+      for (const h of [32, 128]) { await r.click(`#cwsHeight [data-v="${h}"]`); await r.waitForFunction(h => CH.spr[0] && Math.abs(CH.spr[0].h - h) <= 4 && !$('#charWs').classList.contains('busy'), h, { timeout: 15000 }); }
+      await r.click('#cwsHeight [data-v="64"]'); await r.waitForFunction(() => Math.abs(CH.spr[0].h - 65) <= 4 && !$('#charWs').classList.contains('busy'));
+      const a = await r.evaluate(() => CH.spr[0].w);
+      await r.click('#cwsOutline [data-v="none"]'); await r.waitForFunction(w => CH.spr[0].w === w - 2 && !$('#charWs').classList.contains('busy'), a, { timeout: 15000 });
+      await r.click('#cwsOutline [data-v="shade"]'); await r.waitForFunction(w => CH.spr[0].w === w, a, { timeout: 15000 });
+    });
+    await check('5 анимаций персонажа: число кадров, один размер кадра, эффекты на месте', async () => {
+      const a = await r.evaluate(() => CH_ANIMS.hero.map(([n]) => { const s = chBuildSet(n); return [n, s.frames.length, s.FW + 'x' + s.FH, s.frames.every(f => f.d.some((v, i) => i % 4 === 3 && v))]; }));
+      eq(a.map(x => x[1]), [4, 11, 16, 6, 14], 'кадров'); ok(new Set(a.map(x => x[2])).size === 1, 'разный размер кадра'); ok(a.slice(0, 4).every(x => x[3]), 'пустые кадры');
+      ok(await r.evaluate(() => { const s = chBuildSet('jump'), top = f => { for (let y = 0; y < s.FH; y++) for (let x = 0; x < s.FW; x++) if (f.d[(y * s.FW + x) * 4 + 3] > 200) return y; }; return top(s.frames[5]) < top(s.frames[0]) - 15; }), 'прыжок не поднимает');
+      ok(await hasCol("chBuildSet('levelup').frames[8]", [255, 216, 74], 30), 'у левелапа нет ореола цвета эффекта');
+      ok(await hasCol("chBuildSet('hit').frames[0]", [255, 255, 255], 3), 'удар без белой вспышки');
+      return a.map(x => x[0] + ' ' + x[1]).join(', ');
+    });
+    await check('монетка: вращение сжимает диск до ребра, левелап меняет металл, вид сзади', async () => {
+      await r.click('#cwsKind [data-kind="coin"]'); await r.waitForFunction(() => CH.kind === 'coin' && CH.coinSpr && CH.set && !$('#charWs').classList.contains('busy'), null, { timeout: 15000 });
+      const w = await r.evaluate(() => { const s = chBuildSet('spin'), wd = f => { let a = 1e9, b = -1; for (let y = 0; y < s.FH; y++) for (let x = 0; x < s.FW; x++) if (f.d[(y * s.FW + x) * 4 + 3] > 200) { a = Math.min(a, x); b = Math.max(b, x); } return b - a + 1; }; return { n: s.frames.length, w: s.frames.map(wd), D: CH.o.coin }; });
+      eq(w.n, 8); ok(Math.abs(w.w[0] - w.D) <= 1, 'лицо ' + w.w[0]); ok(w.w[2] <= w.D / 6, 'ребро ' + w.w[2]); ok(w.w[1] < w.w[0] && w.w[1] > w.w[2], 'промежуточный кадр');
+      eq(await r.evaluate(() => CH_ANIMS.coin.map(([n]) => chBuildSet(n).frames.length)), [12, 8, 12, 12, 18], 'кадров у анимаций монетки');
+      ok(await hasCol("chBuildSet('levelup').frames[17]", [51, 184, 210], 20), 'золото не стало кристаллом');
+      await r.selectOption('#cwsBackSel', '1'); await r.waitForFunction(() => CH.coinSpr && CH.coinSpr.back && !$('#charWs').classList.contains('busy'), null, { timeout: 15000 });
+      await r.click('#cwsMetal [data-v="bronze"]'); await r.waitForTimeout(80);
+      ok(await hasCol('CH.set.frames[0]', [168, 98, 47], 20), 'металл не сменился');
+      return 'ширина по кадрам ' + w.w.join(' ');
+    });
+    await check('сохранение: спрайт-лист всех анимаций ×2 и JSON (frames + frameTags + pivot)', async () => {
+      await r.click('#cwsWhat [data-v="all"]'); await r.click('#cwsScale [data-v="2"]');
+      const g = await r.evaluate(() => ({ FW: CH.set.FW, FH: CH.set.FH }));
+      await r.click('#cwsPng'); await waitSaved(r); await r.click('#cwsJson'); await waitSaved(r, 2);
+      const f = await saved(r); eq(pngSize(f[0].buf), [18 * g.FW * 2, 5 * g.FH * 2], 'размер листа');
+      const j = JSON.parse(f[1].buf.toString()); eq(j.meta.frameTags.map(t => t.name), ['appear', 'spin', 'shine', 'pickup', 'levelup']); eq(j.frames.length, 62);
+      ok(j.meta.image === f[0].name && j.frames.every(x => x.duration > 0 && x.frame.w === g.FW * 2) && j.meta.pivot.x > 0, 'JSON неполный');
+      return f.map(x => x.name).join(', ');
+    });
+    await check('GIF анимации — прозрачный, все кадры, зациклен', async () => {
+      await r.click('#cwsAnims [data-anim="spin"]'); await r.click('#cwsGif'); await waitSaved(r);
+      const b = (await saved(r))[0].buf, i = gifInfo(b);
+      eq(i.frames, 8); ok(i.loop, 'не зациклен'); ok(b.indexOf(Buffer.from([0x21, 0xF9, 0x04, 0x09])) > 0, 'нет прозрачности');
+      return `${i.w}×${i.h}`;
+    });
+    await check('«На фото или видео»: анимация стала элементом-спрайтом на вкладке «Эффекты» и рисуется на кадре', async () => {
+      await r.click('#cwsKind [data-kind="hero"]'); await r.waitForFunction(() => CH.kind === 'hero' && CH.set);
+      await r.click('#cwsAnims [data-anim="jump"]'); const before = await hash(r);
+      await r.click('#cwsToStudio'); await settle(r, 200);
+      const st = await r.evaluate(() => { const e = S.els.list[S.els.list.length - 1]; return { ws: $('#charWs').hidden, tab: activeTab, type: e.type, n: SPRITES[e.sprite].n, size: e.size, fh: SPRITES[e.sprite].fh, name: SPRITES[e.sprite].name }; });
+      eq([st.ws, st.tab, st.type, st.n], [true, 'fx', 'sprite', 11]); eq(st.size, st.fh, 'спрайт не 1:1');
+      ok((await hash(r)).g !== before.g, 'элемент не нарисовался');
+      return st.name;
+    });
+    await check('пока экран открыт, клавиши студии не срабатывают; пробел — пауза превью', async () => {
+      await r.click('#tabChar'); const t0 = await r.evaluate(() => activeTab);
+      await r.keyboard.press('3'); await r.keyboard.press('l'); eq(await r.evaluate(() => [activeTab, S.light.on]), [t0, false]);
+      await r.locator('#cwsTitle').click(); const p0 = await r.evaluate(() => CH.play); await r.keyboard.press(' '); eq(await r.evaluate(() => CH.play), !p0);
+      await r.keyboard.press('Escape'); ok(await r.evaluate(() => $('#charWs').hidden));
+    });
+    await check('в консоли нет ошибок', () => noErrors(r));
+    await r.context().close();
+    await check('iPhone SE: экран «Персонаж» влезает, превью крупное, настройки прокручиваются под ним', async () => {
+      const q = await open(browser, { device: 'iPhone SE' });
+      await q.tap('.ptabs [data-tab="src"]'); await q.waitForTimeout(300);
+      await q.tap('#tabChar'); await q.waitForTimeout(200);
+      await q.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#d0d0cc'; x.fillRect(0, 0, 400, 600); x.fillStyle = '#2f8a2a'; x.beginPath(); x.arc(200, 120, 50, 0, 7); x.fill(); x.fillStyle = '#1f8fa6'; x.fillRect(130, 170, 140, 200); x.fillStyle = '#16161a'; x.fillRect(140, 370, 50, 190); x.fillRect(210, 370, 50, 190); chLoad(c, 'p.png'); });
+      await q.waitForFunction(() => CH.set && !$('#charWs').classList.contains('busy'), null, { timeout: 20000 });
+      const g = await q.evaluate(() => { const b = s => $(s).getBoundingClientRect(); return { wide: document.documentElement.scrollWidth - innerWidth, cv: b('#cwsCv').height, st: [b('#cwsStage').top, b('#cwsStage').bottom], cvb: [b('#cwsCv').top, b('#cwsCv').bottom], head: b('.cws-head').right <= innerWidth + 0.5, chips: $('#cwsAnims').scrollWidth > $('#cwsAnims').clientWidth }; });
+      ok(g.wide <= 0, 'прокрутка вбок'); ok(g.head, 'шапка шире экрана'); ok(g.cv >= 150, 'превью ' + g.cv); ok(g.cvb[0] >= g.st[0] && g.cvb[1] <= g.st[1], 'превью вылезает');
+      await q.evaluate(() => $('.cws-main').scrollTo(0, 2000)); await q.waitForTimeout(150);
+      ok(await q.evaluate(() => { const s = $('#cwsSaveSec').getBoundingClientRect(); return s.top < innerHeight && $('#cwsStage').getBoundingClientRect().height > 100; }), 'до «Сохранить» не долистать или превью уехало');
+      await noErrors(q); await q.context().close();
+      return `превью ${Math.round(g.cv)} px`;
+    });
+  }
+
   if (want('скорост') && !QUICK) {
     section('19. Скорость');
     for (const [w, heavy, limit] of [[108, false, 150], [108, true, 600], [270, true, 1500], [512, true, 4000]]) {
