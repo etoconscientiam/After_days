@@ -1173,6 +1173,40 @@ async function makeFixtures(browser) {
     }
     await check('изменение ползунка снимает отметку стиля', async () => { await tab(p, 'pix'); await slide(p, 'r-pix-sharpen', 0.75); eq(await p.$$eval('#styles button[aria-pressed="true"]', b => b.length), 0); });
     await p.click('#styles button[data-style="gnet"]'); await setS(p, s => { s.crop.zoom = 1; s.grid.width = 108; s.shore.time = '03:11'; }, 'A');
+    section('14а. Студийный вид: миниатюры стилей, карточки, гистограмма');
+    await check('у каждого стиля — миниатюра на текущей картинке; сборка миниатюр не меняет ни настройки, ни кадр', async () => {
+      await p.evaluate(() => { THUMB.key = ''; }); const s0 = await p.evaluate(() => snapState()); const h0 = await hash(p);
+      await p.evaluate(() => renderThumbs()); await settle(p);
+      const info = await p.$$eval('#styles button canvas', cs => cs.map(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const set = new Set(); for (let i = 0; i < d.length; i += 16) set.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return [c.width, set.size]; }));
+      ok(info.length >= 7 && info.every(([w, n]) => w > 50 && n > 3), JSON.stringify(info));
+      const sig = await p.$$eval('#styles button canvas', cs => cs.map(c => c.toDataURL().length)); eq(new Set(sig).size, sig.length, 'миниатюры одинаковые');
+      eq(await p.evaluate(() => snapState()), s0, 'настройки'); eq(await hash(p), h0, 'кадр');
+    });
+    await check('новая картинка пересобирает миниатюры', async () => {
+      const k0 = await p.evaluate(() => THUMB.key);
+      await setS(p, s => { s.crop.zoom = 1.3; }, 'A'); await p.waitForFunction(k => THUMB.key !== k && !THUMB.t, k0, { timeout: 8000 }); await settle(p);
+      await setS(p, s => { s.crop.zoom = 1; }, 'A');
+    });
+    await check('на широком экране слева: стили, гистограмма и палитра; в заголовках карточек — значения', async () => {
+      eq(await p.evaluate(() => $('#styles').parentElement.id), 'sideStyles');
+      ok(await p.isVisible('#histCv')); const px = await p.evaluate(() => { const c = $('#histCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n / (c.width * c.height); }); ok(px > 0.1, 'гистограмма пустая: ' + px);
+      eq(await p.evaluate(() => $('#sidePal').children.length), await p.evaluate(() => $('#swatches').children.length));
+      ok(await changes(p, () => p.click('#histTabs [data-ch="r"]'), 'g') === false); await p.click('#histTabs [data-ch="rgb"]');
+      const hv = () => p.evaluate(() => [...document.querySelectorAll('.sec>h2')].filter(h => /^(Лампа|Палитра)$|Сетка/.test(h.dataset.t)).map(h => h.dataset.t + '=' + h.querySelector('.hval').textContent));
+      const a = await hv(); ok(a.some(x => /Сетка.*=108×192/.test(x)) && a.some(x => /Палитра=\d+ цв\./.test(x)) && a.some(x => /Лампа=выкл/.test(x)), JSON.stringify(a));
+      await setS(p, s => { s.light.on = true; }, 'C'); ok((await hv()).some(x => /Лампа=точка/.test(x))); await setS(p, s => { s.light.on = false; }, 'C');
+    });
+    await check('двусторонний ползунок заливается от нуля, обычный — от начала', async () => {
+      await tab(p, 'src'); await slide(p, 'r-pre-contrast', -50);
+      eq(await p.evaluate(() => { const st = $('#r-pre-contrast').style; return [st.getPropertyValue('--a'), st.getPropertyValue('--b'), st.getPropertyValue('--z')]; }), ['25.00%', '50.00%', '50.00%']);
+      eq(await p.evaluate(() => { const st = $('#r-pre-saturation').style; return [st.getPropertyValue('--a'), st.getPropertyValue('--z')]; }), ['0.00%', '-10px']);
+      await slide(p, 'r-pre-contrast', 0);
+    });
+    await check('подсказка после стиля: кнопка «Отменить» возвращает прежний вид', async () => {
+      await p.waitForTimeout(500); const s0 = await p.evaluate(() => snapState());
+      await p.click('#styles button[data-style="lamp"]'); await settle(p); ok(await p.isVisible('#toast .tact'), 'нет кнопки'); ok(!/Ctrl\+Z/.test(await p.textContent('#toast .tt')));
+      await p.waitForTimeout(500); await p.click('#toast .tact'); await settle(p); eq(await p.evaluate(() => snapState()), s0);
+    });
   }
 
   if (want('текст')) {

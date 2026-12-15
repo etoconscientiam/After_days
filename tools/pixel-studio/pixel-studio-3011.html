@@ -647,6 +647,173 @@ body.cws-on{overflow:hidden}
 @media (max-width:389px){ .cws-head strong{display:none} .cws-head .seg{margin-right:auto} }
 .cws-tostudio{justify-content:center;width:100%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ================= Студийный вид: графит, карточки, тонкие ползунки ================= */
+:root{
+  --bg:#0c0c0d;
+  --surface:#151516;
+  --card:#151516;
+  --raise:#1d1d1f;
+  --raise-2:#262628;
+  --line:#232325;
+  --line-2:#2f2f32;
+  --track:rgba(255,255,255,.13);
+  --fill:#e9e9ea;
+  --fg:#ececec;
+  --muted:#8b8b90;
+  --dim:#5f5f64;
+  --glass-line:rgba(255,255,255,.08);
+  --r-card:18px;
+}
+body{background:var(--bg)}
+.app{gap:10px;padding-block:10px}
+
+/* шапка */
+.tg,.tabs{background:var(--surface);border-color:var(--line);border-radius:14px}
+.tb{color:#d6d6d8}
+.tb:hover{background:var(--raise)}
+.tb[aria-pressed="true"]{background:var(--raise-2);color:#fff}
+#shoreBtn[aria-pressed="true"]{color:var(--accent)}
+.tabs button{color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--raise-2);color:#fff}
+
+/* три колонки: обзор · кадр · настройки */
+.layout{gap:14px}
+.side{display:none}
+@media (min-width:1360px){
+  .layout{grid-template-columns:300px minmax(0,1fr) clamp(340px,26vw,420px)}
+  .side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;scrollbar-width:none}
+  .side::-webkit-scrollbar{display:none}
+}
+.scard{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px;flex:none}
+.scard>h2,.sec>h2{display:flex;align-items:center;gap:8px;margin:0;font:500 11px/1.2 var(--f-body);letter-spacing:.17em;text-transform:uppercase;color:var(--muted)}
+.hval{margin-left:auto;font:400 13px/1.2 var(--f-body);letter-spacing:0;text-transform:none;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:55%;text-align:right}
+.hval.off{color:var(--dim)}
+.htabs{margin-left:auto;display:flex;gap:12px}
+.htabs button{all:unset;cursor:pointer;font:500 12.5px/1 var(--f-body);letter-spacing:0;text-transform:none;color:var(--muted);padding:3px 0;border-bottom:1.5px solid transparent}
+.htabs button[aria-pressed="true"]{color:#fff;border-bottom-color:#fff}
+.htabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#histCv{display:block;width:100%;height:150px;border-radius:10px;background:#0f0f10}
+.sidepal{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.sidepal i{display:block;aspect-ratio:1;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.sidefoot{font:12px/1.4 var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* кадр */
+.stage{background:#111112;background-image:none;border-color:var(--line);border-radius:var(--r-card)}
+#after,#before{border-radius:12px}
+.tag{top:14px;font:600 11px/1 var(--f-body);letter-spacing:.18em;padding:8px 11px;border-radius:7px;background:rgba(28,28,30,.82);color:#f2f2f2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tag.l{left:14px}.tag.r{right:14px}
+.handle{width:44px;margin-left:-22px}
+.handle::before{left:21px;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.45)}
+.handle::after{left:2px;top:calc(50% - 20px);width:40px;height:40px;background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161616' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m9 7-5 5 5 5M15 7l5 5-5 5'/></svg>") center/20px no-repeat;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.handle:focus-visible::after{box-shadow:0 0 0 3px var(--accent),0 2px 10px rgba(0,0,0,.45)}
+.toast{bottom:18px;width:max-content;display:inline-flex;align-items:center;gap:12px;padding:12px 10px 12px 18px;border-radius:999px;background:rgba(22,22,24,.86);border:1px solid var(--glass-line);color:#f0f0f0;font-size:14px;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.4);pointer-events:none}
+.toast .tic{flex:none;width:18px;height:18px;color:var(--warm)}
+.toast .tt{min-width:0}
+.toast .tact{all:unset;pointer-events:auto;cursor:pointer;flex:none;padding:6px 10px;border-radius:999px;font-weight:500;color:#fff}
+.toast .tact:hover{background:rgba(255,255,255,.08)}
+.toast .tact:focus-visible{outline:2px solid var(--accent)}
+.toast:not(:has(.tact)){padding-right:18px}
+.toast.err{color:var(--err)}
+.toast.err .tic{color:var(--err)}
+.stage-bar .info{color:var(--muted)}
+.tl{background:var(--surface);border-color:var(--line);border-radius:var(--r-card)}
+
+/* настройки: карточки */
+.panel{background:transparent;border:0;border-radius:0;scrollbar-width:thin;scrollbar-color:#2c2c2f transparent}
+.phead{background:var(--bg);border:0;padding:0 0 4px;gap:12px}
+.ptabs{margin:0;padding:0;border-bottom:1px solid var(--line)}
+.ptabs button{color:var(--muted)}
+.ptabs button[aria-selected="true"]{color:#fff;border-bottom-color:#fff}
+.ptabs [aria-selected="true"] .ico{color:#fff}
+.tabpane{display:flex;flex-direction:column;gap:12px;padding:12px 0 4px}
+.tabpane[hidden]{display:none}
+.sec{background:var(--card);border:1px solid var(--line)!important;border-radius:var(--r-card)}
+.sec>h2{padding:17px 18px 12px}
+.sec>h2 .n{display:none}
+.body{padding:0 18px 18px}
+.body h3{color:var(--dim);font-size:10.5px;letter-spacing:.17em;font-weight:500}
+.row{grid-template-columns:112px minmax(0,1fr) 46px 18px;gap:12px}
+.row label{color:#c9c9cc;font-size:13px}
+.row output{color:#f2f2f2;font-size:12.5px}
+.kbtn{color:#3a3a3e}
+.line>label{color:#b9b9bd}
+.hint{color:var(--muted)}
+.seg{background:#0f0f10;border-color:var(--line);border-radius:12px}
+.seg button{color:var(--muted)}
+.seg button[aria-pressed="true"]{background:#2a2a2d;color:#fff;box-shadow:none}
+input[type=text],input[type=number],select,textarea{background-color:#0f0f10;border-color:var(--line-2)}
+select{background:#0f0f10 var(--chev) right 9px center/14px no-repeat}
+.btn{background:var(--raise);border-color:var(--line-2)}
+.btn:hover{background:var(--raise-2)}
+.dz{background:transparent;border-color:var(--line-2)}
+details.sub,.clipbox,.kedit,.elrow{border-color:var(--line);background:#111112}
+.chips button[aria-pressed="true"]{background:#e9e9ea;color:#111}
+
+/* ползунок: тонкая дорожка, белая заливка от нуля, планка вместо кружка */
+input[type=range]{height:24px;--a:0%;--b:50%;--z:-10px}
+input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:
+  linear-gradient(90deg,transparent calc(var(--z) - 1px),rgba(255,255,255,.45) calc(var(--z) - 1px) calc(var(--z) + 1px),transparent calc(var(--z) + 1px)) 0 -4px/100% 10px no-repeat,
+  linear-gradient(90deg,var(--track) 0 var(--a),var(--fill) var(--a) var(--b),var(--track) var(--b) 100%)}
+input[type=range]::-webkit-slider-thumb{width:4px;height:18px;margin-top:-8px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),0 1px 4px rgba(0,0,0,.5);transition:transform .12s}
+input[type=range]:active::-webkit-slider-thumb{transform:scaleY(1.2);box-shadow:0 0 0 1px rgba(0,0,0,.55),0 1px 4px rgba(0,0,0,.5)}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+input[type=range]::-moz-range-track{height:2px;border-radius:2px;background:linear-gradient(90deg,var(--track) 0 var(--a),var(--fill) var(--a) var(--b),var(--track) var(--b) 100%)}
+input[type=range]::-moz-range-progress{background:transparent}
+input[type=range]::-moz-range-thumb{width:4px;height:18px;border-radius:2px;border:0;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.row.anim input[type=range]{--fill:var(--warm)}
+input[type=range]:disabled{opacity:.35}
+
+/* стили: миниатюры, как полоса «луков» */
+.styles{gap:10px;padding:5px 30px 4px 5px}
+.styles button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;width:66px;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:0;background:none;transition:transform .1s}
+.styles button canvas{display:block;width:66px;height:66px;border-radius:11px;background:#1d1d1f;image-rendering:pixelated;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.styles button span{font-size:11.5px;line-height:1.2;color:var(--muted);text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.styles button:hover span{color:#d6d6d8}
+.styles button[aria-pressed="true"]{background:none;color:inherit}
+.styles button[aria-pressed="true"] canvas{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
+.styles button[aria-pressed="true"] span{color:#fff;font-weight:500}
+.styles button:focus-visible{outline:none}
+.styles button:focus-visible canvas{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
+.side .styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px;overflow:visible;padding:2px;-webkit-mask-image:none;mask-image:none}
+.side .styles button{width:auto;min-width:0}
+.side .styles button span{max-width:100%}
+.side .styles button canvas{width:100%;height:auto;aspect-ratio:1}
+
+@media (max-width:719px){
+  .app{gap:0;padding-block:0}
+  .stage{border-radius:0}
+  #after,#before{border-radius:8px}
+  .tag{top:10px;padding:6px 9px;font-size:10px}
+  .tag.l{left:10px}.tag.r{right:10px}
+  .toast{top:12px;bottom:auto;padding:10px 8px 10px 14px;font-size:13.5px;gap:8px}
+  .panel{background:var(--bg);box-shadow:var(--shadow-up),inset 0 1px 0 var(--glass-line)}
+  .sheet-grab{background:var(--bg)}
+  .sheet-grab i{background:#3a3a3e}
+  .tabpane{padding:4px 12px 16px;gap:10px}
+  .tabpane>.tabs{margin:4px 0 2px}
+  .sec>h2{font-size:11px;min-height:46px;padding:12px 16px}
+  .tabpane .sec>h2::after{margin-left:10px;border-color:var(--dim)}
+  .tabpane .sec.open>h2{padding-bottom:8px}
+  .hval{font-size:13.5px}
+  .body{padding:0 16px 14px;gap:10px}
+  .row{grid-template-columns:minmax(0,1fr) auto 30px}
+  .vstyles .styles{margin:0 -18px;padding:5px 18px 4px}
+  .row>label{color:#d0d0d3;font-size:14px}
+  .row>input[type=range]{height:36px}
+  input[type=range]::-webkit-slider-runnable-track{height:3px}
+  input[type=range]::-webkit-slider-thumb{width:6px;height:24px;margin-top:-10.5px;border-radius:3px}
+  input[type=range]::-moz-range-thumb{width:6px;height:24px}
+  input[type=range]::-moz-range-track{height:3px}
+  .app>.ptabs{background:#0e0e0f}
+  .app>.ptabs button[aria-selected="true"]::before{background:rgba(255,255,255,.09)}
+  .app>.ptabs [aria-selected="true"] .ico{color:#fff}
+  .app>.ptabs .dot{box-shadow:0 0 0 2px #0e0e0f}
+  #tgFile,#tgView{background:var(--surface)}
+  .vstyles .styles{gap:12px}
+  .styles button{width:62px}
+  .styles button canvas{width:62px;height:62px}
+}
 </style>
 
 <div class="app">
@@ -690,6 +857,22 @@ body.cws-on{overflow:hidden}
   </header>
 
   <main class="layout">
+    <aside class="side" id="side" aria-label="Обзор">
+      <section class="scard" id="sideLooks">
+        <h2>Стили <span class="hval" id="sideLookName"></span></h2>
+        <div id="sideStyles"></div>
+      </section>
+      <section class="scard">
+        <h2>Гистограмма <span class="htabs" id="histTabs" role="group" aria-label="Каналы"><button data-ch="rgb" aria-pressed="true">RGB</button><button data-ch="r" aria-pressed="false">R</button><button data-ch="g" aria-pressed="false">G</button><button data-ch="b" aria-pressed="false">B</button></span></h2>
+        <canvas id="histCv" aria-label="Гистограмма готового кадра и кривая яркости"></canvas>
+        <p class="hint">Заливка — цвета готового кадра. Линия — кривая из «Предобработки»: яркость, контраст и гамма.</p>
+      </section>
+      <section class="scard">
+        <h2>Палитра <span class="hval" id="sidePalN"></span></h2>
+        <div class="sidepal" id="sidePal"></div>
+        <div class="sidefoot" id="sideInfo"></div>
+      </section>
+    </aside>
     <section class="stage-col" aria-label="Холст">
       <div class="stage" id="stage">
         <div class="frame" id="frame">
@@ -4100,6 +4283,7 @@ function renderDisplay() {
   if (KEYS_READY) placeEmitter();
   if (ELS_READY) placeElSel();
   if (SHORE_UI_READY) placeNoteUI();
+  if (STUDIO_READY) studioAfterRender();
   $('#cycleInfo').textContent = !S.cycle.on ? '' : G.trueColor ? 'не работает с «Цвета оригинала»' : `в цикле ${G.cycleN || 0} цв.` + ((G.cycleN || 0) < 2 ? ' — расширьте выбор' : '');
   fillGifSizes();
   const ex = exportScale();
@@ -4341,7 +4525,7 @@ function setTab(t) {
   if (ELS_READY) { placeElSel(); tickElPreviews(); }
 }
 document.querySelector('.ptabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) setTab(b.dataset.tab); });
-$('#styles').innerHTML = STYLES.map(s => `<button data-style="${s.id}" aria-pressed="false">${s.name}</button>`).join('');
+$('#styles').innerHTML = STYLES.map(s => `<button data-style="${s.id}" aria-pressed="false" title="${s.name}"><canvas width="1" height="1" aria-hidden="true"></canvas><span>${s.name}</span></button>`).join('');
 $('#styles').addEventListener('click', e => {
   const b = e.target.closest('button[data-style]'); if (!b) return;
   const st = STYLES.find(s => s.id === b.dataset.style);
@@ -4353,7 +4537,7 @@ $('#styles').addEventListener('click', e => {
   S.style = st.id;
   applyTimeline(TL.frame);
   syncUI(); invalidate('B');
-  toast(`Стиль «${st.name}». Любой ползунок можно подвинуть дальше.`);
+  toast(`Стиль «${st.name}». Любой ползунок можно подвинуть дальше. Отменить — Ctrl+Z.`);
 });
 
 /* ---------- лампа на кадре ---------- */
@@ -5016,7 +5200,18 @@ $('#redrawBtn').onclick = () => {
 
 /* ---------- экспорт ---------- */
 const toastEl = $('#toast'); let toastT = 0;
-function toast(t, err) { toastEl.textContent = t; toastEl.className = 'toast' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => { toastEl.textContent = ''; }, 5000); }
+const TOAST_UNDO = /\s*(?:Отменить|Отмена|Вернуть)\s*—\s*Ctrl\+Z\.?\s*$/;
+function toast(t, err) {
+  clearTimeout(toastT);
+  toastEl.className = 'toast' + (err ? ' err' : '');
+  if (!t) { toastEl.textContent = ''; return; }
+  let msg = String(t); const undo = !err && TOAST_UNDO.test(msg);
+  if (undo) msg = msg.replace(TOAST_UNDO, '');
+  toastEl.innerHTML = `<svg class="tic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${err ? "<circle cx='12' cy='12' r='9'/><path d='M12 7.5v5.5M12 16.5h.01'/>" : "<path d='M12 3.5 13.9 9a2 2 0 0 0 1.2 1.2L20.5 12l-5.4 1.8a2 2 0 0 0-1.2 1.2L12 20.5 10.1 15a2 2 0 0 0-1.2-1.2L3.5 12l5.4-1.8A2 2 0 0 0 10.1 9z'/>"}</svg><span class="tt"></span>` + (undo ? '<button class="tact" type="button" title="Ctrl+Z">Отменить</button>' : '');
+  toastEl.querySelector('.tt').textContent = msg;
+  toastT = setTimeout(() => { toastEl.textContent = ''; }, undo ? 7000 : 5000);
+}
+toastEl.addEventListener('click', e => { if (e.target.closest('.tact')) { histGo(-1); } });
 let modalUrl = '';
 /* «Поделиться» на телефоне: готовый файл уходит в системное меню — Telegram, Instagram, «Фото».
    Меню открывается только по нажатию, поэтому после сборки файла показываем окно с кнопкой.
@@ -7329,7 +7524,10 @@ window.addEventListener('paste', e => {
 /* ---------- ползунки: заливка дорожки до значения ---------- */
 function paintRange(el) {
   const mn = el.min === '' ? 0 : +el.min, mx = el.max === '' ? 100 : +el.max, v = +el.value;
-  el.style.setProperty('--p', (mx > mn ? clamp((v - mn) / (mx - mn), 0, 1) * 100 : 0).toFixed(2) + '%');
+  const p = mx > mn ? clamp((v - mn) / (mx - mn), 0, 1) * 100 : 0, z = mn < 0 && mx > 0 ? -mn / (mx - mn) * 100 : 0;
+  el.style.setProperty('--p', p.toFixed(2) + '%');
+  el.style.setProperty('--a', Math.min(p, z).toFixed(2) + '%'); el.style.setProperty('--b', Math.max(p, z).toFixed(2) + '%');
+  el.style.setProperty('--z', z > 0 ? z.toFixed(2) + '%' : '-10px');
 }
 function paintRanges(root = document) { root.querySelectorAll('input[type=range]').forEach(paintRange); }
 document.addEventListener('input', e => { if (e.target && e.target.type === 'range') paintRange(e.target); }, true);
@@ -7355,9 +7553,13 @@ function setSheet(s) {
 setSheet('peek');
 // на телефоне вкладки — отдельная строка внизу, «картинка/текст» — в начале «Источника»; на компьютере всё на старых местах
 const NAV = document.querySelector('.ptabs'), MODE_TABS = document.querySelector('header .tabs');
+const WIDE = window.matchMedia ? matchMedia('(min-width:1360px)') : { matches: false, addEventListener() {} };
+WIDE.addEventListener && WIDE.addEventListener('change', () => { placeChrome(); invalidate('D'); });
 function placeChrome() {
   const sty = $('#styles');
-  if (PHONE.matches) { if (sty.parentElement !== $('#varStyles')) $('#varStyles').appendChild(sty); } else if (sty.parentElement !== $('.phead')) $('.phead').prepend(sty);
+  if (PHONE.matches) { if (sty.parentElement !== $('#varStyles')) $('#varStyles').appendChild(sty); }
+  else if (WIDE.matches) { if (sty.parentElement !== $('#sideStyles')) $('#sideStyles').appendChild(sty); }
+  else if (sty.parentElement !== $('.phead')) $('.phead').prepend(sty);
   if (PHONE.matches) { if (NAV.parentElement !== $('.app')) $('.app').appendChild(NAV); const sp = document.querySelector('.tabpane[data-tab="src"]'); if (MODE_TABS.parentElement !== sp) sp.prepend(MODE_TABS); }
   else { if (NAV.parentElement !== $('.phead')) $('.phead').appendChild(NAV); if (MODE_TABS.parentElement !== $('header')) $('header').appendChild(MODE_TABS); }
 }
@@ -8807,4 +9009,122 @@ samplePromise.then(s => {
   if (!s && !(window.claude && typeof window.claude.complete === 'function'))
     setAi('Сейчас на холсте пример плана. Вызов Claude в этом просмотре недоступен — правьте JSON-план вручную.');
 });
+
+/* ---------- студийный вид: значение в заголовке карточки, миниатюры стилей, гистограмма, палитра ---------- */
+document.querySelectorAll('.sec>h2').forEach(h => { h.dataset.t = [...h.childNodes].filter(n => !(n.classList && n.classList.contains('n'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim(); h.insertAdjacentHTML('beforeend', '<span class="hval" aria-hidden="true"></span>'); });
+const segTxt = sel => { const b = document.querySelector(sel + ' button[aria-pressed="true"]'); return b ? b.textContent.trim() : ''; };
+const SEC_VAL = [
+  [/^Кадр/, () => segTxt('#aspectSeg')],
+  [/Сетка/, () => G.W ? `${G.W}×${G.H}` : ''],
+  [/^Палитра$/, () => G.trueColor ? 'цвета оригинала' : (G.pal && G.pal.length ? G.pal.length + ' цв.' : '')],
+  [/Дизеринг/, () => G.trueColor && !/levels/.test(S.palette.method) ? '—' : S.dither.type === 'none' ? 'выкл' : (DITHER_NAMES[S.dither.type] || S.dither.type)],
+  [/^Лампа$/, () => S.light.on ? segTxt('#lightTypeSeg') || 'вкл' : 'выкл'],
+  [/Ещё лампы/, () => (S.light.extra || []).length ? S.light.extra.length + ' шт.' : 'нет'],
+  [/Интерфейс очков/, () => S.shore.enabled === false ? 'спрятан' : 'показан'],
+  [/Аннотации/, () => `${(S.shore.notes || []).length} из ${typeof MAX_NOTES !== 'undefined' ? MAX_NOTES : 12}`],
+  [/Элементы/, () => S.els.on === false ? 'выкл' : `${(S.els.list || []).length} шт.`],
+  [/Частицы/, () => S.parts.on ? segTxt('#partsSeg') || 'вкл' : 'выкл'],
+  [/Анимация и экспорт/, () => `${S.anim.frames} кадр. · ${S.anim.fps} к/с`],
+  [/Хроматическая/, () => S.fx.ca > 0 ? S.fx.ca + ' px' : 'выкл']
+];
+function secVals() {
+  document.querySelectorAll('.sec>h2').forEach(h => {
+    const v = h.querySelector(':scope > .hval'); if (!v) return;
+    const rule = SEC_VAL.find(([re]) => re.test(h.dataset.t));
+    let t = '';
+    if (rule) { try { t = rule[1]() || ''; } catch (e) { t = ''; } }
+    else { const cb = h.parentElement.querySelector('.body input[type=checkbox][data-bind$=".on"]'); if (cb) t = cb.checked ? 'вкл' : 'выкл'; }
+    if (v.textContent !== t) v.textContent = t;
+    v.classList.toggle('off', t === 'выкл' || t === 'нет' || t === 'спрятан');
+  });
+  const st = STYLES.find(x => x.id === S.style); $('#sideLookName').textContent = st ? st.name : 'свои настройки';
+}
+{ const s1 = syncUI; syncUI = function () { const r = s1.apply(this, arguments); secVals(); return r; }; }
+
+// гистограмма готового кадра и кривая «Предобработки»
+const HISTO = { ch: 'rgb', last: 0, q: 0 };
+$('#histTabs').addEventListener('click', e => { const b = e.target.closest('button[data-ch]'); if (!b) return; HISTO.ch = b.dataset.ch; document.querySelectorAll('#histTabs button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawHisto(); });
+function drawHisto() {
+  const cv = $('#histCv'); if (!cv || cv.offsetParent === null || !G.W) return;
+  const dpr = window.devicePixelRatio || 1, w = Math.max(10, Math.round(cv.clientWidth * dpr)), h = Math.max(10, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const c = cv.getContext('2d'); c.clearRect(0, 0, w, h);
+  const N = 48, bins = { r: new Float32Array(N), g: new Float32Array(N), b: new Float32Array(N), l: new Float32Array(N) };
+  let d; try { d = gridCv.getContext('2d').getImageData(0, 0, G.W, G.H).data; } catch (e) { return; }
+  for (let i = 0; i < d.length; i += 4) { const r = d[i], g = d[i + 1], b = d[i + 2]; const q = v => Math.min(N - 1, (v * N / 256) | 0); bins.r[q(r)]++; bins.g[q(g)]++; bins.b[q(b)]++; bins.l[q(0.299 * r + 0.587 * g + 0.114 * b)]++; }
+  const sm = a => a.map((v, i) => (a[Math.max(0, i - 1)] + 2 * v + a[Math.min(N - 1, i + 1)]) / 4);
+  for (const k in bins) bins[k] = sm(sm(sm(bins[k])));
+  const chs = HISTO.ch === 'rgb' ? ['r', 'g', 'b'] : [HISTO.ch];
+  let mx = 1; for (const k of chs.concat('l')) for (const v of bins[k]) mx = Math.max(mx, Math.sqrt(v));
+  const pad = 6 * dpr, X = i => pad + i / (N - 1) * (w - 2 * pad), Y = v => h - pad - Math.sqrt(v) / mx * (h - 2 * pad) * 0.92;
+  const area = (a, fill) => { c.beginPath(); c.moveTo(X(0), h - pad); for (let i = 0; i < N; i++) c.lineTo(X(i), Y(a[i])); c.lineTo(X(N - 1), h - pad); c.closePath(); c.fillStyle = fill; c.fill(); };
+  c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 1;
+  for (let k = 1; k < 4; k++) { const x = Math.round(pad + k / 4 * (w - 2 * pad)) + 0.5, y = Math.round(pad + k / 4 * (h - 2 * pad)) + 0.5; c.beginPath(); c.moveTo(x, pad); c.lineTo(x, h - pad); c.moveTo(pad, y); c.lineTo(w - pad, y); c.stroke(); }
+  if (HISTO.ch === 'rgb') area(bins.l, 'rgba(190,175,215,.28)');
+  c.globalCompositeOperation = 'lighter';
+  const col = { r: 'rgba(235,70,70,', g: 'rgba(70,200,110,', b: 'rgba(70,110,240,' };
+  for (const k of chs) area(bins[k], col[k] + (chs.length > 1 ? '.38)' : '.62)'));
+  c.globalCompositeOperation = 'source-over';
+  // кривая: та же формула, что в предобработке
+  const bOff = S.pre.brightness / 100 * 0.4, cf = Math.exp(S.pre.contrast / 100 * 1.1), ig = 1 / S.pre.gamma;
+  const f = x => Math.pow(clamp((x - 0.5) * cf + 0.5 + bOff, 0, 1), ig);
+  const CX = x => pad + x * (w - 2 * pad), CY = y => h - pad - y * (h - 2 * pad);
+  c.setLineDash([3 * dpr, 4 * dpr]); c.strokeStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.moveTo(CX(0), CY(0)); c.lineTo(CX(1), CY(1)); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = '#fff'; c.lineWidth = 2 * dpr; c.beginPath();
+  for (let i = 0; i <= 64; i++) { const x = i / 64; i ? c.lineTo(CX(x), CY(f(x))) : c.moveTo(CX(x), CY(f(x))); }
+  c.stroke();
+  for (const x of [0, 0.25, 0.5, 0.75, 1]) { c.beginPath(); c.arc(CX(x), CY(f(x)), (x === 0.5 ? 5 : 4) * dpr, 0, 7); c.fillStyle = x === 0.5 ? '#fff' : '#151516'; c.fill(); c.lineWidth = 1.6 * dpr; c.strokeStyle = '#fff'; c.stroke(); }
+}
+function sideInfo() {
+  const sw = $('#swatches'), sp = $('#sidePal');
+  if (sp.offsetParent !== null && sp.dataset.src !== sw.innerHTML) { sp.innerHTML = sw.innerHTML; sp.dataset.src = sw.innerHTML; }
+  $('#sidePalN').textContent = G.trueColor ? 'оригинал' : (G.pal && G.pal.length ? G.pal.length + ' цв.' : '');
+  $('#sideInfo').textContent = G.W ? `${G.W}×${G.H} клеток · ${G.ms | 0} мс` : '';
+}
+
+// миниатюры стилей: каждый стиль на текущей картинке, пересобираются при смене картинки или рамки
+const THUMB = { key: '', t: 0, ids: new WeakMap(), n: 0 };
+const oid = o => { if (!o || typeof o !== 'object') return 0; if (!THUMB.ids.has(o)) THUMB.ids.set(o, ++THUMB.n); return THUMB.ids.get(o); };
+const thumbKey = () => [S.mode, S.mode === 'image' ? oid(src) : oid(plan), S.aspect, S.crop.cx, S.crop.cy, S.crop.zoom].join('|');
+function thumbsSoon(delay = 700) { if (thumbKey() === THUMB.key) return; clearTimeout(THUMB.t); THUMB.t = setTimeout(renderThumbs, delay); }
+function renderThumbs() {
+  THUMB.t = 0;
+  const box = $('#styles'); if (!box || box.offsetParent === null) return;
+  if (!G.W || (S.mode === 'image' && !src) || VAR.busy || gifJob || vidJob || anim.on || raf || dirty !== null || CWS_OPEN()) { THUMB.t = setTimeout(renderThumbs, 900); return; }
+  const key = thumbKey(); if (key === THUMB.key) return;
+  const keep = styleSnapshot(), keepGrid = { ...S.grid }, keepG = { ...G }, keepSw = $('#swatches').innerHTML;
+  const save = document.createElement('canvas'); save.width = gridCv.width; save.height = gridCv.height; save.getContext('2d').drawImage(gridCv, 0, 0);
+  HIST.lock = true;
+  try {
+    S.grid.snap = false; S.grid.width = 72;
+    for (const st of STYLES) {
+      const base = JSON.parse(JSON.stringify(DEFAULTS)); mergeInto(base, st.s);
+      for (const k of STYLE_KEYS) S[k] = base[k];
+      S.palette.custom = keep.palette.custom; S.palette.customName = keep.palette.customName; S.light.extra = [];
+      buildWork(); buildBase(); quantize(); applyEffects();
+      const c = box.querySelector(`button[data-style="${st.id}"] canvas`); if (!c) continue;
+      const side = Math.min(G.W, G.H), sx = (G.W - side) >> 1, sy = Math.round((G.H - side) * 0.42);
+      c.width = side * 2; c.height = side * 2;
+      const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(gridCv, sx, sy, side, side, 0, 0, c.width, c.height);
+    }
+    THUMB.key = key;
+  } catch (e) { console.error(e); THUMB.key = key; }
+  finally {
+    for (const k of STYLE_KEYS) S[k] = keep[k];
+    S.grid = keepGrid; Object.assign(G, keepG);
+    gridCv.width = save.width; gridCv.height = save.height; gridCv.getContext('2d').drawImage(save, 0, 0);
+    $('#swatches').innerHTML = keepSw;
+    HIST.lock = false;
+    invalidate('A');
+  }
+}
+new MutationObserver(() => { if (!$('#varModal').hidden) thumbsSoon(300); }).observe($('#varModal'), { attributes: true, attributeFilter: ['hidden'] });
+function studioAfterRender() {
+  secVals(); sideInfo();
+  const now = performance.now();
+  if (!anim.on || now - HISTO.last > 500) { HISTO.last = now; if (!HISTO.q) HISTO.q = requestAnimationFrame(() => { HISTO.q = 0; drawHisto(); }); }
+  if (!anim.on) thumbsSoon();
+}
+var STUDIO_READY = true;
+secVals();
 </script>
