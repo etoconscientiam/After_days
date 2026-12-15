@@ -1850,13 +1850,34 @@ async function makeFixtures(browser) {
       await r.click('#cwsOutline [data-v="none"]'); await r.waitForFunction(w => CH.spr[0].w === w - 2 && !$('#charWs').classList.contains('busy'), a, { timeout: 15000 });
       await r.click('#cwsOutline [data-v="shade"]'); await r.waitForFunction(w => CH.spr[0].w === w, a, { timeout: 15000 });
     });
-    await check('5 анимаций персонажа: число кадров, один размер кадра, эффекты на месте', async () => {
+    await check('скелет по силуэту: голова, две руки, две ноги; в шаге ступня отрывается от земли', async () => {
+      const g = await r.evaluate(() => { const s = CH.spr[CH.fig], rig = chRig(s); return { head: !!rig.head, arms: [!!rig.armL, !!rig.armR], legs: rig.legs.length, neck: +(rig.neck / s.h).toFixed(2), hip: +(rig.hipY / s.h).toFixed(2) }; });
+      eq([g.head, g.arms, g.legs], [true, [true, true], 2], 'части'); ok(g.neck > 0.15 && g.neck < 0.4 && g.hip > 0.5 && g.hip < 0.8, JSON.stringify(g));
+      const st = await r.evaluate(() => { const s = chBuildSet('walk'), low = (f, right) => { for (let y = s.FH - 1; y >= 0; y--) for (let x = right ? s.FW >> 1 : 0; x < (right ? s.FW : s.FW >> 1); x++) if (f.d[(y * s.FW + x) * 4 + 3] > 200) return y; return -1; }; return [low(s.frames[2], 0), low(s.frames[2], 1), low(s.frames[0], 0)]; });
+      ok(st[0] < st[1] - 2 && st[2] >= st[1] - 1, 'левая ступня не поднялась: ' + st);
+      return `шея ${g.neck}, бёдра ${g.hip}`;
+    });
+    await check('12 анимаций героя: число кадров, один размер кадра, кадры не пустые', async () => {
       const a = await r.evaluate(() => CH_ANIMS.hero.map(([n]) => { const s = chBuildSet(n); return [n, s.frames.length, s.FW + 'x' + s.FH, s.frames.every(f => f.d.some((v, i) => i % 4 === 3 && v))]; }));
-      eq(a.map(x => x[1]), [4, 11, 16, 6, 14], 'кадров'); ok(new Set(a.map(x => x[2])).size === 1, 'разный размер кадра'); ok(a.slice(0, 4).every(x => x[3]), 'пустые кадры');
+      eq(a.map(x => x[0]), ['idle', 'walk', 'jump', 'hit', 'death', 'levelup', 'attack', 'cast', 'heal', 'shield', 'freeze', 'stun']);
+      eq(a.map(x => x[1]), [8, 8, 12, 7, 18, 16, 11, 14, 14, 12, 16, 12], 'кадров'); ok(new Set(a.map(x => x[2])).size === 1, 'разный размер кадра');
+      ok(a.filter(x => x[0] !== 'death').every(x => x[3]), 'пустые кадры');
+      eq(await r.evaluate(() => [document.querySelectorAll('#cwsAnims button').length, document.querySelectorAll('#cwsAnims .cws-sep').length]), [12, 1], 'кнопки анимаций');
       ok(await r.evaluate(() => { const s = chBuildSet('jump'), top = f => { for (let y = 0; y < s.FH; y++) for (let x = 0; x < s.FW; x++) if (f.d[(y * s.FW + x) * 4 + 3] > 200) return y; }; return top(s.frames[5]) < top(s.frames[0]) - 15; }), 'прыжок не поднимает');
-      ok(await hasCol("chBuildSet('levelup').frames[8]", [255, 216, 74], 30), 'у левелапа нет ореола цвета эффекта');
-      ok(await hasCol("chBuildSet('hit').frames[0]", [255, 255, 255], 3), 'удар без белой вспышки');
       return a.map(x => x[0] + ' ' + x[1]).join(', ');
+    });
+    await check('эффекты: ореол левелапа, дуга атаки, шар заклинания, зелёное лечение, щит, лёд, звёзды, тело ложится и растворяется', async () => {
+      const F = [255, 216, 74];
+      ok(await hasCol("chBuildSet('levelup').frames[8]", F, 30), 'левелап без ореола');
+      ok(await hasCol("chBuildSet('hit').frames[0]", [255, 255, 255], 3), 'урон без белой вспышки');
+      ok(await r.evaluate(F => { const s = chBuildSet('attack'), f = s.frames[3]; let n = 0; for (let y = 0; y < s.FH; y++) for (let x = Math.round(s.FW * 0.62); x < s.FW; x++) { const i = (y * s.FW + x) * 4; if (f.d[i + 3] && Math.abs(f.d[i] - F[0]) + Math.abs(f.d[i + 1] - F[1]) + Math.abs(f.d[i + 2] - F[2]) < 40) n++; } return n > 6; }, F), 'нет дуги удара справа');
+      ok(await hasCol("chBuildSet('cast').frames[7]", F, 30), 'нет шара');
+      ok(await hasCol("chBuildSet('heal').frames[6]", [96, 226, 120], 40), 'лечение не зелёное');
+      ok(await r.evaluate(F => { const s = chBuildSet('shield'), f = s.frames[6]; for (let y = 0; y < s.FH; y++) for (let x = 0; x < s.FW * 0.25; x++) { const i = (y * s.FW + x) * 4; if (f.d[i + 3] > 150 && Math.abs(f.d[i] - F[0]) + Math.abs(f.d[i + 1] - F[1]) + Math.abs(f.d[i + 2] - F[2]) < 40) return true; } return false; }, F), 'щит не охватывает тело');
+      ok(await hasCol("chBuildSet('freeze').frames[9]", [170, 225, 255], 40), 'нет льда');
+      ok(await hasCol("chBuildSet('stun').frames[0]", [255, 214, 64], 20), 'нет звёзд');
+      const d = await r.evaluate(() => { const s = chBuildSet('death'), bb = f => { let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0; for (let y = 0; y < s.FH; y++) for (let x = 0; x < s.FW; x++) if (f.d[(y * s.FW + x) * 4 + 3] > 200) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { w: x1 - x0, h: y1 - y0, n }; }; return [bb(s.frames[0]), bb(s.frames[12]), bb(s.frames[17])]; });
+      ok(d[1].w > d[1].h * 1.5, 'тело не легло ' + JSON.stringify(d[1])); ok(d[2].n < d[0].n * 0.05, 'не растворилось');
     });
     await check('монетка: вращение сжимает диск до ребра, левелап меняет металл, вид сзади', async () => {
       await r.click('#cwsKind [data-kind="coin"]'); await r.waitForFunction(() => CH.kind === 'coin' && CH.coinSpr && CH.set && !$('#charWs').classList.contains('busy'), null, { timeout: 15000 });
@@ -1889,7 +1910,7 @@ async function makeFixtures(browser) {
       await r.click('#cwsAnims [data-anim="jump"]'); const before = await hash(r);
       await r.click('#cwsToStudio'); await settle(r, 200);
       const st = await r.evaluate(() => { const e = S.els.list[S.els.list.length - 1]; return { ws: $('#charWs').hidden, tab: activeTab, type: e.type, n: SPRITES[e.sprite].n, size: e.size, fh: SPRITES[e.sprite].fh, name: SPRITES[e.sprite].name }; });
-      eq([st.ws, st.tab, st.type, st.n], [true, 'fx', 'sprite', 11]); eq(st.size, st.fh, 'спрайт не 1:1');
+      eq([st.ws, st.tab, st.type, st.n], [true, 'fx', 'sprite', 12]); eq(st.size, st.fh, 'спрайт не 1:1');
       ok((await hash(r)).g !== before.g, 'элемент не нарисовался');
       return st.name;
     });

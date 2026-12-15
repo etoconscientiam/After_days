@@ -579,6 +579,7 @@ details.sub,.elrow,.clipbox,.kedit{border-radius:var(--r-m)}
 .cws-anims::-webkit-scrollbar,.cws-views::-webkit-scrollbar{display:none}
 .cws-anims button{padding:8px 13px;font:500 13px var(--f-sans,inherit);flex:none;border-radius:999px}
 .cws-anims:empty{display:none}
+.cws-sep{flex:none;width:1px;align-self:stretch;margin:4px 3px;background:var(--line-2)}
 .cws-views{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px}
 .cws-views[hidden]{display:none}
 .cws-views button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;height:58px;padding:4px 8px;border:1px solid var(--line-2);border-radius:10px;display:grid;place-items:center;background:var(--surface)}
@@ -7224,10 +7225,11 @@ const CH = {
        shadow: true, label: true, flip: false, coin: 48, metal: 'gold', part: 'bust', relief: 'color', back: -1, scale: 1, what: 'one' }
 };
 const CH_ANIMS = {
-  hero: [['idle', 'Стойка'], ['jump', 'Прыжок'], ['levelup', 'Левелап'], ['hit', 'Удар'], ['death', 'Смерть']],
+  hero: [['idle', 'Стойка'], ['walk', 'Шаг'], ['jump', 'Прыжок'], ['hit', 'Урон'], ['death', 'Смерть'],
+    ['levelup', 'Левелап'], ['attack', 'Атака'], ['cast', 'Заклинание'], ['heal', 'Лечение'], ['shield', 'Щит'], ['freeze', 'Заморозка'], ['stun', 'Оглушение']],
   coin: [['appear', 'Появление'], ['spin', 'Вращение'], ['shine', 'Блеск'], ['pickup', 'Подбор'], ['levelup', 'Левелап']]
 };
-const CH_FPS = { idle: 6, jump: 12, levelup: 12, hit: 12, death: 10, appear: 14, spin: 10, shine: 12, pickup: 14 };
+const CH_FPS = { idle: 8, walk: 10, jump: 12, levelup: 12, hit: 12, death: 10, attack: 14, cast: 12, heal: 10, shield: 12, freeze: 10, stun: 10, appear: 14, spin: 10, shine: 12, pickup: 14 };
 const METAL = {
   bronze: ['#2e1608', '#6a3a1c', '#a8622f', '#d8945a', '#f6cf9c'],
   silver: ['#262c38', '#5c6676', '#99a4b4', '#d2dae6', '#ffffff'],
@@ -7604,19 +7606,6 @@ function rBlit(dst, b, ax, ay, sx = 1, sy = 1, m) {
     }
   }
 }
-// ореол: пиксели вокруг силуэта на расстоянии до rad (ромбом), рисуется под спрайтом
-function rGlow(dst, b, ax, ay, col, rad, alpha) {
-  const pad = rad, w = b.w + pad * 2, h = b.h + pad * 2, m = new Uint8Array(w * h);
-  for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.d[(y * b.w + x) * 4 + 3]) m[(y + pad) * w + x + pad] = 1;
-  let cur = m;
-  for (let r = 0; r < rad; r++) {
-    const nx = new Uint8Array(cur);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (cur[i]) continue; if ((x > 0 && cur[i - 1]) || (x < w - 1 && cur[i + 1]) || (y > 0 && cur[i - w]) || (y < h - 1 && cur[i + w])) nx[i] = r + 2; }
-    cur = nx;
-  }
-  const x0 = Math.round(ax - b.w / 2) - pad, y0 = Math.round(ay) - b.h - pad;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = cur[y * w + x]; if (v > 1) rPut(dst, x0 + x, y0 + y, col, alpha * (v === 2 ? 1 : 0.55)); }
-}
 function rEllipse(b, cx, cy, rx, ry, col, a, ring) {
   for (let y = Math.floor(cy - ry - 1); y <= Math.ceil(cy + ry + 1); y++) for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x++) {
     const d = Math.hypot((x - cx) / Math.max(0.5, rx), (y - cy) / Math.max(0.5, ry));
@@ -7653,70 +7642,422 @@ function rDrop(b, row, k) {
   return o;
 }
 
-/* --- 4. анимации персонажа --- */
+/* --- 4. скелет по силуэту: голова, туловище, руки, ноги ---
+   Части находятся без разметки: щель между ногами снизу — пах; самая узкая строка между головой и плечами — шея;
+   всё, что шире бёдер на высоте туловища, — руки. Если что-то не нашлось, эта часть просто остаётся в туловище. */
+function chRig(spr) {
+  if (spr._rig) return spr._rig;
+  const w = spr.w, h = spr.h, d = spr.d, A = (x, y) => d[(y * w + x) * 4 + 3] > 0;
+  const runs = [];
+  for (let y = 0; y < h; y++) { const r = []; let s = -1; for (let x = 0; x <= w; x++) { const a = x < w && A(x, y); if (a && s < 0) s = x; else if (!a && s >= 0) { r.push([s, x - 1]); s = -1; } } runs.push(r); }
+  let sx = 0, sn = 0; for (let y = h >> 1; y < h; y++) for (const [a, b] of runs[y]) { sx += (a + b) / 2 * (b - a + 1); sn += b - a + 1; }
+  const mid = sn ? sx / sn : w / 2, minRun = Math.max(1, Math.round(w * 0.05));
+  const gapAt = y => {
+    const r = runs[y].filter(([a, b]) => b - a + 1 >= minRun); let best = null, bd = 1e9;
+    for (let i = 0; i + 1 < r.length; i++) { const g = (r[i][1] + r[i + 1][0]) / 2, dd = Math.abs(g - mid); if (dd < bd && dd < w * 0.28) { bd = dd; best = { g, L: r[i], R: r[i + 1] }; } }
+    return best;
+  };
+  // пах: верх непрерывной полосы строк со щелью, начинающейся у ступней
+  let crotch = -1, seen = 0, miss = 0;
+  for (let y = h - 1; y >= Math.round(h * 0.35); y--) {
+    if (gapAt(y)) { seen++; miss = 0; crotch = y; continue; }
+    if (!seen && h - 1 - y < h * 0.16) continue;
+    if (seen && miss++ < Math.max(1, Math.round(h * 0.02))) continue;
+    break;
+  }
+  if (seen < h * 0.06) crotch = -1;
+  // ноги сомкнуты по всей длине (или щель залита контуром): делим низ пополам, если он достаточно широкий
+  let split = false;
+  if (crotch < 0) { const ws = []; for (let y = Math.round(h * 0.7); y < h; y++) { const r = runs[y]; if (r.length) ws.push(r[r.length - 1][1] - r[0][0] + 1); } ws.sort((x, y) => x - y); split = ws.length > 0 && ws[ws.length >> 1] >= Math.max(4, w * 0.28); }
+  // ноги, сомкнутые выше колен, щели не дают: верх ног — не ниже типичных 62% роста
+  const hipY = crotch > 0 ? Math.min(crotch, Math.round(h * 0.62)) : Math.round(h * 0.66);
+  const gx = new Float32Array(h).fill(mid);
+  if (crotch > 0) { let last = gapAt(crotch).g; for (let y = hipY; y < h; y++) { const g = y >= crotch && gapAt(y); if (g) last = g.g; gx[y] = last; } }
+  // ширина бёдер — медиана краёв центральной полосы от бёдер до колен
+  const ls = [], rs = [];
+  for (let y = hipY; y < Math.max(hipY + 1, Math.round(hipY + (h - hipY) * 0.6)); y++) {
+    const g = crotch > 0 && y >= crotch ? gapAt(y) : null;
+    if (g) { ls.push(g.L[0]); rs.push(g.R[1]); continue; }
+    const r = runs[y].find(([a, b]) => a <= gx[y] + 1 && b >= gx[y] - 1); if (r) { ls.push(r[0]); rs.push(r[1]); }
+  }
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+  const cL = ls.length ? med(ls) : Math.round(mid - w * 0.25), cR = rs.length ? med(rs) : Math.round(mid + w * 0.25);
+  // шея: самая узкая «центральная» полоса между головой и плечами
+  const cw = y => { let bw = 0, bd = 1e9; for (const [a, b] of runs[y]) { const dd = mid < a ? a - mid : mid > b ? mid - b : 0; if (dd < bd) { bd = dd; bw = b - a + 1; } } return bw; };
+  const y0n = Math.round(h * 0.1), y1n = Math.min(Math.round(h * 0.55), hipY - Math.round(h * 0.12));
+  let neck = -1, nw = 1e9;
+  for (let y = y0n; y <= y1n; y++) { const v = cw(y); if (v && v < nw) { nw = v; neck = y; } }
+  if (neck > 0) {
+    let hm = 0, sm = 0; for (let y = 0; y < neck; y++) hm = Math.max(hm, cw(y)); for (let y = neck + 1; y < Math.min(h, neck + h * 0.2); y++) sm = Math.max(sm, cw(y));
+    if (!(hm >= nw * 1.12 && sm >= nw * 1.12)) neck = -1;
+  }
+  const neckOk = neck > 0; if (!neckOk) neck = Math.round(h * 0.28);
+  // разметка пикселей: 0 нет, 1 голова, 2 туловище, 3 левая рука, 4 правая, 5 левая нога, 6 правая
+  const lab = new Uint8Array(w * h), pad = Math.max(1, Math.round(w * 0.03)), armBot = Math.min(h - 1, hipY + Math.round(h * 0.22));
+  for (let y = 0; y < h; y++) {
+    const g = y >= crotch && crotch > 0 ? gapAt(y) : null;
+    for (const [a, b] of runs[y]) {
+      const legRun = y >= hipY && (g ? (a === g.L[0] || a === g.R[0]) : (a <= gx[y] + 1 && b >= gx[y] - 1));
+      for (let x = a; x <= b; x++) {
+        let v;
+        if (y < neck) v = 1;
+        else if (y < hipY) v = x < cL - pad ? 3 : x > cR + pad ? 4 : 2;
+        else if ((!legRun || crotch < 0 || y < crotch) && y <= armBot && (x < cL - pad || x > cR + pad)) v = x < mid ? 3 : 4;
+        else v = crotch > 0 || split ? (x < gx[y] ? 5 : 6) : 5;
+        lab[y * w + x] = v;
+      }
+    }
+  }
+  // у руки оставляем только кусок, связанный с плечом: случайные пиксели у ступней возвращаются ногам
+  for (const v of [3, 4]) {
+    let top = -1; for (let i = 0; i < w * h && top < 0; i++) if (lab[i] === v) top = i;
+    if (top < 0) continue;
+    const keep = new Uint8Array(w * h), st = [top]; keep[top] = 1;
+    while (st.length) { const i = st.pop(), x = i % w; for (const j of [i - 1, i + 1, i - w, i + w]) { if (j < 0 || j >= w * h || keep[j] || lab[j] !== v || (j === i - 1 && x === 0) || (j === i + 1 && x === w - 1)) continue; keep[j] = 1; st.push(j); } }
+    for (let i = 0; i < w * h; i++) if (lab[i] === v && !keep[i]) { const y = (i / w) | 0; lab[i] = y < hipY ? 2 : crotch > 0 || split ? ((i % w) < gx[y] ? 5 : 6) : 5; }
+  }
+  const part = v => {
+    const b = RB(w, h); let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
+    for (let i = 0; i < w * h; i++) if (lab[i] === v) { b.d.set(d.subarray(i * 4, i * 4 + 4), i * 4); const x = i % w, y = (i / w) | 0; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return n ? { b, x0, y0, x1, y1, n } : null;
+  };
+  const P = {}; for (let v = 1; v <= 6; v++) P[v] = part(v);
+  // руку оставляем рукой, только если она длинная; «свободная» — если между ней и телом есть просвет
+  const arm = (v, side) => {
+    const p = P[v]; if (!p || p.y1 - p.y0 < h * 0.16 || p.n < w * h * 0.012) { if (p) for (let i = 0; i < w * h; i++) if (lab[i] === v) lab[i] = 2; return null; }
+    let free = 0;
+    for (let y = p.y0; y <= p.y1; y++) { const rr = runs[y]; for (let i = 0; i + 1 < rr.length; i++) { const L = rr[i], R = rr[i + 1]; if (side < 0 ? (L[1] < cL && R[0] >= cL - pad) : (R[0] > cR && L[1] <= cR + pad)) { free++; break; } } }
+    p.free = free >= h * 0.05;
+    p.px = side < 0 ? cL : cR; p.py = p.y0 + Math.max(2, Math.round(h * 0.05)); p.len = p.y1 - p.py;
+    return p;
+  };
+  const armL = arm(3, -1), armR = arm(4, 1);
+  const torso = part(2) || P[2];
+  if (!torso) return (spr._rig = null);
+  // подкладки против щелей: низ головы, плечи и верх ног повторяются в туловище
+  const tb = torso.b, cp = (y, filt) => { if (y < 0 || y >= h) return; for (let x = 0; x < w; x++) { const i = y * w + x; if (d[i * 4 + 3] && filt(lab[i])) tb.d.set(d.subarray(i * 4, i * 4 + 4), i * 4); } };
+  for (let k = 1; k <= 2; k++) cp(neck - k, v => v === 1);
+  for (const a of [armL, armR]) if (a) for (let y = a.y0; y <= a.py; y++) cp(y, v => v === 3 || v === 4);
+  for (let k = 0; k < 3; k++) cp(hipY + k, v => v >= 5);
+  const legs = crotch > 0 || split ? [P[5], P[6]].map((p, i) => p && Object.assign(p, { side: i ? 1 : -1, top: hipY, len: h - hipY })) : [P[5] && Object.assign(P[5], { side: 0, top: hipY, len: h - hipY })];
+  const head = P[1]; if (head) { head.px = mid; head.py = neck; }
+  const r = { w, h, mid, neck, neckOk, hipY, crotch, cL, cR, head, torso, armL, armR, legs: legs.filter(Boolean), lab };
+  return (spr._rig = r);
+}
+
+// аффинные преобразования [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f
+const mT = (x, y) => [1, 0, 0, 1, x, y];
+const mMul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+const mRot = (t, px, py) => { const c = Math.cos(t), s = Math.sin(t); return mMul(mT(px, py), mMul([c, s, -s, c, 0, 0], mT(-px, -py))); };
+const mSc = (sx, sy, px, py) => mMul(mT(px, py), mMul([sx, 0, 0, sy, 0, 0], mT(-px, -py)));
+const mInv = m => { const k = m[0] * m[3] - m[1] * m[2], a = m[3] / k, b = -m[1] / k, c = -m[2] / k, d = m[0] / k; return [a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5])]; };
+const mAp = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+
+/* поза: air — прыжок, drop — присед (бёдра ниже), lean — наклон корпуса вокруг бёдер (рад, + вправо),
+   sq — вдох (туловище короче на sq px), dx — шаг в сторону, tilt — поворот всего тела вокруг правой пятки (смерть),
+   hx, hy, hr — голова; aL, aR — подъём рук наружу (рад); lL, lR — подъём ступни (px); sL, sR — мах ногой наружу (рад);
+   m — цвет кадра ({flash, fc, sil, alpha, dim, fn(X, Y, c)}) */
+const POSE0 = { air: 0, drop: 0, lean: 0, sq: 0, dx: 0, tilt: 0, py: 0, hx: 0, hy: 0, hr: 0, aL: 0, aR: 0, lL: 0, lR: 0, sL: 0, sR: 0, m: null };
+function rPose(dst, rig, ax, ay, pose) {
+  const p = Object.assign({}, POSE0, pose), { w, h } = rig;
+  const place = mT(Math.round(ax - w / 2 + p.dx), Math.round(ay - h - p.air));
+  const G = p.tilt ? mMul(mT(0, -p.py), mMul(mRot(p.tilt, Math.round(ax + w / 2 + p.dx), ay), place)) : mMul(mT(0, -p.py), place);
+  const hipX = rig.mid, hipY = rig.hipY;
+  const sqk = rig.hipY - rig.neck > 4 ? 1 - p.sq / (rig.hipY - rig.neck) : 1;
+  const U = mMul(G, mMul(mT(0, p.drop), mRot(p.lean, hipX, hipY)));
+  const Ut = mMul(U, mSc(1, sqk, hipX, hipY)), Uc = mMul(U, mT(0, p.sq));
+  const draw = (part, M, bend) => {
+    if (!part) return;
+    const inv = mInv(M), b = part.b, corners = [[part.x0, part.y0], [part.x1 + 1, part.y0], [part.x0, part.y1 + 1], [part.x1 + 1, part.y1 + 1]].map(([x, y]) => mAp(M, x, y));
+    const e = bend ? Math.ceil(Math.abs(bend.k)) + 1 : 1;
+    const X0 = Math.max(0, Math.floor(Math.min(...corners.map(c => c[0]))) - e), X1 = Math.min(dst.w - 1, Math.ceil(Math.max(...corners.map(c => c[0]))) + e);
+    const Y0 = Math.max(0, Math.floor(Math.min(...corners.map(c => c[1]))) - 1), Y1 = Math.min(dst.h - 1, Math.ceil(Math.max(...corners.map(c => c[1]))) + 1);
+    const m = p.m;
+    for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
+      let [fx, fy] = mAp(inv, X + 0.5, Y + 0.5);
+      if (bend) fx -= bend.k * Math.sin(Math.PI * clamp((fy - bend.top) / bend.len, 0, 1));
+      const sx = Math.floor(fx + 1e-6), sy = Math.floor(fy + 1e-6);
+      if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+      const o = (sy * w + sx) * 4, a = b.d[o + 3]; if (!a) continue;
+      let c = [b.d[o], b.d[o + 1], b.d[o + 2]];
+      if (m) { if (m.sil) c = m.sil; else { if (m.flash) c = mixC(c, m.fc || WHITE, m.flash); if (m.dim) c = mixC(c, [0, 0, 0], m.dim); if (m.rim) { const L = rig.lab, e = sx === 0 || sy === 0 || sx === w - 1 || sy === h - 1 || !L[sy * w + sx - 1] || !L[sy * w + sx + 1] || !L[(sy - 1) * w + sx] || !L[(sy + 1) * w + sx]; if (e) c = mixC(c, m.rim, 0.85); } if (m.fn) c = m.fn(X, Y, c, sx, sy); } }
+      rPut(dst, X, Y, c, (a / 255) * (m && m.alpha != null ? m.alpha : 1));
+    }
+  };
+  // ноги: верх держится у бёдер, ступня поднимается на lift, колено уходит наружу
+  for (const L of rig.legs) {
+    const lift = L.side < 0 ? p.lL : L.side > 0 ? p.lR : (p.lL + p.lR) / 2, sw = L.side < 0 ? p.sL : L.side > 0 ? -p.sR : 0;
+    const len2 = Math.max(2, L.len - p.drop - lift), k = len2 / L.len;
+    const lx = (L.x0 + L.x1 + 1) / 2;
+    const M = mMul(G, mMul(mT(0, p.drop), mMul(mRot(sw, lx, L.top), mSc(1, k, lx, L.top))));
+    const knee = (L.side || 1) * Math.min(L.len * 0.3, (L.len - len2) * 0.55) * (L.side ? 1 : 0);
+    draw(L, M, knee ? { k: knee, top: L.top, len: L.len } : null);
+  }
+  draw(rig.torso, Ut);
+  const Hm = mMul(Uc, mMul(mT(p.hx, p.hy), rig.head ? mRot(p.hr, rig.head.px, rig.head.py) : mT(0, 0)));
+  if (rig.head) draw(rig.head, Hm);
+  for (const [a, ang] of [[rig.armL, p.aL], [rig.armR, -p.aR]]) if (a) draw(a, mMul(Uc, mRot(ang * (a.free ? 1 : 0.35), a.px, a.py)));
+  const ar = rig.armR;
+  return { G, top: rig.head ? mAp(Hm, rig.head.px, rig.head.y0) : mAp(Uc, rig.mid, 0), chest: mAp(Uc, rig.mid, (rig.neck + rig.hipY) / 2),
+    shoulder: ar ? mAp(Uc, ar.px, ar.py) : mAp(Uc, rig.cR, rig.neck + h * 0.08), headW: rig.head ? rig.head.x1 - rig.head.x0 + 1 : w * 0.6 };
+}
+
+/* --- эффекты для анимаций --- */
+function rLine(b, x0, y0, x1, y1, col, a = 1) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) { rPut(b, x0, y0, col, a); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+// дуга-«взмах»: от a0 к a1 (радианы, 0 — вправо, + вниз), к концу толще; середина белая
+function rArc(b, cx, cy, r, a0, a1, thick, col, alpha = 1) {
+  const R = r + thick + 1;
+  for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+    const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy); let an = Math.atan2(dy, dx);
+    while (an < a0) an += Math.PI * 2;
+    if (an > a1) continue;
+    const t = (an - a0) / Math.max(1e-6, a1 - a0), half = thick / 2 * (0.25 + 0.75 * t), off = Math.abs(d - r);
+    if (off > half) continue;
+    rPut(b, x, y, off < half * 0.45 ? WHITE : col, alpha * (0.45 + 0.55 * t));
+  }
+}
+const STAR5 = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
+function rStar(b, x, y, col, a = 1, small) {
+  x = Math.round(x); y = Math.round(y);
+  if (small) { rSpark(b, x, y, col, 2, a); return; }
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (STAR5[r][c] === '#') rPut(b, x - 2 + c, y - 2 + r, r === 2 && c === 2 ? WHITE : col, a);
+}
+function rPlus(b, x, y, col, s, a = 1, sh) {
+  x = Math.round(x); y = Math.round(y);
+  const pts = [[0, 0]]; for (let i = 1; i <= s; i++) pts.push([i, 0], [-i, 0], [0, i], [0, -i]);
+  if (sh) for (const [i, j] of pts) rPut(b, x + i + 1, y + j + 1, sh, a * 0.8);
+  for (const [i, j] of pts) rPut(b, x + i, y + j, i || j ? col : WHITE, a);
+}
+// ореол вокруг уже нарисованного тела (src — кадр целиком)
+function rHalo(dst, src, col, rad, alpha) {
+  const W = src.w, H = src.h; let cur = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) if (src.d[i * 4 + 3]) cur[i] = 1;
+  for (let r = 0; r < rad; r++) {
+    const nx = new Uint8Array(cur);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (cur[i]) continue; if ((x > 0 && cur[i - 1]) || (x < W - 1 && cur[i + 1]) || (y > 0 && cur[i - W]) || (y < H - 1 && cur[i + W])) nx[i] = r + 2; }
+    cur = nx;
+  }
+  for (let i = 0; i < W * H; i++) if (cur[i] > 1) rPut(dst, i % W, (i / W) | 0, col, alpha * (cur[i] === 2 ? 1 : 0.5));
+}
+// растворение кадра: пиксели гаснут в случайном порядке (слева направо чуть раньше) и улетают вверх
+function rDissolve(src, p, col) {
+  const o = RB(src.w, src.h); let x0 = src.w, x1 = 0;
+  for (let i = 0; i < src.w * src.h; i++) if (src.d[i * 4 + 3]) { const x = i % src.w; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  const bw = Math.max(1, x1 - x0);
+  for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+    const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue;
+    const th = 0.65 * hash2(x, y, 77) + 0.35 * ((x - x0) / bw), c = [src.d[i], src.d[i + 1], src.d[i + 2]];
+    if (th > p) rPut(o, x, y, c, src.d[i + 3] / 255);
+    else if (th > p - 0.2) { const e = (p - th) / 0.2; rPut(o, x + Math.round((hash2(x, y, 5) - 0.5) * 4 * e), y - Math.round(e * src.h * 0.12), mixC(c, col || WHITE, 0.5 + e * 0.5), 1 - e); }
+  }
+  return o;
+}
+
+/* --- 4. анимации персонажа: позы скелета + эффекты --- */
 function heroSet(spr, o, name) {
   const w = spr.w, h = spr.h, P = clamp(o.power, 0.3, 2), Pc = Math.min(P, 1.6), u = Math.max(1, Math.round(h / 48));
   const lab = o.label ? 10 : 2;
-  const padX = Math.max(5, Math.ceil(w * 0.35)), top = Math.ceil(h * 0.5) + lab, bot = 3;
+  const padX = Math.max(5, Math.ceil(w * 0.35), Math.ceil((h * 1.16 - w) / 2)), top = Math.ceil(h * 0.5) + lab, bot = 3;
   const FW = w + padX * 2, FH = h + top + bot, cx = FW / 2, base = FH - bot;
   const fx = rgbOf(o.fx), R = rng(3011), frames = [];
-  const shadow = (b, lift) => { if (o.shadow) { const k = 1 - Math.min(0.6, lift / Math.max(1, h * 0.7)); rEllipse(b, cx - 0.5, base - 0.5, Math.max(2, w * 0.42 * k), Math.max(1, (1 + h / 64) * k), [0, 0, 0], 0.3); } };
+  const rig = chRig(spr), LL = rig && rig.legs.length ? Math.max(...rig.legs.map(l => l.len)) : Math.round(h * 0.35);
   const fr = () => RB(FW, FH);
+  const shadow = (b, lift, rx) => { if (o.shadow) { const k = 1 - Math.min(0.6, lift / Math.max(1, h * 0.7)); rEllipse(b, cx - 0.5, base - 0.5, Math.max(2, (rx || w * 0.42) * k), Math.max(1, (1 + h / 64) * k), [0, 0, 0], 0.3); } };
+  const RND = ['air', 'drop', 'lL', 'lR', 'dx', 'hx', 'hy', 'sq', 'py'];
+  // тело в позе; возвращает точки для эффектов: макушка, грудь, плечо и кисть правой руки
+  const body = (b, p) => {
+    p = Object.assign({}, p); for (const k of RND) if (p[k]) p[k] = Math.round(p[k]);
+    if (!rig) { rBlit(b, spr, cx + (p.dx || 0), base - (p.air || 0), 1, 1, p.m); return { top: [cx, base - h - (p.air || 0)], chest: [cx, base - h * 0.6 - (p.air || 0)], hand: [cx + w / 2, base - h * 0.5], shoulder: [cx + w * 0.3, base - h * 0.75], headW: w * 0.6 }; }
+    return rPose(b, rig, cx, base, p);
+  };
+  const frame = (p, pre, post, rx) => { const b = fr(); shadow(b, Math.round(p.air || 0), rx); if (pre) pre(b); if (p.glow) { const t = fr(); body(t, p); rHalo(b, t, p.glow[0], p.glow[1], p.glow[2]); } const q = body(b, p); if (post) post(b, q); frames.push(b); return b; };
+  const E = t => t * t * (3 - 2 * t);
+  const parts = (n, s0, spread, rise) => Array.from({ length: n }, (_, i) => ({ s: s0 + (i % 6), x: cx + (R() - 0.5) * spread, y: base - 2 - R() * h * rise, v: (1.2 + R() * 1.6) * Math.max(1, h / 64), sz: i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1, c: i % 2 ? fx : WHITE }));
+  const sparks = (b, ps, k, life = 7) => { for (const q of ps) { const t = k - q.s; if (t < 0 || t > life) continue; rSpark(b, q.x, q.y - t * q.v, q.c, t > life - 2 ? 1 : q.sz, t > life - 2 ? 0.6 : 1); } };
+  const label = (b, txt, y, col) => { if (!o.label) return; const t = textW(txt, 1) <= FW - 2 ? txt : txt.replace(/\s/g, '').slice(0, Math.max(1, Math.floor((FW - 2) / 6))); rText(b, t, cx - textW(t, 1) / 2, Math.max(0, Math.round(y)), col, rDark(spr)); };
+  const D = Math.max(2, Math.round(LL * 0.3 * Pc)), T = Math.max(2, Math.round(LL * 0.32 * Pc));
+
   if (name === 'idle') {
-    const waist = Math.round(h * 0.55), k = Math.max(1, Math.round(h / 64 * P));
-    const low = rDrop(spr, waist, k);
-    for (const s of [0, 1, 1, 0]) { const b = fr(); shadow(b, 0); rBlit(b, s ? low : spr, cx, base); frames.push(b); }
+    // вдох: туловище на 1–2 px короче, голова догоняет на кадр позже, руки чуть отходят
+    const k1 = Math.max(1, Math.round(h / 40 * P)), br = k => (1 - Math.cos(k / 8 * Math.PI * 2)) / 2;
+    for (let k = 0; k < 8; k++) { const s = Math.round(br(k) * k1), s0 = Math.round(br(k + 7) * k1); frame({ sq: s, hy: s0 - s, aL: 0.1 * br(k - 1) * P, aR: 0.1 * br(k - 1) * P }); }
+  } else if (name === 'walk') {
+    // шаг на месте: колено поднимается, вес переносится на опорную ногу, руки идут навстречу ногам
+    const Lm = Math.max(2, Math.round(LL * 0.3 * Pc)), dm = Math.max(1, Math.round(LL * 0.08 * Pc));
+    for (let k = 0; k < 8; k++) {
+      const ph = k / 8 * Math.PI * 2, s = Math.sin(ph), c = Math.abs(Math.cos(ph)), c0 = Math.abs(Math.cos(ph - Math.PI / 4));
+      frame({ lL: Math.max(0, s) * Lm, lR: Math.max(0, -s) * Lm, drop: c * dm, hy: Math.round(c0 * dm) - Math.round(c * dm), dx: s * u, lean: s * 0.04 * P,
+        aL: 0.1 + Math.max(0, -s) * 0.35 * P, aR: 0.1 + Math.max(0, s) * 0.35 * P });
+    }
   } else if (name === 'jump') {
     const J = Math.min(top - lab - 1, Math.round(h * 0.42 * P));
-    const st = [[0, 1, 1], [0, 1 + 0.1 * Pc, 1 - 0.12 * Pc], [0.2, 1 - 0.06 * Pc, 1 + 0.1 * Pc], [0.6, 1, 1.04], [0.88, 1, 1], [1, 1, 1], [0.88, 1, 1], [0.6, 1, 1.03],
-      [0, 1 + 0.12 * Pc, 1 - 0.14 * Pc], [0, 1 + 0.04 * Pc, 1 - 0.05 * Pc], [0, 1, 1]];
-    st.forEach(([l, sx, sy], i) => {
-      const b = fr(), lift = Math.round(l * J); shadow(b, lift);
-      rBlit(b, spr, cx, base - lift, sx, sy);
-      if (i >= 8) {   // пыль при приземлении
-        const t = i - 8, gray = [222, 216, 202];
-        for (const sgn of [-1, 1]) for (let p = 0; p < 2; p++) {
-          const x = cx + sgn * (w * 0.32 + t * 2 * u + p * 2 * u), y = base - 1 - t * 0.7 * u - p * u;
-          rSpark(b, x, y, gray, t < 2 ? 2 : 1, t < 2 ? 0.9 : 0.5);
-        }
-      }
-      frames.push(b);
-    });
-  } else if (name === 'levelup') {
-    const hop = [0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0].map(v => v * Math.max(1, Math.round(h / 40 * P)));
-    const parts = Array.from({ length: 12 }, (_, i) => ({ s: 3 + (i % 8), x: cx + (R() - 0.5) * w * 1.15, y: base - 2 - R() * h * 0.35, v: (1.4 + R() * 1.6) * Math.max(1, h / 64), sz: i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1, c: i % 2 ? fx : WHITE }));
-    const txt = textW('LV UP', 1) <= FW - 2 ? 'LV UP' : 'UP';
-    for (let k = 0; k < 16; k++) {
-      const b = fr(), lift = hop[k]; shadow(b, lift);
-      if (k < 6) { const rx = w * 0.22 + k * w * 0.13; rEllipse(b, cx - 0.5, base - 0.5, rx, Math.max(1, rx * 0.28), fx, 1 - k / 6, true); }
-      if (k >= 5 && k <= 13) rGlow(b, spr, cx, base - lift, fx, k % 2 ? 1 : 2, k < 10 ? 0.95 : 0.55);
-      const m = k === 2 || k === 4 ? { flash: 0.8 } : k >= 5 && k <= 9 ? { flash: 0.22, fc: fx } : null;
-      rBlit(b, spr, cx, base - lift, 1, 1, m);
-      for (const p of parts) { const t = k - p.s; if (t < 0 || t > 7) continue; rSpark(b, p.x, p.y - t * p.v, p.c, t > 5 ? 1 : p.sz, t > 5 ? 0.6 : 1); }
-      if (o.label && k >= 6) { const ty = Math.max(0, base - h - 10 - Math.min(3, (k - 6) >> 1)); rText(b, txt, cx - textW(txt, 1) / 2, ty, fx, rDark(spr)); }
-      frames.push(b);
-    }
+    const K = [{}, { drop: D * 0.5, aL: 0.15, aR: 0.15, hy: 1 }, { drop: D, aL: 0.35, aR: 0.35, hy: 1 },
+      { air: J * 0.3, aL: 1.6, aR: 1.6, hy: 1 }, { air: J * 0.72, lL: T * 0.6, lR: T * 0.6, aL: 1.9, aR: 1.9 }, { air: J, lL: T, lR: T, aL: 1.7, aR: 1.7, hy: -1 },
+      { air: J * 0.95, lL: T * 0.9, lR: T * 0.9, aL: 1.4, aR: 1.4 }, { air: J * 0.7, lL: T * 0.4, lR: T * 0.4, aL: 1, aR: 1, hy: -1 }, { air: J * 0.3, aL: 0.7, aR: 0.7, hy: -1 },
+      { drop: D * 0.9, aL: 0.6, aR: 0.6, hy: 1 }, { drop: D * 0.4, aL: 0.3, aR: 0.3 }, { aL: 0.1, aR: 0.1 }];
+    K.forEach((p, i) => frame(p, null, b => {
+      if (i < 9) return;
+      const t = i - 9, gray = [222, 216, 202];   // пыль при приземлении
+      for (const sg of [-1, 1]) for (let q = 0; q < 2; q++) rSpark(b, cx + sg * (w * 0.4 + t * 2 * u + q * 2 * u), base - 1 - t * 0.7 * u - q * u, gray, t < 2 ? 2 : 1, t < 2 ? 0.9 : 0.5);
+    }));
   } else if (name === 'hit') {
-    const s = Math.max(1, Math.round(w / 28 * P)), offs = [-2, -3, -2, -1, -1, 0];
-    const mods = [{ flash: 1 }, { flash: 0.55, fc: [255, 48, 48] }, null, { flash: 1 }, null, null];
-    offs.forEach((dx, i) => {
-      const b = fr(); shadow(b, 0); rBlit(b, spr, cx + dx * s, base, 1, 1, mods[i]);
-      if (i < 2) { const hx = cx + w * 0.5 + 1, hy = base - h * 0.62; for (let r = 1; r <= 2 + i; r++) for (const [ax, ay] of [[1, 0], [0.7, -0.7], [0.7, 0.7], [0, -1], [0, 1]]) rPut(b, hx + ax * r * u, hy + ay * r * u, r === 1 ? WHITE : [255, 220, 90], 1); }
-      frames.push(b);
-    });
+    // урон справа: вспышка, корпус и голова отбрасываются, руки разлетаются, колени подгибаются
+    const s = Math.max(1, Math.round(w / 24 * P));
+    const K = [{ dx: -s, lean: -0.12 * P, hr: -0.18, hx: -1, aL: 0.5, aR: 0.7, drop: 2 * u, m: { flash: 1 } },
+      { dx: -2 * s, lean: -0.16 * P, hr: -0.22, hx: -1, aL: 0.6, aR: 0.8, drop: 3 * u, m: { flash: 0.55, fc: [255, 48, 48] } },
+      { dx: -3 * s, lean: -0.12 * P, hr: -0.14, aL: 0.45, aR: 0.5, drop: 3 * u }, { dx: -2 * s, lean: -0.07 * P, hr: -0.06, aL: 0.3, aR: 0.3, drop: 2 * u, m: { flash: 0.35, rim: WHITE } },
+      { dx: -s, lean: -0.03, aL: 0.15, aR: 0.15, drop: u }, { dx: -s }, {}];
+    K.forEach((p, i) => frame(p, null, (b, q) => {
+      if (i < 2) { const hx = q.chest[0] + w * 0.55 + 1, hy = q.chest[1]; for (let r = 1; r <= 2 + i * 2; r++) for (const [ax, ay] of [[1, 0], [0.7, -0.7], [0.7, 0.7], [0, -1], [0, 1], [-0.7, -0.7], [-0.7, 0.7]]) rPut(b, hx + ax * r * u, hy + ay * r * u, r <= 1 ? WHITE : [255, 220, 90], i ? 0.7 : 1); }
+      if (i >= 1 && i <= 3) { const [tx, ty] = q.top; for (let j = 0; j < 3; j++) rLine(b, tx + (j - 1) * 3 * u - 2 * u, ty - 2 * u - (j === 1 ? u : 0), tx + (j - 1) * 4 * u - 2 * u, ty - 4 * u - (j === 1 ? u : 0), [255, 255, 255], 0.9); }
+    }));
   } else if (name === 'death') {
-    for (let k = 0; k < 14; k++) {
-      const b = fr();
-      if (k < 4) { shadow(b, 0); rBlit(b, spr, cx, base, 1, 1, k % 2 ? null : { flash: 1 }); frames.push(b); continue; }
-      const p = (k - 3) / 10, x0 = Math.round(cx - w / 2), y0 = base - h;
-      if (p < 0.6) shadow(b, h * p);
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const o4 = (y * w + x) * 4; if (!spr.d[o4 + 3]) continue;
-        const th = 0.62 * hash2(x, y, 77) + 0.38 * (y / h), c = [spr.d[o4], spr.d[o4 + 1], spr.d[o4 + 2]];
-        if (th > p) rPut(b, x0 + x, y0 + y, c, 1);
-        else if (th > p - 0.16) { const e = (p - th) / 0.16; rPut(b, x0 + x + Math.round((hash2(x, y, 5) - 0.5) * 3 * e), y0 + y - Math.round(e * h * 0.25), mixC(c, WHITE, 0.5 + e * 0.5), 1 - e); }
+    const s = Math.max(1, Math.round(w / 24 * P)), Dd = Math.round(LL * 0.45);
+    const K = [{ dx: -s, lean: -0.12 * P, hr: -0.18, aL: 0.5, aR: 0.7, drop: 2 * u, m: { flash: 1 } }, { dx: -2 * s, lean: -0.16 * P, hr: -0.22, aL: 0.6, aR: 0.8, drop: 3 * u, m: { flash: 0.55, fc: [255, 48, 48] } },
+      { dx: -2 * s, lean: -0.05, hr: 0, aL: 0.3, aR: 0.3, drop: 3 * u, m: { flash: 1 } }];
+    for (let k = 0; k < 3; k++) { const t = (k + 1) / 3; K.push({ dx: -2 * s, drop: Math.max(3 * u, Dd * t), lean: 0.06 + 0.1 * t, hr: 0.3 * t, hy: Math.round(t * u), aL: 0.15 * (1 - t), aR: 0.15 * (1 - t) }); }
+    const lie = [0.35, 0.8, 1.25, Math.PI / 2];
+    lie.forEach(tl => { const f = tl / (Math.PI / 2); K.push({ tilt: tl, drop: Dd * (1 - f) * (1 - f), dx: -2 * s * (1 - f) - f * (w + h) / 2, lean: 0.16 * (1 - f), hr: 0.3 * (1 - f) }); });
+    const L = { tilt: Math.PI / 2, dx: -(w + h) / 2 };
+    K.push(Object.assign({ py: 2 * u }, L), Object.assign({}, L), Object.assign({}, L));
+    K.forEach((p, i) => { const f = p.tilt ? p.tilt / (Math.PI / 2) : 0; frame(p, null, null, w * 0.42 + f * (h * 0.5 - w * 0.42)); });
+    const body0 = RB(FW, FH); body(body0, L);
+    for (let k = 1; k <= 5; k++) { const b = fr(); if (k < 3) shadow(b, h * 0.3 * k, h * 0.5); const dd = rDissolve(body0, k / 4.2, fx); for (let i = 0; i < dd.w * dd.h; i++) if (dd.d[i * 4 + 3]) rPut(b, i % FW, (i / FW) | 0, [dd.d[i * 4], dd.d[i * 4 + 1], dd.d[i * 4 + 2]], dd.d[i * 4 + 3] / 255); frames.push(b); }
+  } else if (name === 'levelup') {
+    const hop = Math.max(2, Math.round(h * 0.12 * P)), pt = parts(14, 3, w * 1.5, 0.35);
+    const pillars = Array.from({ length: 6 }, (_, i) => ({ x: Math.round(cx + (i - 2.5) / 2.5 * Math.min(FW / 2 - 2, h * 0.5)), s: 2 + (i * 5) % 6 }));
+    const K = [{ drop: D * 0.35, aL: -0.05, aR: -0.05, hy: 1 }, { drop: D * 0.6, aL: -0.08, aR: -0.08, hy: 1, m: { rim: fx } },
+      { air: hop * 0.6, aL: 2.2, aR: 2.2, m: { flash: 0.5, rim: WHITE } }, { air: hop, aL: 2.5, aR: 2.5, lL: T * 0.4, lR: T * 0.4 }, { air: hop * 0.6, aL: 2.4, aR: 2.4, lL: T * 0.2, lR: T * 0.2, m: { flash: 0.5, rim: WHITE } },
+      { drop: D * 0.3, aL: 2.2, aR: 2.2 }];
+    for (let k = 6; k < 14; k++) K.push({ aL: k % 2 ? 2.15 : 2.45, aR: k % 2 ? 2.15 : 2.45, hy: k % 2 ? 0 : -1, m: k <= 9 ? { rim: fx, flash: 0.1, fc: fx } : null, glow: [fx, k % 2 ? 1 : 2, k < 10 ? 0.7 : 0.4] });
+    K[5].glow = [fx, 2, 0.6];
+    K.push({ aL: 1.2, aR: 1.2 }, { aL: 0.3, aR: 0.3 });
+    K.forEach((p, k) => frame(p, b => {
+      if (k >= 1 && k < 7) { const rx = w * 0.25 + (k - 1) * h * 0.09; rEllipse(b, cx - 0.5, base - 0.5, rx, Math.max(1, rx * 0.26), fx, 1 - (k - 1) / 6, true); }
+      for (const pl of pillars) { const t = k - pl.s; if (t < 0 || t > 7) continue; const y1 = base - t * h * 0.16, len = h * 0.3; rLine(b, pl.x, y1, pl.x, y1 - len, fx, 0.55 * (1 - t / 8)); rPut(b, pl.x, y1 - len, WHITE, 0.9 * (1 - t / 8)); }
+    }, (b, q) => {
+      sparks(b, pt, k);
+      if (k >= 6) label(b, 'LV UP', q.top[1] - 10 - Math.min(3, (k - 6) >> 1), fx);
+    }));
+  } else if (name === 'attack') {
+    // взмах правой рукой: замах вверх-назад, выпад со шагом, дуга удара, возврат
+    const K = [{}, { lean: -0.06, dx: -u, aR: 1.6, aL: 0.2, drop: u }, { lean: -0.1, dx: -u, aR: 2.6, aL: 0.3, drop: 2 * u, hr: -0.05 },
+      { lean: 0.12, dx: 2 * u, aR: 1.3, aL: 0.1, drop: 2 * u, sR: 0.12 }, { lean: 0.16, dx: 3 * u, aR: 0.7, drop: 3 * u, sR: 0.18 }, { lean: 0.14, dx: 3 * u, aR: 0.5, drop: 3 * u, sR: 0.18 },
+      { lean: 0.1, dx: 2 * u, aR: 0.45, drop: 2 * u, sR: 0.1 }, { lean: 0.06, dx: 2 * u, aR: 0.35, drop: u }, { lean: 0.03, dx: u, aR: 0.2, drop: u }, { dx: u, aR: 0.1 }, {}];
+    const r = Math.max(h * 0.42, 8);
+    K.forEach((p, k) => frame(p, null, (b, q) => {
+      const [sx, sy] = q.shoulder, th = Math.max(3, Math.round(h / 16));
+      if (k === 3) rArc(b, sx, sy, r, -2.1, 0.15, th, fx, 1);
+      if (k === 4) rArc(b, sx, sy, r, -1.2, 0.9, th, fx, 0.9);
+      if (k === 5) rArc(b, sx, sy, r, -0.1, 1.0, th * 0.7, fx, 0.5);
+      if (k >= 4 && k <= 6) { const a = 0.9, ex = sx + Math.cos(a) * r, ey = sy + Math.sin(a) * r; rStar(b, ex, ey, fx, k === 6 ? 0.5 : 1, k === 6); }
+    }));
+  } else if (name === 'cast') {
+    // заклинание: руки поднимаются, над головой копится шар, круг под ногами, выпад — шар улетает вперёд
+    const K = [{}, { aL: 0.4, aR: 0.4, drop: u }, { aL: 0.9, aR: 0.9, drop: u, hy: -1 }, { aL: 1.4, aR: 1.4, drop: u, hy: -1 }, { aL: 1.9, aR: 1.9, hy: -1 },
+      { aL: 2.3, aR: 2.3, hy: -1, m: { rim: fx } }, { aL: 2.5, aR: 2.5, hy: -1, m: { rim: fx }, glow: [fx, 1, 0.5] }, { aL: 2.5, aR: 2.5, hy: -1, m: { rim: fx, flash: 0.12, fc: fx }, glow: [fx, 2, 0.6] },
+      { lean: 0.1, dx: u, aL: 0.6, aR: 1.4, drop: 2 * u, m: { flash: 0.3, rim: WHITE } }, { lean: 0.12, dx: 2 * u, aL: 0.5, aR: 1.3, drop: 2 * u }, { lean: 0.08, dx: u, aL: 0.4, aR: 1, drop: u },
+      { lean: 0.04, aL: 0.3, aR: 0.6 }, { aL: 0.15, aR: 0.3 }, {}];
+    const rM = Math.max(2, Math.round(h * 0.07)), spin = Array.from({ length: 8 }, (_, i) => ({ a: i * Math.PI / 4, s: 1 + (i % 4) }));
+    let orb = null;
+    K.forEach((p, k) => frame(p, b => {
+      if (k >= 1 && k <= 10) {   // магический круг под ногами
+        const rx = Math.min(FW / 2 - 1, h * 0.45) * Math.min(1, k / 3), ry = Math.max(1, rx * 0.26), al = k > 8 ? 0.4 : 0.85;
+        for (let y = Math.floor(base - ry - 1); y <= base + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+          const dd = Math.hypot((x + 0.5 - cx) / Math.max(1, rx), (y + 0.5 - base) / ry); if (dd > 1 || dd < 1 - 1.4 / ry) continue;
+          if (Math.floor(Math.atan2(y + 0.5 - base, x + 0.5 - cx) * 8 / Math.PI + k) % 2 === 0) rPut(b, x, y, fx, al);
+        }
+        rEllipse(b, cx - 0.5, base - 0.5, rx * 0.6, ry * 0.6, fx, al * 0.6, true);
       }
-      frames.push(b);
+    }, (b, q) => {
+      if (k <= 7) {
+        orb = [q.top[0], q.top[1] - rM - 3 * u];
+        const rr = Math.max(1, Math.round(rM * Math.min(1, k / 6)) + (k === 7 ? 1 : 0));
+        if (k >= 1) { rEllipse(b, orb[0], orb[1], rr + 2, rr + 2, fx, 0.35); rEllipse(b, orb[0], orb[1], rr, rr, fx, 1); rEllipse(b, orb[0], orb[1], rr * 0.5, rr * 0.5, WHITE, 1); }
+        for (const sp of spin) { const t = k - sp.s; if (t < 0 || t > 3) continue; const a = sp.a + t * 0.7, d = h * 0.4 * (1 - t / 4); rSpark(b, orb[0] + Math.cos(a) * d, orb[1] + Math.sin(a) * d * 0.8, t < 2 ? fx : WHITE, 2); }
+      } else if (orb && k <= 11) {
+        const t = k - 7, x = orb[0] + t * h * 0.38, y = orb[1] + (q.chest[1] - orb[1]) * Math.min(1, t / 2);
+        for (let j = 3; j >= 1; j--) rEllipse(b, x - j * rM * 1.3, y, rM * (1 - j * 0.22), rM * (1 - j * 0.22), fx, 0.25 * (4 - j));
+        rEllipse(b, x, y, rM + 1, rM + 1, fx, 1); rEllipse(b, x, y, rM * 0.5, rM * 0.5, WHITE, 1);
+        if (k === 8) rEllipse(b, orb[0], orb[1], rM + 4 * u, rM + 4 * u, WHITE, 0.9, true);
+      }
+    }));
+  } else if (name === 'heal') {
+    const G = [96, 226, 120], GL = [205, 255, 190], pl = Array.from({ length: 10 }, (_, i) => ({ s: 2 + (i % 7), x: cx + (R() - 0.5) * w * 1.5, y: base - 2 - R() * h * 0.6, v: (1 + R()) * u, z: i % 3 ? 1 : 2 }));
+    for (let k = 0; k < 14; k++) {
+      const up = E(Math.min(1, k / 4)) * (k >= 11 ? (13 - k) / 3 : 1), pulse = k >= 2 && k <= 10;
+      frame({ air: up * 2 * u, aL: 0.3 * up, aR: 0.3 * up, hy: pulse ? -1 : 0, m: pulse ? { rim: k % 2 ? G : GL, flash: 0.06 + 0.06 * Math.sin(k * 1.3), fc: G } : null, glow: pulse && k % 3 === 0 ? [G, 1, 0.5] : null }, b => {
+        const bw = Math.round(w * 0.9), al = k > 10 ? 0.5 * (13 - k) / 3 : 1, y1 = Math.round(base * Math.min(1, (k + 1) / 3));
+        for (let y = 0; y < y1; y++) for (let x = Math.round(cx - bw / 2); x < cx + bw / 2; x++) { const edge = x === Math.round(cx - bw / 2) || x >= Math.ceil(cx + bw / 2) - 1; rPut(b, x, y, edge ? GL : G, (edge ? 0.45 : 0.14) * al * (0.4 + 0.6 * y / base)); }
+      }, (b, q) => {
+        for (const p of pl) { const t = k - p.s; if (t < 0 || t > 6) continue; rPlus(b, p.x, p.y - t * p.v, t > 4 ? GL : G, p.z, t > 4 ? 0.6 : 1, [20, 70, 30]); }
+        if (k >= 5 && k <= 12) label(b, '+HP', q.top[1] - 10 - Math.min(4, (k - 5) >> 1), G);
+      });
+    }
+  } else if (name === 'shield') {
+    // щит: пузырь вырастает из земли, держит удар справа (рябь), мерцает и рассыпается
+    const by = base - h * 0.5, rx = Math.min(FW / 2 - 1, Math.max(w * 0.72, h * 0.45)), ry = Math.min(h * 0.58, by - 1), gr = [0, 0.45, 0.85, 1.08, 1, 1, 1, 1, 1, 1, 1, 1];
+    const inB = (x, y, k) => ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - by) / (ry * k)) ** 2 <= 1;
+    const K = [{ drop: u, aL: -0.1, aR: -0.1 }, { drop: 2 * u, aL: 0.5, aR: 0.5, hy: 1 }, { drop: 2 * u, aL: 0.6, aR: 0.6, hy: 1 }, { drop: 2 * u, aL: 0.6, aR: 0.6 },
+      { drop: 2 * u, dx: -u, aL: 0.7, aR: 0.7, m: { rim: WHITE } }, { drop: 2 * u, dx: -u, aL: 0.6, aR: 0.6 }, { drop: u, aL: 0.5, aR: 0.5 }, { drop: u, aL: 0.45, aR: 0.45 },
+      { drop: u, aL: 0.4, aR: 0.4 }, { aL: 0.35, aR: 0.35 }, { aL: 0.2, aR: 0.2 }, {}];
+    K.forEach((p, k) => frame(p, null, b => {
+      const g = gr[k]; if (k >= 1 && k <= 10 && g > 0) {
+        const ryk = ry * g, cyk = base - (base - by) * g - 0.5;   // растёт от земли
+        for (let y = Math.floor(cyk - ryk); y <= base; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+          const d = Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cyk) / ryk); if (d > 1) continue;
+          const ring = d > 1 - 1.3 / Math.min(rx, ryk), hex = (y % 3 === 0) && ((x + (((y / 3) | 0) % 2) * 2) % 4 === 0);
+          if (k === 10) { if (ring && Math.floor(Math.atan2(y - cyk, x - cx) * 5) % 2) rPut(b, x, y, fx, 0.6); continue; }
+          rPut(b, x, y, ring ? fx : hex ? WHITE : fx, ring ? 0.9 : hex ? 0.22 + (k === 4 ? 0.3 : 0) : k >= 4 && k <= 6 ? 0.16 : 0.07);
+        }
+        if (k !== 10) { rArc(b, cx, cyk, Math.min(rx, ryk) * 0.82, -2.6, -2.0, 2, WHITE, 0.8); const a = k * 0.6; rSpark(b, cx + Math.cos(a) * rx, cyk + Math.sin(a) * ryk, WHITE, 2); rSpark(b, cx - Math.cos(a) * rx, cyk - Math.sin(a) * ryk, fx, 2); }
+      }
+      if (k >= 4 && k <= 7) {   // удар справа и рябь по щиту
+        const ix = cx + rx - 1, iy = by, t = k - 4;
+        if (t < 2) rStar(b, ix, iy, WHITE, 1);
+        for (let y = Math.floor(by - ry); y <= base; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const dd = Math.hypot(x + 0.5 - ix, y + 0.5 - iy); if (Math.abs(dd - (t + 1) * h * 0.12) < 0.8 && inB(x, y, 1)) rPut(b, x, y, WHITE, 0.85 - t * 0.18); }
+      }
+      if (k === 11) for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; rSpark(b, cx + Math.cos(a) * (rx + 2 * u), by + Math.sin(a) * (ry + 2 * u), i % 2 ? fx : WHITE, 1, 0.6); }
+    }));
+  } else if (name === 'freeze') {
+    // заморозка: лёд ползёт от ступней, персонаж в глыбе, трещины, осколки разлетаются
+    const I = [[24, 70, 130], [80, 160, 230], [170, 225, 255], [235, 250, 255]];
+    const ice = (c, k) => { const l = (0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]) / 255; return mixC(c, l < 0.25 ? I[0] : l < 0.5 ? I[1] : l < 0.78 ? I[2] : I[3], k); };
+    const flakes = Array.from({ length: 9 }, () => ({ x: cx + (R() - 0.5) * FW * 0.9, y: R() * h * 0.6 + (FH - h - bot) * 0.6 }));
+    const spikes = Array.from({ length: 5 }, (_, i) => ({ x: cx + (i - 2) * w * 0.3, hgt: h * 0.12 * (0.6 + 0.4 * hash2(i, 3, 9)) }));
+    const shards = Array.from({ length: 16 }, () => ({ x: cx + (R() - 0.5) * w * 1.1, y: base - R() * h, vx: (R() - 0.5) * 3 * u, vy: -(1 + R() * 2) * u }));
+    const bx0 = Math.round(cx - w / 2 - 3 * u), bx1 = Math.round(cx + w / 2 + 3 * u), by0 = Math.round(base - h - 3 * u);
+    const spk = (b, g) => { for (const s of spikes) { const hh = Math.round(s.hgt * g); for (let r = 0; r < hh; r++) { const hw = Math.round((1 - r / hh) * 2 * u); for (let x = -hw; x <= hw; x++) rPut(b, s.x + x, base - 1 - r, x < 0 ? I[3] : I[2], 0.9); } } };
+    for (let k = 0; k < 16; k++) {
+      const Ly = k < 2 ? 1e9 : base - (k - 1) / 6 * (h + 2), shake = k === 12 || k === 14 ? (k % 4 ? 1 : -1) * u : k === 13 ? -u : 0;
+      const tint = k < 2 ? 0 : k < 8 ? 0.65 : k < 13 ? 0.65 : k === 13 ? 0.35 : k === 14 ? 0.15 : 0;
+      const m = k >= 2 && k < 8 ? { fn: (X, Y, c) => Y >= Ly ? ice(c, 0.65) : Y >= Ly - 1 ? I[3] : c } : tint ? { fn: (X, Y, c) => ice(c, tint) } : null;
+      frame({ drop: k >= 2 && k < 13 ? u : 0, aL: k >= 2 && k < 13 ? -0.06 : 0, aR: k >= 2 && k < 13 ? -0.06 : 0, hy: k >= 2 && k < 13 ? 1 : 0, dx: shake, m }, b => { if (k >= 2 && k < 13) spk(b, Math.min(1, (k - 1) / 4)); }, b => {
+        if (k < 3) for (const f of flakes) { const y = f.y + k * 3 * u; rSpark(b, f.x + Math.sin(k + f.x) * u, y, I[3], 2, 0.85); }
+        if (k >= 8 && k <= 12) {
+          for (let y = by0; y < base; y++) for (let x = bx0; x <= bx1; x++) {
+            const edge = x === bx0 || x === bx1 || y === by0, s = (x - bx0) + (y - by0) - (k - 8) * (bx1 - bx0) * 0.5;
+            rPut(b, x, y, edge ? I[3] : Math.abs(s) < 2 * u ? WHITE : I[2], edge ? 0.85 : Math.abs(s) < 2 * u ? 0.45 : 0.2);
+          }
+          if (k === 12) { const r2 = rng(5); for (let j = 0; j < 4; j++) { let x = cx, y = base - h * 0.5; const a = j * Math.PI / 2 + 0.6; for (let s = 0; s < 6; s++) { const nx = x + Math.cos(a + (r2() - 0.5)) * h * 0.08, ny = y + Math.sin(a + (r2() - 0.5)) * h * 0.08; rLine(b, x, y, nx, ny, WHITE, 1); x = nx; y = ny; } } }
+        }
+        if (k >= 13) for (const s of shards) { const t = k - 12, x = s.x + s.vx * t * 2, y = s.y + s.vy * t * 2 + t * t * u * 1.5; if (y < base) { rPut(b, x, y, I[3], k === 15 ? 0.5 : 1); rPut(b, x + 1, y, I[2], k === 15 ? 0.4 : 0.9); rPut(b, x, y + 1, I[1], k === 15 ? 0.4 : 0.9); } }
+      });
+    }
+  } else if (name === 'stun') {
+    // оглушение (зациклено): корпус покачивается, голова болтается, над головой кружат звёзды
+    const Y = [255, 214, 64];
+    for (let k = 0; k < 12; k++) {
+      const ph = k / 12 * Math.PI * 2;
+      frame({ lean: Math.sin(ph) * 0.07 * P, hr: Math.sin(ph - 0.7) * 0.14 * P, hx: Math.sin(ph - 0.7) * u, drop: Math.max(1, Math.round(LL * 0.06)), aL: 0.12 + 0.08 * Math.sin(ph + 1), aR: 0.12 + 0.08 * Math.sin(ph + 2.6) }, null, (b, q) => {
+        const rx = Math.max(6 * u, q.headW * 0.75), ry = Math.max(2, rx * 0.3), [hx, hy] = q.top;
+        const st = [0, 1, 2].map(i => ph + i * Math.PI * 2 / 3).sort((a, b2) => Math.sin(a) - Math.sin(b2));
+        for (const a of st) { const back = Math.sin(a) < 0; rStar(b, hx + Math.cos(a) * rx, hy - 3 * u + Math.sin(a) * ry, back ? mixC(Y, [120, 90, 30], 0.35) : Y, 1, back); }
+      });
     }
   }
   return { FW, FH, frames, pivot: { x: Math.round(cx), y: base } };
@@ -7932,7 +8273,8 @@ function chSetAnim() {
   chStatus(s ? `${s.frames.length} кадров · ${s.FW}×${s.FH} · ${Math.round(1000 / s.ms)} к/с` : '');
 }
 function chAnimChips() {
-  $('#cwsAnims').innerHTML = CH_ANIMS[CH.kind].map(([id, t]) => `<button data-anim="${id}" aria-pressed="${id === CH.anim}">${t}</button>`).join('');
+  // у героя: сначала движения, за чертой — анимации с эффектами
+  $('#cwsAnims').innerHTML = CH_ANIMS[CH.kind].map(([id, t]) => (id === 'levelup' && CH.kind === 'hero' ? '<span class="cws-sep" aria-hidden="true"></span>' : '') + `<button data-anim="${id}" aria-pressed="${id === CH.anim}">${t}</button>`).join('');
 }
 function chViews() {
   const box = $('#cwsViews'); box.innerHTML = '';
