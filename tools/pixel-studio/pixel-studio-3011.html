@@ -252,6 +252,38 @@ details.sub>div{padding:0 10px 10px;display:flex;flex-direction:column;gap:8px}
 .elctl select{padding:4px 6px;min-width:0}
 .elsel{position:absolute;border:1px dashed #fff;box-shadow:0 0 0 1px rgba(12,16,15,.7);border-radius:3px;pointer-events:none;z-index:3;box-sizing:border-box}
 .elsel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.notesel{border-color:var(--accent);margin:0}
+.noteed{position:absolute;z-index:6;width:min(372px,calc(100% - 16px));box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line-2);border-radius:10px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.45);line-height:normal;touch-action:manipulation}
+.noteed .ne-top{display:flex;gap:6px;align-items:center}
+.noteed input[type=text]{flex:1;min-width:0}
+.noteed .ne-kind{flex-wrap:wrap}
+.noteed .ne-kind button{padding:4px 8px}
+.noteed .ne-row{display:flex;gap:6px;flex-wrap:wrap}
+.noteed .ne-del{margin-left:auto;color:#ff8f80}
+#shDice{display:inline-flex;align-items:center;gap:6px}
+#shDice .ico{width:15px;height:15px}
+@media (max-width:719px){
+  .noteed{width:auto;padding:6px;gap:5px;border-radius:12px}
+  .noteed input[type=text]{font-size:16px;padding:6px 9px}
+  .noteed .ne-kind{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .noteed .ne-kind::-webkit-scrollbar{display:none}
+  .noteed .ne-kind button{flex:none;padding:5px 9px;font-size:13px}
+  .noteed .ne-row .btn{padding:5px 10px;font-size:13px}
+  .noteed .tb.icon{width:32px;height:32px}
+}
+.noterow.sel{outline:1px solid var(--accent);outline-offset:3px;border-radius:6px}
+.shore-master{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;font-weight:600}
+.shore-master .sw{flex:none;position:relative;width:36px;height:20px;border-radius:999px;background:var(--line-2);transition:background .15s}
+.shore-master .sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.shore-master[aria-pressed="true"] .sw{background:var(--accent)}
+.shore-master[aria-pressed="true"] .sw i{left:18px}
+.shore-opts{display:flex;flex-direction:column;gap:10px}
+.shore-opts.off{opacity:.45}
+.shthemes{display:flex;gap:6px;flex-wrap:wrap}
+.shthemes button{all:unset;cursor:pointer;width:22px;height:22px;border-radius:50%;padding:2px;border:2px solid transparent}
+.shthemes button i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.35)}
+.shthemes button[aria-pressed="true"]{border-color:var(--fg)}
+.shthemes button:focus-visible{outline:2px solid var(--accent)}
 .elpathline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
 .elpathline polyline{stroke:#fff;stroke-width:1.5;stroke-dasharray:4 3;filter:drop-shadow(0 0 1px rgba(12,16,15,.9))}
 .pathpt{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:4px;background:#fff;color:#0c100f;font:600 10px/18px ui-monospace,monospace;text-align:center;box-shadow:0 0 0 2px rgba(12,16,15,.7);cursor:move;touch-action:none;z-index:5;user-select:none}
@@ -461,7 +493,9 @@ details.sub,.elrow,.clipbox,.kedit{border-radius:var(--r-m)}
   body.tlopen #tlChip .ico{transform:none}
   body.tlopen #tlChip{border-color:var(--line-2);background:var(--raise)}
   #tlChip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  @media (max-width:419px){#tlChip span{display:none}}
+  @media (max-width:459px){#tlChip span{display:none}
+    header .toolbar{gap:4px;padding:0 max(6px,env(safe-area-inset-right,0px)) 0 max(6px,env(safe-area-inset-left,0px))}
+    #tgFile .tb,#tgView .tb{min-width:32px;padding:0 6px} #tlChip{padding:0 8px} #tbSave{width:42px}}
   @media (max-width:359px){#redoBtn{display:none} #tlChip .ico{display:none}}
 
   /* холст во всю ширину */
@@ -631,6 +665,7 @@ body.cws-on{overflow:hidden}
           <button class="tb" id="cmpBtn" aria-pressed="false" title="Шторка до/после (C). Удерживайте пробел, чтобы увидеть исходник" data-ico="cmp"><span class="lbl">До / после</span></button>
           <button class="tb" id="playBtn" aria-pressed="false" title="Проиграть анимацию глитча (P)" aria-label="Проиграть анимацию" data-ico="play"><span class="lbl">Анимация</span></button>
           <button class="tb" id="varBtn" title="9 вариантов лука на выбор (V)" data-ico="var"><span class="lbl">Варианты</span></button>
+          <button class="tb" id="shoreBtn" aria-pressed="true" title="Интерфейс Shore: спрятать или показать всё — панель и аннотации (H)" aria-label="Интерфейс Shore" data-ico="shore"><span class="lbl">Shore</span></button>
         </div>
         <div class="tg" id="tgZoom">
           <button class="tb icon" id="zoomOut" title="Уменьшить (−, колесо мыши)" aria-label="Уменьшить" data-ico="minus"></button>
@@ -666,7 +701,13 @@ body.cws-on{overflow:hidden}
           <div class="lamp" id="lamp" hidden tabindex="0" role="button" aria-label="Лампа: перетащите или двигайте стрелками"></div>
           <div class="lamp emitter" id="emitter" hidden tabindex="0" role="button" aria-label="Источник частиц: перетащите или двигайте стрелками"></div>
           <div class="elsel" id="elSel" hidden tabindex="0" role="button" aria-label="Выбранный элемент"></div>
+          <div class="elsel notesel" id="noteSel" hidden aria-hidden="true"></div>
           <svg class="elpathline" id="elPath" hidden viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" vector-effect="non-scaling-stroke"/></svg>
+        </div>
+        <div class="noteed ovh" id="noteEd" hidden role="dialog" aria-label="Аннотация на кадре">
+          <div class="ne-top"><input type="text" id="neText" maxlength="40" aria-label="Текст аннотации" placeholder="текст аннотации"><button class="tb icon" id="neClose" aria-label="Закрыть редактор" title="Закрыть (Esc)" data-ico="close"></button></div>
+          <div class="seg sm ne-kind" id="neKind" role="group" aria-label="Вид аннотации"></div>
+          <div class="ne-row"><button class="btn small" id="neSize" aria-pressed="false">Крупно 2×</button><button class="btn small" id="neDup">Копия</button><button class="btn small ne-del" id="neDel">Удалить</button></div>
         </div>
         <div class="drop" id="dropHint" hidden>Отпустите картинку, видео или файл палитры</div>
         <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -1174,22 +1215,45 @@ body.cws-on{overflow:hidden}
         <section class="sec">
           <h2><span class="n o">⌜⌟</span>Интерфейс очков Shore</h2>
           <div class="body">
-            <div class="line"><input type="checkbox" id="shoreCb" data-bind="shore.on" data-stage="D"><label for="shoreCb">Показывать поверх кадра</label></div>
-            <div class="line">
-              <label for="shTime">Время</label><input type="text" id="shTime" data-bind="shore.time" data-stage="D" style="width:76px" maxlength="8">
-              <label for="shNotif">Уведомл.</label><input type="number" id="shNotif" data-bind="shore.notif" data-stage="D" min="0" max="99" style="width:62px">
-              <input type="checkbox" id="shRec" data-bind="shore.rec" data-stage="D"><label for="shRec">REC</label>
+            <button class="btn shore-master" id="shoreMaster" aria-pressed="true"><span class="sw" aria-hidden="true"><i></i></span><span id="shoreMasterTxt">Shore показан</span></button>
+            <p class="hint">Одна кнопка прячет и показывает всё сразу — панель и аннотации. То же делает кнопка с очками над кадром и клавиша H.</p>
+            <div class="shore-opts" id="shoreOpts">
+            <div class="line"><input type="checkbox" id="shoreCb" data-bind="shore.on" data-stage="D"><label for="shoreCb">Панель: время, REC, батарея</label></div>
+            <h3>Вид</h3>
+            <div class="seg sm" id="shLayout" role="group" aria-label="Набор элементов панели">
+              <button data-lay="full">Полный</button><button data-lay="rec">Запись</button><button data-lay="min">Минимум</button><button data-lay="clean">Только аннотации</button>
             </div>
+            <div class="line"><label>Цвет</label><div class="shthemes" id="shTheme" role="group" aria-label="Цвет интерфейса"></div></div>
+            <div class="line"><label>Размер</label><div class="seg sm" id="shScale" role="group" aria-label="Размер интерфейса"><button data-sc="1">1×</button><button data-sc="1.5">1,5×</button><button data-sc="2">2×</button></div></div>
             <div class="line">
               <input type="checkbox" id="shCorners" data-bind="shore.show.corners" data-stage="D"><label for="shCorners">Уголки</label>
               <input type="checkbox" id="shShowTime" data-bind="shore.show.time" data-stage="D"><label for="shShowTime">Время</label>
+              <input type="checkbox" id="shRec" data-bind="shore.rec" data-stage="D"><label for="shRec">REC</label>
               <input type="checkbox" id="shBattery" data-bind="shore.show.battery" data-stage="D"><label for="shBattery">Батарея</label>
+              <input type="checkbox" id="shShowNotif" data-bind="shore.show.notif" data-stage="D"><label for="shShowNotif">Уведомления</label>
               <input type="checkbox" id="shBlik" data-bind="shore.show.blik" data-stage="D"><label for="shBlik">Blik</label>
             </div>
-            <div class="row" data-r="shore.battery,Батарея,0,100,1,pct,D"></div>
+            <div class="line"><input type="checkbox" id="shShadow" data-bind="shore.shadow" data-stage="D"><label for="shShadow">Тень под текстом — читается на светлом</label></div>
             <div class="row" data-r="shore.opacity,Прозрачность,0.3,1,0.01,pct100,D"></div>
+            <h3>Время</h3>
+            <div class="line">
+              <div class="seg sm" id="shTimeMode" role="group" aria-label="Какое время показывать"><button data-tm="now">Сейчас</button><button data-tm="custom">Своё</button></div>
+              <input type="text" id="shTime" data-bind="shore.time" data-stage="D" style="width:76px" maxlength="8" aria-label="Время на экране">
+            </div>
+            <h3>Уведомления</h3>
+            <div class="line">
+              <label for="shNotif">Число</label><input type="number" id="shNotif" data-bind="shore.notif" data-stage="D" min="0" max="99" style="width:62px">
+              <button class="btn small" id="shDice" data-ico="dice" title="Другое случайное число из диапазона"><span class="lbl">Случайно</span></button>
+            </div>
+            <div class="line">
+              <label for="shNMin">от</label><input type="number" id="shNMin" data-bind="shore.notifMin" data-stage="N" min="0" max="99" style="width:56px">
+              <label for="shNMax">до</label><input type="number" id="shNMax" data-bind="shore.notifMax" data-stage="N" min="0" max="99" style="width:56px">
+            </div>
+            <div class="line"><input type="checkbox" id="shNRand" data-bind="shore.notifRand" data-stage="N"><label for="shNRand">Новое случайное число для каждой картинки</label></div>
+            <div class="row" data-r="shore.battery,Батарея,0,100,1,pct,D"></div>
             <div class="line"><button class="btn small" id="shoreReset">Вернуть элементы на места</button></div>
-            <p class="hint">Время, REC, батарею, уведомление и точку Blik можно таскать мышью прямо по кадру. Шрифт пиксельный, рисуется после увеличения. Уведомление прячется при числе 0.</p>
+            <p class="hint">Время, REC, батарею, уведомления и точку Blik можно таскать мышью или пальцем прямо по кадру. Шрифт пиксельный, рисуется после увеличения, поэтому зерно, CRT и глитч его не трогают. При числе 0 значок уведомлений скрыт.</p>
+            </div>
           </div>
         </section>
         <section class="sec">
@@ -1200,7 +1264,7 @@ body.cws-on{overflow:hidden}
               <button class="btn small" id="noteAdd">+ Аннотация</button>
             </div>
             <div class="notes" id="notesList"></div>
-            <p class="hint">Аннотации тянутся мышью по кадру. Двойной щелчок по пустому месту кадра добавляет аннотацию туда, по аннотации — открывает её текст. У выноски точку на конце линии тоже можно тянуть. До 12 аннотаций.</p>
+            <p class="hint">Нажмите на аннотацию на кадре — рядом откроется её редактор: текст, вид, размер, копия, удаление. Тяните аннотацию мышью или пальцем, стрелки сдвигают выбранную, Delete удаляет. Двойной щелчок по пустому месту кадра добавляет новую туда. У выноски и прицела второй конец тоже тянется. До 12 аннотаций.</p>
           </div>
         </section>
         <section class="sec" id="secLive">
@@ -1212,8 +1276,7 @@ body.cws-on{overflow:hidden}
               <input type="checkbox" id="livePop" data-bind="shore.live.pop" data-stage="D"><label for="livePop">Уведомление всплывает</label>
               <input type="checkbox" id="liveSecs" data-bind="shore.live.secs" data-stage="D"><label for="liveSecs">Бегут секунды</label>
             </div>
-            <div class="row" data-r="shore.live.glitch,Сбои интерфейса,0,1,0.01,pct100,D"></div>
-            <p class="hint">Работает при проигрывании (P) и в GIF/видео; на неподвижной картинке интерфейс показан целиком. «Время печати» — доля цикла. Вид аннотации «прицел» — рамка из уголков, которая сжимается на объекте, со сканирующей линией; противоположный угол рамки тянется мышью.</p>
+            <p class="hint">Работает при проигрывании (P) и в GIF/видео; на неподвижной картинке интерфейс показан целиком. Шумы и сбои на интерфейс не накладываются. «Время печати» — доля цикла. Вид аннотации «прицел» — рамка из уголков, которая сжимается на объекте, со сканирующей линией; противоположный угол рамки тянется мышью.</p>
           </div>
         </section>
       </div>
@@ -1437,6 +1500,7 @@ const $ = s => document.querySelector(s);
 /* ---------- иконки: встроенный SVG (маски CSS на части телефонов не рисуются) ---------- */
 var ICO = {"open": "<path d='M4 19.5V6a2 2 0 0 1 2-2h3.6l2 2H18a2 2 0 0 1 2 2v1.5'/><path d='M4 19.5 6.4 11.4A2 2 0 0 1 8.3 10H21l-2.6 8.5a2 2 0 0 1-1.9 1.5H4z'/>", "undo": "<path d='M9 14 4 9l5-5'/><path d='M4 9h10.5a5.5 5.5 0 0 1 0 11H11'/>", "redo": "<path d='m15 14 5-5-5-5'/><path d='M20 9H9.5a5.5 5.5 0 0 0 0 11H13'/>", "cmp": "<rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M12 2.5v19'/><path d='M5.5 5h6.5v14H5.5a2.5 2.5 0 0 1-2.5-2.5v-9A2.5 2.5 0 0 1 5.5 5z' fill='currentColor' stroke='none'/>", "play": "<path d='M7.5 4.8v14.4a1 1 0 0 0 1.5.9l11.2-7.2a1 1 0 0 0 0-1.7L9 4a1 1 0 0 0-1.5.8z' fill='currentColor' stroke='none'/>", "stop": "<rect x='6' y='6' width='12' height='12' rx='2' fill='currentColor' stroke='none'/>", "var": "<rect x='3.5' y='3.5' width='7' height='7' rx='1.6'/><rect x='13.5' y='3.5' width='7' height='7' rx='1.6'/><rect x='3.5' y='13.5' width='7' height='7' rx='1.6'/><rect x='13.5' y='13.5' width='7' height='7' rx='1.6'/>", "minus": "<path d='M6 12h12'/>", "plus": "<path d='M12 6v12M6 12h12'/>", "help": "<circle cx='12' cy='12' r='9'/><path d='M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .9-1 1.6v.4'/><path d='M12 17h.01'/>", "save": "<path d='M12 3.5v11'/><path d='m7.5 10 4.5 4.5 4.5-4.5'/><path d='M4.5 15.5v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5'/>", "src": "<rect x='3' y='4' width='18' height='16' rx='2.5'/><circle cx='9' cy='9.5' r='1.8'/><path d='m21 15.5-4.6-4.6a1.5 1.5 0 0 0-2.1 0L5 20'/>", "pix": "<rect x='4' y='4' width='7' height='7' rx='1' fill='currentColor'/><rect x='13' y='4' width='7' height='7' rx='1'/><rect x='4' y='13' width='7' height='7' rx='1'/><rect x='13' y='13' width='7' height='7' rx='1' fill='currentColor'/>", "light": "<circle cx='12' cy='12' r='3.8'/><path d='M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/>", "fx": "<path d='M10 3.5 11.7 8a2 2 0 0 0 1.2 1.2L17.5 11l-4.6 1.7a2 2 0 0 0-1.2 1.2L10 18.5l-1.7-4.6a2 2 0 0 0-1.2-1.2L2.5 11l4.6-1.8A2 2 0 0 0 8.3 8z'/><path d='M18.5 14.5v5M16 17h5'/><path d='M18 3v3M16.5 4.5h3'/>", "shore": "<circle cx='6.5' cy='14.5' r='3.5'/><circle cx='17.5' cy='14.5' r='3.5'/><path d='M10 14h4'/><path d='M3 14.5 5.2 7.5a1.5 1.5 0 0 1 1.4-1H8'/><path d='M21 14.5l-2.2-7a1.5 1.5 0 0 0-1.4-1H16'/>", "file": "<path d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/><path d='M14 3v5h5'/><path d='M9 13h6M9 17h4'/>", "text": "<path d='M4.5 7V5h15v2'/><path d='M12 5v14'/><path d='M9 19h6'/>", "image": "<rect x='3' y='4' width='18' height='16' rx='2.5'/><circle cx='9' cy='9.5' r='1.8'/><path d='m21 15.5-4.6-4.6a1.5 1.5 0 0 0-2.1 0L5 20'/>", "loop": "<path d='m17 2.5 3.5 3.5-3.5 3.5'/><path d='M3.5 11.5v-1a4.5 4.5 0 0 1 4.5-4.5h12.5'/><path d='m7 21.5-3.5-3.5L7 14.5'/><path d='M20.5 12.5v1A4.5 4.5 0 0 1 16 18H3.5'/>", "video": "<rect x='2.5' y='6' width='13' height='12' rx='2.5'/><path d='m15.5 10.5 5-3v9l-5-3'/>", "grid": "<rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18M15 3v18M3 9h18M3 15h18'/>", "chev": "<path d='m6 9 6 6 6-6'/>", "close": "<path d='M6 6l12 12M18 6 6 18'/>"};
 Object.assign(ICO, {
+  dice: "<rect x='4' y='4' width='16' height='16' rx='3.5'/><circle cx='9' cy='9' r='1.1' fill='currentColor' stroke='none'/><circle cx='15' cy='15' r='1.1' fill='currentColor' stroke='none'/><circle cx='15' cy='9' r='1.1' fill='currentColor' stroke='none'/><circle cx='9' cy='15' r='1.1' fill='currentColor' stroke='none'/>",
   back: "<path d='m15 18-6-6 6-6'/>", prev: "<path d='M6 5v14'/><path d='m18 6-8 6 8 6z'/>", next: "<path d='M18 5v14'/><path d='m6 6 8 6-8 6z'/>",
   hero: "<circle cx='12' cy='6.5' r='3'/><path d='M7 21v-5.5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V21'/><path d='M5 13.5 7.5 11M19 13.5 16.5 11'/>"
 });
@@ -1478,11 +1542,12 @@ const DEFAULTS = {
         mirror: 'off', spiral: 0, png: 0, shake: 0, tear: 0 },
   crt: { on: false, mask: 'aperture', maskAmt: 0.6, glow: 0.35, flicker: 0, roll: 0, cable: 0 },
   shore: {
-    on: true, time: '03:11', battery: 64, rec: true, notif: 3, opacity: 0.78,
-    show: { corners: true, time: true, battery: true, blik: true },
+    enabled: true, on: true, time: '03:11', timeMode: 'now', battery: 64, rec: true, notif: 3, notifMin: 1, notifMax: 9, notifRand: true, opacity: 0.78,
+    theme: 'mint', scale: 1, shadow: true,
+    show: { corners: true, time: true, battery: true, blik: true, notif: true },
     pos: { time: null, rec: null, battery: null, notif: null, blik: null },
     notesOn: true,
-    live: { type: true, typeDur: 0.35, pop: true, secs: true, glitch: 0.25 },
+    live: { type: true, typeDur: 0.35, pop: true, secs: true, glitch: 0 },
     notes: [
       { text: 'КУХНЯ · 19°C', kind: 'label', x: 0.07, y: 0.56, tx: 0.3, ty: 0.7, size: 1, on: true },
       { text: 'ПЫЛЬ: НОРМА', kind: 'pointer', x: 0.5, y: 0.2, tx: 0.42, ty: 0.34, size: 1, on: true }
@@ -2259,6 +2324,7 @@ async function startClip(c, name) {
   src = cv;
   S.crop = { cx: 0.5, cy: 0.5, zoom: 1 };
   $('#srcName').textContent = `${name} · ${c.w}×${c.h} · ${secTxt(c.dur)}`;
+  if (SHORE_UI_READY) shoreNewSource();
   applyTimeline(0); syncUI(); setMode('image'); drawCrop(); renderTimeline(); renderKeyUI(); clipUI(); invalidate('A');
 }
 // Кодек ролика по байтам файла (ищем метку дорожки в начале и в конце — у iPhone описание ролика часто в конце)
@@ -2433,6 +2499,7 @@ function setSource(img, name) {
   src = c;
   S.crop = { cx: 0.5, cy: 0.5, zoom: 1 };
   if (name) $('#srcName').textContent = name + ` · ${sw}×${sh}`;
+  if (SHORE_UI_READY) shoreNewSource();
   syncUI(); setMode('image'); drawCrop(); invalidate('A');
 }
 async function loadFile(file) {
@@ -3687,6 +3754,7 @@ const GLYPHS = {};
 for (const k in FONT) GLYPHS[k] = FONT[k].split(' ');
 const glyph = ch => GLYPHS[ch] || GLYPHS[ALIAS[ch]] || GLYPHS['?'];
 const textW = (s, u) => Math.max(0, [...String(s)].length * 6 * u - u);
+const drawTextPx = (ctx, str, x, y, u) => drawText(ctx, str, x, y, u);
 function drawText(ctx, str, x, y, u) {
   let cx = x;
   for (const ch of String(str).toUpperCase()) {
@@ -3721,12 +3789,22 @@ function pxLine(ctx, x0, y0, x1, y1, u) {
   }
 }
 // exact = true: «пиксель интерфейса» не округляется — для экрана «по окну», где холст потом плавно ужимается
+const SHORE_THEMES = { mint: ['Мятный, как в Shore', [216, 238, 212]], white: ['Белый', [246, 246, 240]], amber: ['Янтарь', [255, 192, 96]], cyan: ['Голубой', [130, 226, 255]], green: ['Зелёный люминофор', [112, 255, 140]], pink: ['Розовый', [255, 150, 210]], red: ['Тревога', [255, 108, 92]] };
+const shoreRGB = () => (SHORE_THEMES[S.shore.theme] || SHORE_THEMES.mint)[1];
+const nowHM = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const shoreTime = () => S.shore.timeMode === 'custom' ? String(S.shore.time || '').slice(0, 8) : nowHM();
 function drawShore(ctx, cw, ch, hits, exact) {
-  const sh = S.shore; if (!sh.on && !sh.notesOn) return;
-  const u = exact ? cw / 270 : Math.max(1, Math.round(cw / 270));
+  const sh = S.shore; if (sh.enabled === false || (!sh.on && !sh.notesOn)) return;
+  const sc = [1, 1.5, 2].includes(+sh.scale) ? +sh.scale : 1;
+  const u = exact ? cw / 270 * sc : Math.max(1, Math.round(cw / 270 * sc));
   const m = Math.round(cw * 0.035);
-  const a = clamp(+sh.opacity || 0.8, 0.05, 1);
-  const col = `rgba(216,238,212,${a})`, red = `rgba(226,72,60,${Math.min(1, a + 0.15)})`, ink = 'rgba(14,20,18,.92)';
+  const a = clamp(+sh.opacity || 0.8, 0.05, 1), C = shoreRGB();
+  const col = `rgba(${C[0]},${C[1]},${C[2]},${a})`, red = `rgba(226,72,60,${Math.min(1, a + 0.15)})`, ink = 'rgba(14,20,18,.92)', shade = `rgba(6,10,8,${Math.min(0.85, a * 0.8)})`;
+  // текст с пиксельной тенью на одну точку шрифта — читается на светлом фоне
+  const drawText = (c, t, x, y, q, flat) => {
+    if (sh.shadow !== false && !flat) { const f = c.fillStyle; c.fillStyle = shade; drawTextPx(c, t, x + q, y + q, q); c.fillStyle = f; }
+    drawTextPx(c, t, x, y, q);
+  };
   const show = sh.show || {}, P = sh.pos || {};
   const at = (key, dx, dy) => P[key] ? [Math.round(P[key].x * cw), Math.round(P[key].y * ch)] : [dx, dy];
   const hit = h => { if (hits) hits.push(h); };
@@ -3743,8 +3821,9 @@ function drawShore(ctx, cw, ch, hits, exact) {
       ctx.fillRect(m, ch - m - u, L, u); ctx.fillRect(m, ch - m - L, u, L);
       ctx.fillRect(cw - m - L, ch - m - u, L, u); ctx.fillRect(cw - m - u, ch - m - L, u, L);
     }
-    if (show.time !== false && String(sh.time || '').trim()) {
-      const t = KEYS_READY ? liveTime(String(sh.time).slice(0, 8), live) : String(sh.time).slice(0, 8), [x, y] = at('time', m + 4 * u, ty), w = textW(t, u);
+    const tm = shoreTime();
+    if (show.time !== false && tm.trim()) {
+      const t = KEYS_READY ? liveTime(tm, live) : tm, [x, y] = at('time', m + 4 * u, ty), w = textW(t, u);
       drawText(ctx, t, x, y, u);
       hit({ type: 'el', key: 'time', x: x - 2 * u, y: y - 2 * u, w: w + 4 * u, h: 11 * u, lx: x, ly: y });
     }
@@ -3764,14 +3843,14 @@ function drawShore(ctx, cw, ch, hits, exact) {
       ctx.fillStyle = col;
       hit({ type: 'el', key: 'battery', x: x - 2 * u, y: y - 2 * u, w: bw + 5 * u, h: 11 * u, lx: x, ly: y });
     }
-    const nn = clamp(Math.round(+sh.notif || 0), 0, 99);
+    const nn = show.notif === false ? 0 : clamp(Math.round(+sh.notif || 0), 0, 99);
     if (nn > 0) {
       const t = String(nn), r = t.length > 1 ? 7 : 5, [x, y] = at('notif', cw - m - 4 * u - 2 * r * u, ty + 9 * u);
       const cx = x + r * u, cy = y + r * u;
       let rr = r;
       if (live.on && live.L.pop) { const pp = clamp(live.ac.i / Math.max(1, live.ac.fps * 0.4), 0, 1); rr = Math.round(r * (pp < 1 ? Math.min(1.25, Math.sin(pp * Math.PI * 0.6) * 1.3) : 1)); }
       if (rr > 0) pxCircle(ctx, cx, cy, rr, u);
-      if (rr >= r) { ctx.fillStyle = ink; drawText(ctx, t, cx - Math.floor(textW(t, u) / 2 / u) * u, cy - 3 * u - Math.floor(u / 2), u); }
+      if (rr >= r) { ctx.fillStyle = ink; drawText(ctx, t, cx - Math.floor(textW(t, u) / 2 / u) * u, cy - 3 * u - Math.floor(u / 2), u, true); }
       ctx.fillStyle = col;
       hit({ type: 'el', key: 'notif', x: x - u, y: y - u, w: 2 * r * u + 2 * u, h: 2 * r * u + 2 * u, lx: x, ly: y });
     }
@@ -3811,7 +3890,7 @@ function drawShore(ctx, cw, ch, hits, exact) {
       bw = tw + 6 * q; bh = 11 * q;
       if (n.kind === 'plate') { ctx.fillRect(x, y, bw, bh); ctx.fillStyle = ink; }
       else { ctx.fillRect(x, y, bw, u); ctx.fillRect(x, y + bh - u, bw, u); ctx.fillRect(x, y, u, bh); ctx.fillRect(x + bw - u, y, u, bh); }
-      drawText(ctx, text, x + 3 * q, y + 2 * q, q); cursor(x + 3 * q, y + 2 * q); ctx.fillStyle = col;
+      drawText(ctx, text, x + 3 * q, y + 2 * q, q, n.kind === 'plate'); cursor(x + 3 * q, y + 2 * q); ctx.fillStyle = col;
     } else if (n.kind === 'pointer') {
       bw = tw; bh = 9 * q + u;
       drawText(ctx, text, x, y, q); cursor(x, y); ctx.fillRect(x, y + 9 * q, Math.round(tw * prog), u);
@@ -4020,6 +4099,7 @@ function renderDisplay() {
   placeLamp();
   if (KEYS_READY) placeEmitter();
   if (ELS_READY) placeElSel();
+  if (SHORE_UI_READY) placeNoteUI();
   $('#cycleInfo').textContent = !S.cycle.on ? '' : G.trueColor ? 'не работает с «Цвета оригинала»' : `в цикле ${G.cycleN || 0} цв.` + ((G.cycleN || 0) < 2 ? ' — расширьте выбор' : '');
   fillGifSizes();
   const ex = exportScale();
@@ -4148,6 +4228,7 @@ function syncUI() {
   if (S.parts.on) { const em = S.parts.type === 'steam' || S.parts.type === 'sparks'; $('#r-parts-ex').disabled = !em; $('#r-parts-ey').disabled = !em; $('#r-parts-wind').disabled = S.parts.type === 'dust'; }
   $('#partsHint').textContent = ({ rain: 'Косые капли с хвостом, наклон — ползунок «Ветер».', snow: 'Хлопья падают и покачиваются.', dust: 'Пылинки висят и мерцают — красиво в луче лампы.', steam: 'Пар поднимается от источника — голубой кружок на кадре, его можно тащить.', sparks: 'Искры летят из источника и падают — голубой кружок на кадре, его можно тащить.' })[S.parts.type] + ' Цикл замкнут: GIF и видео крутятся без шва. «В цветах палитры» берёт ближайший цвет палитры, чтобы частицы не выбивались из пиксель-арта.';
   $('#r-shore-live-typeDur').disabled = !S.shore.live.type;
+  if (SHORE_UI_READY) shoreUI();
   $('#fishSel').disabled = !(S.fisheye > 0);
   $('#fishHint').textContent = !(S.fisheye > 0) ? 'Фишай искажает кадр до уменьшения, поэтому пиксели остаются ровными квадратами.'
     : S.fishMode === 'barrel' ? 'Бочка: углы на месте, центр раздувается, края кадра срезаются.'
@@ -4187,7 +4268,7 @@ function syncUI() {
     : `Любая ширина от 64 до 512. Сейчас сетка ${gridW()}×${gridH()}.`;
   if (ELS_READY) document.querySelectorAll('#elsList .e-speed option').forEach(o => { o.textContent = `×${o.value} · ${elPeriod(+o.value)}`; });
   // точки на вкладках, где что-то включено
-  const on = { light: S.light.on || S.glow.bloom > 0 || S.fog.amount > 0, fx: fxActive() || S.fx.grain > 0 || S.cycle.on || S.parts.on || (ELS_READY && elsActive()), shore: S.shore.on || (S.shore.notesOn && S.shore.notes.some(n => n.on && String(n.text).trim())) };
+  const on = { light: S.light.on || S.glow.bloom > 0 || S.fog.amount > 0, fx: fxActive() || S.fx.grain > 0 || S.cycle.on || S.parts.on || (ELS_READY && elsActive()), shore: S.shore.enabled !== false && (S.shore.on || (S.shore.notesOn && S.shore.notes.some(n => n.on && String(n.text).trim()))) };
   $('#noteAdd').disabled = S.shore.notes.length >= MAX_NOTES;
   document.querySelectorAll('.ptabs button').forEach(b => {
     const dot = b.querySelector('.dot'); const want = !!on[b.dataset.tab];
@@ -4483,7 +4564,7 @@ $('#cmpBtn').onclick = () => { cmp.on = !cmp.on; cmp.p = 0.5; applyCmp(); invali
   });
 })();
 
-/* ---------- перетаскивание элементов Shore и аннотаций ---------- */
+/* ---------- перетаскивание элементов Shore и аннотаций; щелчок по аннотации открывает её редактор ---------- */
 (() => {
   let drag = null;
   const pt = e => { const r = afterCv.getBoundingClientRect(); return { x: (e.clientX - r.left) * afterCv.width / r.width, y: (e.clientY - r.top) * afterCv.height / r.height }; };
@@ -4495,34 +4576,219 @@ $('#cmpBtn').onclick = () => { cmp.on = !cmp.on; cmp.p = 0.5; applyCmp(); invali
   };
   frameEl.addEventListener('pointerdown', e => {
     if (isOverlay(e.target) || e.button !== 0) return;
-    const p = pt(e), h = hitAt(p); if (!h) return;
-    drag = { h, ox: p.x - h.lx, oy: p.y - h.ly };
+    const p = pt(e), h = hitAt(p);
+    if (!h) { if (noteSelI >= 0) closeNoteEd(true); return; }
+    drag = { h, ox: p.x - h.lx, oy: p.y - h.ly, sx: e.clientX, sy: e.clientY, moved: false };
+    if (h.type === 'note' && noteSelI !== h.i) { noteSelI = h.i; if (noteEd.dataset.open === '1') fillNoteEd(); renderNotes(); placeNoteUI(); }
     frameEl.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation();
   });
   frameEl.addEventListener('pointermove', e => {
     const p = pt(e);
     if (!drag) { frameEl.style.cursor = hitAt(p) ? 'grab' : ''; return; }
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4) return;
+    drag.moved = true;
     put(drag.h, (p.x - drag.ox) / afterCv.width, (p.y - drag.oy) / afterCv.height);
     frameEl.style.cursor = 'grabbing';
     invalidate('D');
   });
-  const end = () => { drag = null; frameEl.style.cursor = ''; };
-  frameEl.addEventListener('pointerup', end); frameEl.addEventListener('pointercancel', end);
-  // двойной щелчок: по аннотации — правка текста, по пустому месту — новая аннотация в этой точке
+  const end = () => {
+    if (drag && !drag.moved && drag.h.type === 'note') openNoteEd(drag.h.i);   // щелчок без сдвига — редактор рядом с аннотацией
+    drag = null; frameEl.style.cursor = '';
+  };
+  frameEl.addEventListener('pointerup', end); frameEl.addEventListener('pointercancel', () => { drag = null; frameEl.style.cursor = ''; });
+  // двойной щелчок по пустому месту — новая аннотация в этой точке
   frameEl.addEventListener('dblclick', e => {
     if (isOverlay(e.target)) return;
     const p = pt(e), h = hitAt(p);
-    if (h && h.type === 'note') { editNote(h.i); return; }
-    if (h) return;
+    if (h) { if (h.type === 'note') openNoteEd(h.i); return; }
     addNote(p.x / afterCv.width, p.y / afterCv.height);
   });
 })();
+
+/* ---------- Shore: общий выключатель, вид, время, уведомления ---------- */
+const SHORE_LAYOUTS = {
+  full: { on: true, rec: true, show: { corners: true, time: true, battery: true, notif: true, blik: true } },
+  rec: { on: true, rec: true, show: { corners: true, time: true, battery: true, notif: false, blik: false } },
+  min: { on: true, rec: false, show: { corners: false, time: true, battery: false, notif: false, blik: false } },
+  clean: { on: false }
+};
+$('#shTheme').innerHTML = Object.entries(SHORE_THEMES).map(([k, [t, c]]) => `<button data-th="${k}" title="${t}" aria-label="${t}"><i style="background:rgb(${c.join(',')})"></i></button>`).join('');
+function setShore(on) {
+  S.shore.enabled = !!on;
+  if (on && !S.shore.on && !S.shore.notesOn) S.shore.on = true;
+  syncUI(); invalidate('D');
+  toast(on ? 'Интерфейс Shore показан.' : 'Интерфейс Shore спрятан целиком — и панель, и аннотации. Вернуть — H.');
+}
+$('#shoreMaster').onclick = () => setShore(S.shore.enabled === false);
+$('#shoreBtn').onclick = () => setShore(S.shore.enabled === false);
+function shoreUI() {
+  const sh = S.shore, on = sh.enabled !== false;
+  for (const b of [$('#shoreMaster'), $('#shoreBtn')]) b.setAttribute('aria-pressed', String(on));
+  $('#shoreMasterTxt').textContent = on ? 'Shore показан' : 'Shore спрятан';
+  $('#shoreOpts').classList.toggle('off', !on);
+  document.querySelectorAll('#shTheme button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.th === (SHORE_THEMES[sh.theme] ? sh.theme : 'mint'))));
+  document.querySelectorAll('#shScale button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.sc === (+sh.scale || 1))));
+  document.querySelectorAll('#shTimeMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tm === (sh.timeMode === 'custom' ? 'custom' : 'now'))));
+  const lay = Object.keys(SHORE_LAYOUTS).find(k => { const L = SHORE_LAYOUTS[k]; if (L.on !== sh.on) return false; if (!L.on) return true; return L.rec === !!sh.rec && Object.entries(L.show).every(([q, v]) => (sh.show[q] !== false) === v); });
+  document.querySelectorAll('#shLayout button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lay === lay)));
+  const ti = $('#shTime'), now = sh.timeMode !== 'custom';
+  ti.disabled = now; if (now) ti.value = nowHM();
+  document.querySelectorAll('#shoreOpts [data-bind^="shore.show"], #shRec, #shTheme button, #shScale button, #shShadow').forEach(el => { el.disabled = !sh.on && !el.closest('#shTheme') && !el.closest('#shScale') && el.id !== 'shShadow'; });
+}
+$('#shTheme').addEventListener('click', e => { const b = e.target.closest('button[data-th]'); if (!b) return; S.shore.theme = b.dataset.th; syncUI(); invalidate('D'); });
+$('#shScale').addEventListener('click', e => { const b = e.target.closest('button[data-sc]'); if (!b) return; S.shore.scale = +b.dataset.sc; syncUI(); invalidate('D'); });
+$('#shTimeMode').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tm]'); if (!b) return;
+  if (b.dataset.tm === 'custom' && S.shore.timeMode !== 'custom' && !/\d/.test(S.shore.time || '')) S.shore.time = nowHM();
+  S.shore.timeMode = b.dataset.tm; syncUI(); invalidate('D');
+  if (b.dataset.tm === 'custom') { const ti = $('#shTime'); ti.focus(); ti.select(); }
+});
+$('#shLayout').addEventListener('click', e => {
+  const b = e.target.closest('button[data-lay]'); if (!b) return;
+  const L = SHORE_LAYOUTS[b.dataset.lay];
+  S.shore.on = L.on; if (L.rec != null) S.shore.rec = L.rec; if (L.show) Object.assign(S.shore.show, L.show);
+  if (!L.on) S.shore.notesOn = true;
+  S.shore.enabled = true; syncUI(); invalidate('D');
+});
+// уведомления: случайное число из диапазона «от–до», а само число всегда можно поправить руками
+function rollNotif() {
+  const sh = S.shore; let a = clamp(Math.round(+sh.notifMin || 0), 0, 99), b = clamp(Math.round(+sh.notifMax || 0), 0, 99);
+  if (a > b) [a, b] = [b, a];
+  let v = a + Math.floor(Math.random() * (b - a + 1));
+  if (b > a && v === +sh.notif) v = v === b ? a + Math.floor(Math.random() * (b - a)) : v + 1;
+  sh.notif = v;
+}
+$('#shDice').onclick = () => { rollNotif(); if (!S.shore.show.notif) S.shore.show.notif = true; syncUI(); invalidate('D'); };
+function shoreNewSource() { if (S.shore.notifRand) { rollNotif(); syncUI(); } }
+// «Сейчас»: время на экране меняется вместе с часами устройства
+let shoreMin = nowHM();
+setInterval(() => {
+  const t = nowHM(); if (t === shoreMin) return; shoreMin = t;
+  const sh = S.shore; if (sh.timeMode === 'custom') return;
+  if (document.activeElement !== $('#shTime')) $('#shTime').value = t;
+  if (sh.enabled !== false && sh.on && sh.show.time !== false && !anim.on && G.W) invalidate('D');
+}, 3000);
+function sanitizeShore(sh) {
+  if (!SHORE_THEMES[sh.theme]) sh.theme = 'mint';
+  sh.scale = [1, 1.5, 2].includes(+sh.scale) ? +sh.scale : 1;
+  if (sh.timeMode !== 'custom') sh.timeMode = 'now';
+  sh.notifMin = clamp(Math.round(+sh.notifMin || 0), 0, 99); sh.notifMax = clamp(Math.round(+sh.notifMax || 0), 0, 99);
+  sh.enabled = sh.enabled !== false;
+  if (sh.live) sh.live.glitch = 0;
+  if (!sh.show || typeof sh.show !== 'object') sh.show = { corners: true, time: true, battery: true, blik: true, notif: true };
+}
+
+/* ---------- редактор аннотации прямо на кадре ---------- */
+let noteSelI = -1;
+const noteEd = $('#noteEd'), noteSelEl = $('#noteSel');
+$('#neKind').innerHTML = Object.entries(NOTE_KINDS).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('');
+function fillNoteEd() {
+  const n = S.shore.notes[noteSelI]; if (!n) return;
+  if (document.activeElement !== $('#neText')) $('#neText').value = n.text || '';
+  document.querySelectorAll('#neKind button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === n.kind)));
+  $('#neSize').setAttribute('aria-pressed', String(n.size === 2));
+  noteEd.setAttribute('aria-label', `Аннотация ${noteSelI + 1}`);
+}
+function openNoteEd(i, focus = true) {
+  if (!S.shore.notes[i]) return;
+  noteSelI = i; noteEd.dataset.open = '1';
+  if (S.shore.enabled === false || !S.shore.notesOn) { S.shore.enabled = true; S.shore.notesOn = true; syncUI(); invalidate('D'); }
+  if (!S.shore.notes[i].on) { S.shore.notes[i].on = true; invalidate('D'); }
+  fillNoteEd(); renderNotes(); placeNoteUI();
+  if (focus && window.matchMedia && matchMedia('(pointer:fine)').matches) { const t = $('#neText'); t.focus({ preventScroll: true }); t.select(); }
+}
+function closeNoteEd(deselect) {
+  noteEd.dataset.open = '0'; noteEd.hidden = true;
+  if (deselect) { noteSelI = -1; renderNotes(); }
+  placeNoteUI();
+}
+function placeNoteUI() {
+  const n = S.shore.notes[noteSelI], sh = S.shore;
+  const show = !!n && sh.enabled !== false && sh.notesOn && !anim.on && G.W > 0 && !CWS_OPEN();
+  const h = show ? shoreHits.find(q => q.type === 'note' && q.i === noteSelI && q.part === 'text') : null;
+  noteSelEl.hidden = !h;
+  if (h) {
+    const W = afterCv.width, H = afterCv.height;
+    noteSelEl.style.left = h.x / W * 100 + '%'; noteSelEl.style.top = h.y / H * 100 + '%';
+    noteSelEl.style.width = h.w / W * 100 + '%'; noteSelEl.style.height = h.h / H * 100 + '%';
+  }
+  if (!show || noteEd.dataset.open !== '1') { noteEd.hidden = true; return; }
+  noteEd.hidden = false;
+  const st = stageEl.getBoundingClientRect(), fr = afterCv.getBoundingClientRect(), k = fr.width / afterCv.width;
+  let bx = st.width / 2, b0 = st.height / 3, b1 = b0;
+  if (h) {
+    // у выноски и прицела редактор не должен закрывать и второй конец
+    const t = shoreHits.find(q => q.type === 'note' && q.i === noteSelI && q.part === 'target');
+    const y0 = t ? Math.min(h.y, t.y) : h.y, y1 = t ? Math.max(h.y + h.h, t.y + t.h) : h.y + h.h;
+    bx = fr.left - st.left + (h.x + h.w / 2) * k; b0 = fr.top - st.top + y0 * k; b1 = fr.top - st.top + y1 * k;
+  }
+  const ew = noteEd.offsetWidth, eh = noteEd.offsetHeight, pad = 8;
+  if (window.matchMedia && matchMedia('(max-width:719px)').matches) {
+    // на телефоне кадр маленький: редактор прижат к краю, дальнему от аннотации
+    noteEd.style.left = pad + 'px'; noteEd.style.right = pad + 'px';
+    noteEd.style.top = ((b0 + b1) / 2 > st.height / 2 ? pad : st.height - eh - pad) + 'px';
+    return;
+  }
+  noteEd.style.right = '';
+  let top = b1 + 8;
+  if (top + eh > st.height - pad) top = b0 - eh - 8;
+  if (top < pad) top = Math.max(pad, st.height - eh - pad);
+  noteEd.style.left = Math.round(clamp(bx - ew / 2, pad, Math.max(pad, st.width - ew - pad))) + 'px';
+  noteEd.style.top = Math.round(top) + 'px';
+}
+const CWS_OPEN = () => { const c = document.getElementById('charWs'); return !!c && !c.hidden; };
+const noteCur = () => S.shore.notes[noteSelI];
+$('#neText').addEventListener('input', e => {
+  const n = noteCur(); if (!n) return; n.text = e.target.value;
+  const row = document.querySelector(`.noterow[data-i="${noteSelI}"] .n-text`); if (row) row.value = n.text;
+  invalidate('D');
+});
+$('#neKind').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'), n = noteCur(); if (!b || !n) return;
+  n.kind = b.dataset.k;
+  if ((n.kind === 'pointer' || n.kind === 'scan') && Math.hypot(n.tx - n.x, n.ty - n.y) < 0.04) { n.tx = +clamp(n.x + 0.12, 0, 0.98).toFixed(4); n.ty = +clamp(n.y + 0.1, 0, 0.98).toFixed(4); }
+  fillNoteEd(); renderNotes(); invalidate('D');
+});
+$('#neSize').onclick = () => { const n = noteCur(); if (!n) return; n.size = n.size === 2 ? 1 : 2; fillNoteEd(); renderNotes(); invalidate('D'); };
+$('#neDup').onclick = () => {
+  const n = noteCur(), L = S.shore.notes; if (!n) return;
+  if (L.length >= MAX_NOTES) { toast(`Аннотаций уже ${MAX_NOTES} — это максимум.`); return; }
+  const d = 0.04, c = { ...n, x: +clamp(n.x + d, 0, 0.95).toFixed(4), y: +clamp(n.y + d, 0, 0.95).toFixed(4), tx: +clamp(n.tx + d, 0, 0.98).toFixed(4), ty: +clamp(n.ty + d, 0, 0.98).toFixed(4) };
+  L.push(c); syncUI(); invalidate('D'); openNoteEd(L.length - 1);
+};
+$('#neDel').onclick = () => delNote(noteSelI);
+$('#neClose').onclick = () => closeNoteEd(true);
+noteEd.addEventListener('pointerdown', e => e.stopPropagation());
+noteEd.addEventListener('wheel', e => e.stopPropagation());
+function delNote(i) {
+  const L = S.shore.notes; if (!L[i]) return;
+  L.splice(i, 1);
+  noteSelI = -1; noteEd.dataset.open = '0'; noteEd.hidden = true; noteSelEl.hidden = true;
+  renderNotes(); syncUI(); invalidate('D');
+  toast('Аннотация удалена. Отменить — Ctrl+Z.');
+}
+// клавиши: Esc закрывает редактор, Delete удаляет выбранную, стрелки двигают (Shift — крупнее)
+function noteKey(e, typing) {
+  if (noteSelI < 0 || !noteCur()) return false;
+  if (document.querySelector('.modal:not([hidden])') || CWS_OPEN()) return false;   // сначала закрываются окна
+  if (e.key === 'Escape' && (noteEd.dataset.open === '1' || !noteSelEl.hidden)) { closeNoteEd(true); if (typing) e.target.blur(); return true; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || noteSelEl.hidden) return false;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delNote(noteSelI); return true; }
+  const st = e.shiftKey ? 0.02 : 0.004, d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+  if (!d) return false;
+  e.preventDefault();
+  const n = noteCur(), mv = (v, dv) => +clamp(v + dv, 0, 0.99).toFixed(4);
+  n.x = mv(n.x, d[0]); n.y = mv(n.y, d[1]); n.tx = mv(n.tx, d[0]); n.ty = mv(n.ty, d[1]);
+  invalidate('D'); return true;
+}
+var SHORE_UI_READY = true;
+if (S.shore.notifRand) rollNotif();
 
 /* ---------- список аннотаций ---------- */
 const MAX_NOTES = 12;
 function renderNotes() {
   const list = $('#notesList'), notes = S.shore.notes || [];
-  list.innerHTML = notes.length ? notes.map((n, i) => `<div class="noterow" data-i="${i}">
+  list.innerHTML = notes.length ? notes.map((n, i) => `<div class="noterow${SHORE_UI_READY && i === noteSelI ? ' sel' : ''}" data-i="${i}">
     <input type="checkbox" class="n-on" ${n.on ? 'checked' : ''} aria-label="Показывать аннотацию ${i + 1}">
     <input type="text" class="n-text" maxlength="40" value="${String(n.text || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" aria-label="Текст аннотации ${i + 1}" placeholder="текст">
     <select class="n-kind" aria-label="Вид аннотации ${i + 1}">${Object.entries(NOTE_KINDS).map(([k, v]) => `<option value="${k}" ${n.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
@@ -4536,9 +4802,10 @@ function addNote(x, y) {
   if (notes.length >= MAX_NOTES) { toast(`Аннотаций уже ${MAX_NOTES} — это максимум.`); return; }
   x = clamp(x == null ? 0.3 : x, 0, 0.9); y = clamp(y == null ? 0.45 : y, 0, 0.95);
   notes.push({ text: 'МЕТКА ' + (notes.length + 1), kind: 'label', x: +x.toFixed(4), y: +y.toFixed(4), tx: +clamp(x + 0.12, 0, 0.98).toFixed(4), ty: +clamp(y + 0.1, 0, 0.98).toFixed(4), size: 1, on: true });
-  S.shore.notesOn = true;
+  S.shore.notesOn = true; S.shore.enabled = true;
   syncUI(); renderNotes(); invalidate('D');
-  editNote(notes.length - 1);
+  // редактор открывается прямо на кадре, когда аннотация уже нарисована
+  requestAnimationFrame(() => openNoteEd(notes.length - 1));
 }
 function editNote(i) {
   setTab('shore');
@@ -4575,7 +4842,14 @@ $('#notesList').addEventListener('change', e => {
 });
 $('#notesList').addEventListener('click', e => {
   const del = e.target.closest('.n-del'); if (!del) return;
-  S.shore.notes.splice(+del.closest('.noterow').dataset.i, 1); renderNotes(); invalidate('D');
+  delNote(+del.closest('.noterow').dataset.i);
+});
+$('#notesList').addEventListener('focusin', e => {
+  const row = e.target.closest('.noterow'); if (!row) return;
+  const i = +row.dataset.i; if (i === noteSelI) return;
+  noteSelI = i; if (noteEd.dataset.open === '1') fillNoteEd();
+  document.querySelectorAll('#notesList .noterow').forEach(r => r.classList.toggle('sel', +r.dataset.i === i));
+  placeNoteUI();
 });
 
 
@@ -4855,7 +5129,7 @@ $('#presetLoad').onclick = async () => {
   for (const k of SAVE_KEYS) S[k] = snap[k];
   S.keys = sanitizeKeys(o.settings.keys);
   { const st = sanitizeStops(o.settings.gmap && o.settings.gmap.stops); if (st) S.gmap.stops = st; }
-  { const nn = notesFromPreset(o.settings.shore); if (nn) S.shore.notes = nn; renderNotes(); }
+  { const nn = notesFromPreset(o.settings.shore); if (nn) S.shore.notes = nn; sanitizeShore(S.shore); noteSelI = -1; noteEd.dataset.open = '0'; renderNotes(); }
   S.els.list = sanitizeEls(o.settings.els && o.settings.els.list) || []; elSelI = -1; renderEls();
   S.light.extra = sanitizeLights(o.settings.light && o.settings.light.extra); renderLights();
   TL.frame = Math.min(TL.frame, nFrames() - 1); applyTimeline(TL.frame); renderKeyUI(); renderTimeline();
@@ -6107,7 +6381,8 @@ function elBox(el, W, H) {
 function shoreLive(ctx, cw, ch, u) {
   const L = S.shore.live || {}, ac = ANIM_CTX;
   const out = { on: !!ac, t: ac ? ac.i / ac.n : 0, blink: ac ? Math.floor(ac.i / ac.fps * 3) % 2 === 0 : true, ac, L };
-  if (ac && L.glitch > 0) {
+  // сбои интерфейса пока выключены: шумы и глитч на интерфейс не накладываются
+  if (false && ac && L.glitch > 0) {
     const h = hash2(ac.i, 77, S.fx.seed), h2 = hash2(ac.i, 78, S.fx.seed);
     if (h < L.glitch * 0.35) {
       if (h2 < 0.5) ctx.translate(Math.round((hash2(ac.i, 79, S.fx.seed) - 0.5) * cw * 0.05 / u) * u, 0);
@@ -7011,6 +7286,7 @@ window.addEventListener('keydown', e => {
   const typing = tag === 'textarea' || tag === 'select' || t.isContentEditable || (tag === 'input' && !['range', 'checkbox', 'color', 'button', 'file'].includes(t.type));
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (!$('#charWs').hidden) { chKey(e); return; }
+  if (noteKey(e, typing)) return;
   if (e.key === 'Escape') { if (!$('#busy').hidden) { if (gifJob) gifJob.cancel = true; if (vidJob) vidJob.cancel = true; return; } if (!$('#varModal').hidden) { $('#varModal').hidden = true; return; } if (!$('#helpModal').hidden) toggleHelp(false); if (!$('#saveModal').hidden) $('#saveModal').hidden = true; if (!$('#shareModal').hidden) $('#shareModal').hidden = true; if (!$('#expModal').hidden) $('#expModal').hidden = true; if (anim.on) stopPreview(); return; }
   if (!$('#helpModal').hidden || !$('#saveModal').hidden || !$('#shareModal').hidden || !$('#expModal').hidden || !$('#busy').hidden || !$('#varModal').hidden) return;
   if (mod) {
@@ -7031,11 +7307,11 @@ window.addEventListener('keydown', e => {
   const act = {
     c: () => $('#cmpBtn').click(), p: togglePreview, r: () => $('#reseedBtn').click(),
     l: () => { S.light.on = !S.light.on; S.style = ''; syncUI(); invalidate('C'); toast(S.light.on ? 'Лампа включена.' : 'Лампа выключена.'); },
-    h: () => { S.shore.on = !S.shore.on; syncUI(); invalidate('D'); },
+    h: () => setShore(!S.shore.enabled),
     '0': () => $('#zoomFit').click(), '=': () => zoomStep(1), '+': () => zoomStep(1), '-': () => zoomStep(-1), '_': () => zoomStep(-1),
     '[': () => stepGrid(-1), ']': () => stepGrid(1), v: () => openVariants(), 'м': () => openVariants(), ',': () => setPlayhead(TL.frame - 1), '.': () => setPlayhead(TL.frame + 1), 'Home': () => setPlayhead(0), 'End': () => setPlayhead(nFrames() - 1),
     'б': () => setPlayhead(TL.frame - 1), 'ю': () => setPlayhead(TL.frame + 1), '?': () => toggleHelp($('#helpModal').hidden), '/': () => toggleHelp($('#helpModal').hidden)
-  }[e.key] || { 'с': () => $('#cmpBtn').click(), 'з': togglePreview, 'к': () => $('#reseedBtn').click(), 'д': () => act_l(), 'р': () => { S.shore.on = !S.shore.on; syncUI(); invalidate('D'); } }[k];
+  }[e.key] || { 'с': () => $('#cmpBtn').click(), 'з': togglePreview, 'к': () => $('#reseedBtn').click(), 'д': () => act_l(), 'р': () => setShore(!S.shore.enabled) }[k];
   if (act) { e.preventDefault(); act(); }
 });
 function act_l() { S.light.on = !S.light.on; S.style = ''; syncUI(); invalidate('C'); toast(S.light.on ? 'Лампа включена.' : 'Лампа выключена.'); }

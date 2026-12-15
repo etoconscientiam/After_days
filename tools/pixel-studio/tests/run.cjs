@@ -993,6 +993,7 @@ async function makeFixtures(browser) {
     section('10. Интерфейс очков Shore');
     await tab(p, 'shore');
     await check('включение и выключение меняет экран, но не сетку', async () => { const a = await hash(p); await p.uncheck('#shoreCb'); await settle(p); const b2 = await hash(p); ok(a.a !== b2.a); eq(a.g, b2.g); await p.check('#shoreCb'); await settle(p); });
+    await p.click('#shTimeMode [data-tm="custom"]');
     for (const [sel, v] of [['#shTime', '23:59'], ['#shNotif', '0'], ['#shNotif', '42']]) {
       await check(`поле ${sel} = ${v} меняет интерфейс`, async () => { ok(await changes(p, async () => { await p.fill(sel, v); await p.dispatchEvent(sel, 'input'); }, 'a')); });
     }
@@ -1010,8 +1011,9 @@ async function makeFixtures(browser) {
       eq(moved, ['time', 'rec', 'battery', 'notif', 'blik']);
       const a = await hash(p); await p.click('#shoreReset'); await settle(p); ok(a.a !== (await hash(p)).a); eq(await p.evaluate(() => Object.values(S.shore.pos).every(v => v === null)), true);
     });
-    await check('аннотация: кнопка добавляет, поле текста в фокусе, текст меняет экран', async () => { const n0 = await p.evaluate(() => S.shore.notes.length); await p.click('#noteAdd'); await settle(p); eq(await p.evaluate(() => S.shore.notes.length), n0 + 1); ok(await p.evaluate(() => document.activeElement.classList.contains('n-text'))); ok(await changes(p, async () => { await p.keyboard.type('ПРИВЕТ, МИР'); }, 'a')); eq(await p.evaluate(() => S.shore.notes.at(-1).text), 'ПРИВЕТ, МИР'); });
+    await check('аннотация: кнопка добавляет, поле текста в фокусе, текст меняет экран', async () => { const n0 = await p.evaluate(() => S.shore.notes.length); await p.click('#noteAdd'); await settle(p); eq(await p.evaluate(() => S.shore.notes.length), n0 + 1); await p.waitForTimeout(60); ok(await p.evaluate(() => document.activeElement.id === 'neText' && !noteEd.hidden), 'редактор на кадре не открылся'); ok(await changes(p, async () => { await p.keyboard.type('ПРИВЕТ, МИР'); }, 'a')); eq(await p.evaluate(() => S.shore.notes.at(-1).text), 'ПРИВЕТ, МИР'); });
     await check('четыре вида аннотаций и размер 2× выглядят по-разному', async () => { const last = await p.evaluate(() => S.shore.notes.length - 1); const hs = new Set(); for (const k of ['label', 'box', 'plate', 'pointer']) { await p.selectOption(`.noterow[data-i="${last}"] .n-kind`, k); await settle(p); hs.add((await hash(p)).a); } await p.selectOption(`.noterow[data-i="${last}"] .n-size`, '2'); await settle(p); hs.add((await hash(p)).a); eq(hs.size, 5); });
+    await p.click('#shTimeMode [data-tm="now"]');
     await check('у выноски тянется и текст, и точка на конце', async () => {
       const last = await p.evaluate(() => S.shore.notes.length - 1);
       const get = part => p.evaluate(([i, part]) => { const h = shoreHits.find(x => x.type === 'note' && x.i === i && x.part === part); const r = afterCv.getBoundingClientRect(); return { x: r.left + (h.x + h.w / 2) * r.width / afterCv.width, y: r.top + (h.y + h.h / 2) * r.height / afterCv.height }; }, [last, part]);
@@ -1022,12 +1024,64 @@ async function makeFixtures(browser) {
       ok(n1.tx > n0.tx && n1.ty > n0.ty && n1.x < n0.x && n1.y < n0.y, JSON.stringify([n0, n1]));
     });
     await check('двойной щелчок по пустому месту кадра добавляет аннотацию в эту точку', async () => { const n0 = await p.evaluate(() => S.shore.notes.length); const a = await p.locator('#after').boundingBox(); await p.mouse.dblclick(a.x + a.width * 0.6, a.y + a.height * 0.85); await settle(p); const n = await p.evaluate(() => S.shore.notes.at(-1)); eq(await p.evaluate(() => S.shore.notes.length), n0 + 1); ok(Math.abs(n.x - 0.6) < 0.03 && Math.abs(n.y - 0.85) < 0.03, JSON.stringify(n)); });
-    await check('двойной щелчок по аннотации открывает её текст', async () => { await tab(p, 'pix'); const pt = await p.evaluate(() => { const h = shoreHits.find(x => x.type === 'note' && x.i === 0 && x.part === 'text'); const r = afterCv.getBoundingClientRect(); return { x: r.left + (h.x + h.w / 2) * r.width / afterCv.width, y: r.top + (h.y + h.h / 2) * r.height / afterCv.height }; }); await p.mouse.dblclick(pt.x, pt.y); await p.waitForTimeout(100); eq(await p.evaluate(() => [activeTab, document.activeElement.closest('.noterow') && document.activeElement.closest('.noterow').dataset.i]), ['shore', '0']); });
+    await check('двойной щелчок по аннотации открывает её редактор прямо на кадре', async () => { await tab(p, 'pix'); await p.evaluate(() => closeNoteEd(true)); const pt = await p.evaluate(() => { const h = shoreHits.find(x => x.type === 'note' && x.i === 0 && x.part === 'text'); const r = afterCv.getBoundingClientRect(); return { x: r.left + (h.x + h.w / 2) * r.width / afterCv.width, y: r.top + (h.y + h.h / 2) * r.height / afterCv.height }; }); await p.mouse.dblclick(pt.x, pt.y); await p.waitForTimeout(100); eq(await p.evaluate(() => [noteSelI, noteEd.hidden, document.activeElement.id]), [0, false, 'neText']); await p.keyboard.press('Escape'); await tab(p, 'shore'); });
     await check('удаление, выключение и предел в 12 аннотаций', async () => { while (await p.evaluate(() => S.shore.notes.length) < 12) { await p.click('#noteAdd'); } ok(await p.$eval('#noteAdd', e => e.disabled)); await p.evaluate(() => addNote(0.5, 0.5)); eq(await p.evaluate(() => S.shore.notes.length), 12); ok(/максимум/.test(await p.textContent('#toast'))); ok(await changes(p, () => p.uncheck('.noterow[data-i="0"] .n-on'), 'a')); while (await p.evaluate(() => S.shore.notes.length) > 2) { await p.click('.noterow:last-child .n-del'); } await settle(p); ok(!await p.$eval('#noteAdd', e => e.disabled)); });
     await check('аннотации видны и без интерфейса очков, и выключаются своей галочкой', async () => { await p.check('.noterow[data-i="0"] .n-on'); await p.uncheck('#shoreCb'); await settle(p); ok(await p.evaluate(() => shoreHits.some(h => h.type === 'note') && !shoreHits.some(h => h.type === 'el'))); ok(await changes(p, () => p.uncheck('#notesCb'), 'a')); await p.check('#notesCb'); await p.check('#shoreCb'); await settle(p); });
     await check('перемещение элемента и правка аннотации отменяются', async () => { await p.waitForTimeout(500); await p.evaluate(() => { S.shore.pos.time = { x: 0.5, y: 0.5 }; invalidate('D'); }); await settle(p); await p.waitForTimeout(500); await p.click('#undoBtn'); await settle(p); eq(await p.evaluate(() => S.shore.pos.time), null); });
     await check('пиксельный шрифт знает всю кириллицу, латиницу, цифры и знаки', async () => { const miss = await p.evaluate(() => [...'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,:;!-+/%()"\'#_=°·*<>«»—–•№'].filter(c => glyph(c) === GLYPHS['?'])); eq(miss, []); });
     await check('старый пресет с тремя подписями превращается в аннотации', async () => { await tab(p, 'file'); await p.fill('#presetText', JSON.stringify({ settings: { shore: { labels: [{ text: 'А', x: 0.1, y: 0.1, on: true }, { text: 'Б', x: 0.2, y: 0.2, on: false }, { text: 'В', x: 0.3, y: 0.3, on: true }] } } })); await p.click('#presetLoad'); await settle(p); eq(await p.evaluate(() => S.shore.notes.map(n => [n.text, n.kind, n.on])), [['А', 'label', true], ['Б', 'label', false], ['В', 'label', true]]); eq(await p.$$eval('.noterow', r => r.length), 3); await tab(p, 'shore'); });
+    const shorePx = () => p.evaluate(() => { const c = document.createElement('canvas'); c.width = 540; c.height = 960; drawShore(c.getContext('2d'), 540, 960, null); const d = c.getContext('2d').getImageData(0, 0, 540, 960).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k]) n++; return n; });
+    const noteAt = (i, part = 'text') => p.evaluate(([i, part]) => { const h = shoreHits.find(x => x.type === 'note' && x.i === i && x.part === part); const r = afterCv.getBoundingClientRect(); return { x: r.left + (h.x + h.w / 2) * r.width / afterCv.width, y: r.top + (h.y + h.h / 2) * r.height / afterCv.height }; }, [i, part]);
+    await check('одна кнопка прячет весь Shore (панель и аннотации), кнопка в панели инструментов и H возвращают', async () => {
+      ok(await shorePx() > 500, 'интерфейс не нарисован'); const g0 = (await hash(p)).g;
+      await p.click('#shoreMaster'); await settle(p);
+      eq(await shorePx(), 0, 'пикселей интерфейса'); eq(await p.evaluate(() => [S.shore.enabled, shoreHits.length, $('#shoreBtn').getAttribute('aria-pressed'), $('#shoreOpts').classList.contains('off')]), [false, 0, 'false', true]); eq((await hash(p)).g, g0, 'сетка');
+      await p.click('#shoreBtn'); await settle(p); ok(await shorePx() > 500); eq(await p.evaluate(() => S.shore.enabled), true);
+      await p.locator('#info').click(); await p.keyboard.press('h'); await settle(p); eq(await p.evaluate(() => S.shore.enabled), false); await p.keyboard.press('h'); await settle(p); eq(await p.evaluate(() => [S.shore.enabled, S.shore.on, S.shore.notesOn]), [true, true, true]);
+    });
+    await check('время «Сейчас» берётся с часов устройства, «Своё» — из поля', async () => {
+      eq(await p.evaluate(() => [S.shore.timeMode, shoreTime() === nowHM(), $('#shTime').disabled, $('#shTime').value === nowHM()]), ['now', true, true, true]);
+      eq(await p.evaluate(() => { const d = new Date(); return nowHM() === String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }), true);
+      await p.click('#shTimeMode [data-tm="custom"]'); ok(!await p.$eval('#shTime', e => e.disabled)); ok(await changes(p, async () => { await p.fill('#shTime', '12:34'); await p.dispatchEvent('#shTime', 'input'); }, 'a')); eq(await p.evaluate(() => shoreTime()), '12:34');
+      await p.click('#shTimeMode [data-tm="now"]'); await settle(p); eq(await p.evaluate(() => shoreTime() === nowHM()), true);
+    });
+    await check('уведомления: «Случайно» даёт число из диапазона, новая картинка — новое число, руками тоже можно', async () => {
+      await setS(p, s => { s.shore.notifMin = 4; s.shore.notifMax = 7; s.shore.notifRand = true; }, 'D');
+      const seen = new Set(); for (let k = 0; k < 14; k++) { await p.click('#shDice'); const v = await p.evaluate(() => S.shore.notif); ok(v >= 4 && v <= 7, 'вне диапазона: ' + v); seen.add(v); }
+      ok(seen.size >= 3, 'мало разных: ' + [...seen]); eq(+await p.inputValue('#shNotif'), await p.evaluate(() => S.shore.notif));
+      const a = await p.evaluate(() => S.shore.notif); await p.evaluate(() => shoreNewSource()); ok(await p.evaluate(a => S.shore.notif !== a, a), 'новая картинка не сменила число');
+      await p.uncheck('#shNRand'); const b = await p.evaluate(() => S.shore.notif); await p.evaluate(() => shoreNewSource()); eq(await p.evaluate(() => S.shore.notif), b, 'без галочки число не меняется');
+      await p.fill('#shNotif', '42'); await p.dispatchEvent('#shNotif', 'change'); eq(await p.evaluate(() => S.shore.notif), 42);
+      await setS(p, s => { s.shore.notifMin = 1; s.shore.notifMax = 9; s.shore.notifRand = true; }, 'D');
+    });
+    await check('варианты вида: 7 цветов, 3 размера, 4 набора панели — все выглядят по-разному', async () => {
+      const hs = new Set(); for (const th of await p.$$eval('#shTheme button', b => b.map(x => x.dataset.th))) { await p.click(`#shTheme [data-th="${th}"]`); await settle(p); hs.add((await hash(p)).a); }
+      eq(hs.size, 7, 'цветов'); await p.click('#shTheme [data-th="mint"]');
+      const hz = new Set(); for (const sc of ['1', '1.5', '2']) { await p.click(`#shScale [data-sc="${sc}"]`); await settle(p); hz.add((await hash(p)).a); } eq(hz.size, 3, 'размеров'); await p.click('#shScale [data-sc="1"]');
+      const hl = new Set(); for (const l of ['full', 'rec', 'min', 'clean']) { await p.click(`#shLayout [data-lay="${l}"]`); await settle(p); hl.add((await hash(p)).a); eq(await p.$eval(`#shLayout [data-lay="${l}"]`, b => b.getAttribute('aria-pressed')), 'true'); } eq(hl.size, 4, 'наборов');
+      await p.click('#shLayout [data-lay="full"]'); ok(await changes(p, () => p.uncheck('#shShadow'), 'a')); await p.check('#shShadow'); await settle(p);
+    });
+    await check('щелчок по аннотации открывает редактор на кадре: текст, вид, 2×, копия, Esc, стрелки, Delete', async () => {
+      await tab(p, 'pix'); const n0 = await p.evaluate(() => S.shore.notes.length); const pt = await noteAt(0); await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(80);
+      eq(await p.evaluate(() => [noteSelI, noteEd.hidden, noteSelEl.hidden, activeTab]), [0, false, false, 'pix']);
+      const eb = await p.locator('#noteEd').boundingBox(), sb = await p.locator('#stage').boundingBox(); ok(eb.x >= sb.x && eb.x + eb.width <= sb.x + sb.width + 1 && eb.y >= sb.y && eb.y + eb.height <= sb.y + sb.height + 1, 'редактор вылез за экран');
+      await p.fill('#neText', 'ДВЕРЬ'); eq(await p.evaluate(() => S.shore.notes[0].text), 'ДВЕРЬ');
+      ok(await changes(p, () => p.click('#neKind [data-k="box"]'), 'a')); eq(await p.evaluate(() => S.shore.notes[0].kind), 'box');
+      await p.click('#neSize'); eq(await p.evaluate(() => S.shore.notes[0].size), 2); await p.click('#neSize');
+      await p.click('#neDup'); eq(await p.evaluate(() => [S.shore.notes.length, noteSelI, S.shore.notes.at(-1).text]), [n0 + 1, n0, 'ДВЕРЬ']);
+      await p.keyboard.press('Escape'); eq(await p.evaluate(() => [noteEd.hidden, noteSelI]), [true, -1]);
+      const q = await noteAt(n0); await p.mouse.click(q.x, q.y); await p.waitForTimeout(60); eq(await p.evaluate(() => noteSelI), n0, 'щелчок по копии'); await p.evaluate(() => document.activeElement.blur());
+      const x0 = await p.evaluate(() => S.shore.notes.at(-1).x); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Shift+ArrowRight'); eq(await p.evaluate(x0 => +(S.shore.notes.at(-1).x - x0).toFixed(4), x0), 0.024);
+      await p.keyboard.press('Delete'); eq(await p.evaluate(() => [S.shore.notes.length, noteEd.hidden]), [n0, true]);
+      await p.evaluate(() => openNoteEd(0, false)); const e0 = await p.evaluate(() => { const r = afterCv.getBoundingClientRect(); for (let y = 0.3; y < 0.9; y += 0.05) for (let x = 0.2; x < 0.8; x += 0.05) { const X = x * afterCv.width, Y = y * afterCv.height; if (!shoreHits.some(h => X >= h.x - 4 && X <= h.x + h.w + 4 && Y >= h.y - 4 && Y <= h.y + h.h + 4)) { const ed = noteEd.getBoundingClientRect(), cx = r.left + x * r.width, cy = r.top + y * r.height; if (cx < ed.left || cx > ed.right || cy < ed.top || cy > ed.bottom) return { x: cx, y: cy }; } } return null; });
+      await p.mouse.click(e0.x, e0.y); eq(await p.evaluate(() => [noteSelI, noteEd.hidden]), [-1, true], 'щелчок мимо не снимает выбор'); await tab(p, 'shore');
+    });
+    await check('шумы и сбои на интерфейс не накладываются: в живой анимации Shore без глитча', async () => {
+      eq(await p.evaluate(() => [S.shore.live.glitch, !!document.getElementById('r-shore-live-glitch')]), [0, false]);
+      await p.evaluate(() => { S.shore.live.glitch = 1; sanitizeShore(S.shore); }); eq(await p.evaluate(() => S.shore.live.glitch), 0, 'старый пресет со сбоями');
+      const g = await p.evaluate(() => { const one = i => { const c = document.createElement('canvas'); c.width = 540; c.height = 960; ANIM_CTX = { i, n: 16, fps: 10 }; try { drawShore(c.getContext('2d'), 540, 960, null); } finally { ANIM_CTX = null; } return c.toDataURL(); }; return [one(15) === one(15), one(15).length > 2000]; }); eq(g, [true, true]);
+    });
+    await p.evaluate(() => closeNoteEd(true));
     await setS(p, s => { s.shore = JSON.parse(JSON.stringify(DEFAULTS.shore)); }, 'D'); await p.evaluate(() => renderNotes());
   }
 
@@ -1057,7 +1111,7 @@ async function makeFixtures(browser) {
       await p.keyboard.press('с'); r.push(await p.evaluate(() => cmp.on)); await p.keyboard.press('с');
       const seed = await p.evaluate(() => S.fx.seed); await p.keyboard.press('к'); r.push(seed !== await p.evaluate(() => S.fx.seed));
       await p.keyboard.press('д'); r.push(await p.evaluate(() => S.light.on)); await p.keyboard.press('д');
-      await p.keyboard.press('р'); r.push(!await p.evaluate(() => S.shore.on)); await p.keyboard.press('р');
+      await p.keyboard.press('р'); r.push(!await p.evaluate(() => S.shore.enabled)); await p.keyboard.press('р');
       await p.keyboard.press('Home'); await p.keyboard.press('ю'); await p.keyboard.press('ю'); await p.keyboard.press('б'); r.push(await p.evaluate(() => TL.frame === 1));
       await settle(p); eq(r, [true, true, true, true, true]);
     });
@@ -1071,7 +1125,7 @@ async function makeFixtures(browser) {
       await setS(p, s => { s.anim.frames = 16; s.anim.loops = 3; s.anim.size = 'half'; s.anim.vsize = 'full'; }, 'N');
     });
     await check('Ctrl+O открывает выбор файла', async () => { await p.locator('#info').click(); const [fc] = await Promise.all([p.waitForEvent('filechooser', { timeout: 3000 }), p.keyboard.press('Control+o')]); ok(fc); });
-    await check('клавиши не срабатывают, пока печатаешь в поле', async () => { await tab(p, 'shore'); await p.focus('#shTime'); const t0 = await p.evaluate(() => activeTab); await p.keyboard.type('12'); eq(await p.evaluate(() => activeTab), t0); await p.fill('#shTime', '03:11'); await p.dispatchEvent('#shTime', 'input'); });
+    await check('клавиши не срабатывают, пока печатаешь в поле', async () => { await tab(p, 'shore'); await p.click('#shTimeMode [data-tm="custom"]'); await p.focus('#shTime'); const t0 = await p.evaluate(() => activeTab); await p.keyboard.type('12'); eq(await p.evaluate(() => activeTab), t0); await p.fill('#shTime', '03:11'); await p.dispatchEvent('#shTime', 'input'); await p.click('#shTimeMode [data-tm="now"]'); });
   }
 
   if (want('история')) {
@@ -1085,7 +1139,7 @@ async function makeFixtures(browser) {
     });
     await check('повтор возвращает изменения, Ctrl+Z / Ctrl+Shift+Z работают', async () => { await p.click('#redoBtn'); await settle(p); eq(await p.evaluate(() => S.dither.strength), 0.9); await p.locator('#info').click(); await p.keyboard.press('Control+Shift+z'); await settle(p); eq(await p.evaluate(() => S.palette.method), 'night'); await p.keyboard.press('Control+z'); await settle(p); eq(await p.evaluate(() => S.palette.method), 'gnet'); });
     await check('протяжка ползунка — один шаг отмены', async () => { await p.waitForTimeout(500); const n0 = await p.evaluate(() => HIST.i); for (const v of [0.1, 0.2, 0.3, 0.4, 0.5]) { await p.fill('#r-dither-strength', String(v)); await p.dispatchEvent('#r-dither-strength', 'input'); await p.waitForTimeout(50); } await p.waitForTimeout(600); eq(await p.evaluate(() => HIST.i), n0 + 1); });
-    await check('Ctrl+Z в текстовом поле не трогает историю студии', async () => { await tab(p, 'shore'); const i0 = await p.evaluate(() => HIST.i); await p.focus('#shTime'); await p.keyboard.press('Control+z'); eq(await p.evaluate(() => HIST.i), i0); });
+    await check('Ctrl+Z в текстовом поле не трогает историю студии', async () => { await tab(p, 'shore'); await p.click('#shTimeMode [data-tm="custom"]'); await p.waitForTimeout(400); const i0 = await p.evaluate(() => HIST.i); await p.focus('#shTime'); await p.keyboard.press('Control+z'); eq(await p.evaluate(() => HIST.i), i0); await p.locator('#info').click(); await p.click('#shTimeMode [data-tm="now"]'); });
   }
 
   if (want('пресет')) {
